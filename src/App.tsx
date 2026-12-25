@@ -1,19 +1,39 @@
+import { useEffect } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { ProtectedRoute } from './components/ProtectedRoute'
+import { registerUnauthorizedHandler } from './lib/http'
+import { LandingPage } from './pages/LandingPage'
+import { LoginPage } from './pages/LoginPage'
+import { PreviewPage } from './pages/PreviewPage'
+import { WorkspacePage } from './pages/WorkspacePage'
+
+function AppRoutes() {
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    registerUnauthorizedHandler(() => {
+      navigate('/login', { replace: true, state: { sessionExpired: true } })
+    })
+  }, [navigate])
+
+  return (
+    <Routes>
+      <Route path="/" element={<LandingPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/preview" element={<PreviewPage />} />
+      <Route element={<ProtectedRoute />}>
+        <Route path="/workspace" element={<WorkspacePage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}
+
 function App() {
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
-      <div className="max-w-md w-full rounded-2xl bg-slate-900 border border-slate-800 p-8 shadow-xl text-center space-y-4">
-        <span className="inline-block rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-400 ring-1 ring-inset ring-emerald-500/30">
-          Tailwind CSS v4 Active
-        </span>
-        <h1 className="text-3xl font-bold tracking-tight text-white">
-          Ledgino
-        </h1>
-        <p className="text-sm text-slate-400">
-          Template Vite sudah dihapus. Styling ini dirender menggunakan utility
-          classes Tailwind CSS.
-        </p>
-      </div>
-    </main>
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
   )
 }
 
