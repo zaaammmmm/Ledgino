@@ -41,6 +41,7 @@ struct HealthResponse {
 
 async fn health(State(state): State<AppState>) -> (StatusCode, Json<HealthResponse>) {
     match sqlx::query_scalar::<_, i32>("SELECT 1")
+        .persistent(false)
         .fetch_one(&state.db)
         .await
     {

@@ -205,9 +205,13 @@ pub async fn get_state(
          FROM incoming_chats
          ORDER BY received_at ASC",
     )
+    .persistent(false)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| AppError::internal("gagal mengambil daftar incoming_chats"))?;
+    .map_err(|err| {
+        tracing::error!(error = %err, "failed to query incoming_chats");
+        AppError::internal("gagal mengambil daftar incoming_chats")
+    })?;
 
     let chats: Vec<IncomingChatSummaryDto> = chat_rows
         .into_iter()
@@ -232,18 +236,26 @@ pub async fn get_state(
          FROM bank_mutations
          ORDER BY mutation_time DESC",
     )
+    .persistent(false)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| AppError::internal("gagal mengambil daftar bank_mutations"))?;
+    .map_err(|err| {
+        tracing::error!(error = %err, "failed to query bank_mutations");
+        AppError::internal("gagal mengambil daftar bank_mutations")
+    })?;
 
     let stock_rows: Vec<StockRow> = sqlx::query_as(
         "SELECT id, sku_code, menu_name, po_slot, unit_price_idr, quota_total, quota_allocated, updated_at
          FROM kitchen_stocks
          ORDER BY po_slot ASC, sku_code ASC",
     )
+    .persistent(false)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| AppError::internal("gagal mengambil daftar kitchen_stocks"))?;
+    .map_err(|err| {
+        tracing::error!(error = %err, "failed to query kitchen_stocks");
+        AppError::internal("gagal mengambil daftar kitchen_stocks")
+    })?;
 
     let stocks: Vec<KitchenStockDto> = stock_rows
         .into_iter()
@@ -267,9 +279,13 @@ pub async fn get_state(
          ORDER BY started_at DESC
          LIMIT 1",
     )
+    .persistent(false)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| AppError::internal("gagal mengambil agent_runs terbaru"))?;
+    .map_err(|err| {
+        tracing::error!(error = %err, "failed to query agent_runs");
+        AppError::internal("gagal mengambil agent_runs terbaru")
+    })?;
 
     let latest_run = latest_run_row.map(|r| AgentRunSummaryDto {
         id: r.id,
@@ -294,9 +310,13 @@ pub async fn get_state(
          FROM pending_approvals
          ORDER BY created_at ASC",
     )
+    .persistent(false)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| AppError::internal("gagal mengambil pending_approvals"))?;
+    .map_err(|err| {
+        tracing::error!(error = %err, "failed to query pending_approvals");
+        AppError::internal("gagal mengambil pending_approvals")
+    })?;
 
     let audit_logs: Vec<ExecutedOrderAuditDto> = sqlx::query_as(
         "SELECT id, approval_id, agent_run_id, chat_id, decision_type,
@@ -306,9 +326,13 @@ pub async fn get_state(
          FROM executed_orders_audit
          ORDER BY executed_at DESC",
     )
+    .persistent(false)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| AppError::internal("gagal mengambil executed_orders_audit"))?;
+    .map_err(|err| {
+        tracing::error!(error = %err, "failed to query executed_orders_audit");
+        AppError::internal("gagal mengambil executed_orders_audit")
+    })?;
 
     let kitchen_tickets = build_kitchen_tickets(&stocks, &chats, &pending_approvals, &audit_logs);
     let active_scenario = latest_run
@@ -437,10 +461,14 @@ pub async fn get_chat_receipt(
          FROM incoming_chats
          WHERE id = $1",
     )
+    .persistent(false)
     .bind(chat_id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| AppError::internal("gagal mengambil gambar struk"))?;
+    .map_err(|err| {
+        tracing::error!(error = %err, "failed to query chat receipt");
+        AppError::internal("gagal mengambil gambar struk")
+    })?;
 
     let row = row.ok_or_else(|| AppError::not_found("Pesan tidak ditemukan."))?;
     let receipt_image_data = row

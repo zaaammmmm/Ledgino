@@ -75,6 +75,7 @@ pub async fn reset(
         .map_err(|_| AppError::internal("gagal memulai transaksi reset demo"))?;
 
     sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .persistent(false)
         .bind(DEMO_RESET_LOCK_KEY)
         .execute(&mut *tx)
         .await
@@ -83,6 +84,7 @@ pub async fn reset(
     let is_running: bool = sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM agent_runs WHERE run_status = 'RUNNING')",
     )
+    .persistent(false)
     .fetch_one(&mut *tx)
     .await
     .map_err(|_| AppError::internal("gagal memeriksa status agent_runs"))?;
@@ -103,6 +105,7 @@ pub async fn reset(
     ] {
         let sql = format!("DELETE FROM {table}");
         sqlx::query(&sql)
+            .persistent(false)
             .execute(&mut *tx)
             .await
             .map_err(|_| AppError::internal("gagal membersihkan tabel demo"))?;
@@ -136,6 +139,7 @@ async fn seed_scenario_a(
         "INSERT INTO kitchen_stocks (sku_code, menu_name, po_slot, unit_price_idr, quota_total, quota_allocated)
          VALUES ($1, $2, $3, $4, $5, 0)",
     )
+    .persistent(false)
     .bind("NKA-01")
     .bind("Nasi Kebuli Ayam")
     .bind("SABTU_PAGI")
@@ -177,6 +181,7 @@ async fn seed_scenario_a(
             "INSERT INTO bank_mutations (reference_code, sender_bank_name, sender_account_masked, amount_idr, mutation_time, raw_description)
              VALUES ($1, $2, $3, $4, $5, $6)",
         )
+        .persistent(false)
         .bind(ref_code)
         .bind(bank)
         .bind(masked)
@@ -265,6 +270,7 @@ async fn seed_scenario_a(
             "INSERT INTO incoming_chats (source_channel, external_message_id, sender_phone, sender_display_name, message_text, receipt_image_data, receipt_sha256, extracted_receipt_cache, processing_status, received_at)
              VALUES ('WEB_SIMULATOR', $1, $2, $3, $4, $5, $6, $7, 'UNPROCESSED', $8)",
         )
+        .persistent(false)
         .bind(ext_id)
         .bind(phone)
         .bind(name)
@@ -291,6 +297,7 @@ async fn seed_scenario_b(
             "INSERT INTO kitchen_stocks (sku_code, menu_name, po_slot, unit_price_idr, quota_total, quota_allocated)
              VALUES ('DMT-01', 'Dimsum Mentai', $1, 35000, $2, 0)",
         )
+        .persistent(false)
         .bind(slot)
         .bind(total)
         .execute(&mut **tx)
@@ -309,6 +316,7 @@ async fn seed_scenario_b(
             "INSERT INTO bank_mutations (reference_code, sender_bank_name, sender_account_masked, amount_idr, mutation_time, raw_description)
              VALUES ($1, $2, $3, $4, $5, $6)",
         )
+        .persistent(false)
         .bind(ref_code)
         .bind(bank)
         .bind(masked)
@@ -335,6 +343,7 @@ async fn seed_scenario_b(
             "INSERT INTO incoming_chats (source_channel, external_message_id, sender_phone, sender_display_name, message_text, receipt_image_data, receipt_sha256, extracted_receipt_cache, processing_status, received_at)
              VALUES ('WEB_SIMULATOR', $1, $2, $3, $4, $5, $6, $7, 'UNPROCESSED', $8)",
         )
+        .persistent(false)
         .bind(ext_id)
         .bind(phone)
         .bind(name)
@@ -360,6 +369,7 @@ async fn seed_scenario_c(
         "INSERT INTO kitchen_stocks (sku_code, menu_name, po_slot, unit_price_idr, quota_total, quota_allocated)
          VALUES ('NKA-01', 'Nasi Kebuli Ayam', 'SABTU_PAGI', 45000, 18, 0)",
     )
+    .persistent(false)
     .execute(&mut **tx)
     .await
     .map_err(|_| AppError::internal("gagal seed kitchen_stocks Scenario C"))?;
@@ -368,6 +378,7 @@ async fn seed_scenario_c(
         "INSERT INTO bank_mutations (reference_code, sender_bank_name, sender_account_masked, amount_idr, mutation_time, raw_description)
          VALUES ('REF-RPL-001', 'Bank Nusantara Sintetis', '****8801', 180000, $1, 'TRSF CR ARIF PRATAMA 4 BOX KEBULI [DATA SINTETIS DEMO]')",
     )
+    .persistent(false)
     .bind(now - Duration::minutes(25))
     .execute(&mut **tx)
     .await
@@ -404,6 +415,7 @@ async fn seed_scenario_c(
             "INSERT INTO incoming_chats (source_channel, external_message_id, sender_phone, sender_display_name, message_text, receipt_image_data, receipt_sha256, extracted_receipt_cache, processing_status, received_at)
              VALUES ('WEB_SIMULATOR', $1, $2, $3, $4, $5, $6, $7, 'UNPROCESSED', $8)",
         )
+        .persistent(false)
         .bind(ext_id)
         .bind(phone)
         .bind(name)
