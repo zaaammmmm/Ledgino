@@ -1,5 +1,28 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    background-color: #faf8f5;
+    color: #1c1917;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background-color: #166534;
+    color: #ffffff;
+  }
+
+  a {
+    text-underline-offset: 4px;
+  }
+}
+
 :focus-visible {
   outline: 2px solid #166534;
   outline-offset: 2px;
