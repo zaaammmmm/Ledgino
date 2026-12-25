@@ -48,7 +48,7 @@ export async function apiFetch<T>(
     headers,
   })
 
-  if (res.status === 401) {
+  if (res.status === 401 && path !== '/api/auth/login') {
     clearToken()
     onUnauthorized?.()
   }
