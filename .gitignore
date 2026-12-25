@@ -1,0 +1,5 @@
+plan/
+target/
+.env
+.env.local
+*.local

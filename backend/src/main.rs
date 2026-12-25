@@ -1,0 +1,118 @@
+mod agent;
+mod config;
+mod db;
+mod error;
+
+use axum::extract::State;
+use axum::http::{HeaderValue, Method, StatusCode};
+use axum::routing::get;
+use axum::{Json, Router};
+use serde::Serialize;
+use sqlx::PgPool;
+use std::net::SocketAddr;
+use std::sync::Arc;
+use tower_http::cors::{Any, CorsLayer};
+use tower_http::limit::RequestBodyLimitLayer;
+use tower_http::trace::TraceLayer;
+use tracing_subscriber::EnvFilter;
+
+use crate::config::Config;
+
+#[derive(Clone)]
+pub struct AppState {
+    pub db: PgPool,
+    pub config: Arc<Config>,
+}
+
+#[derive(Serialize)]
+struct HealthResponse {
+    status: &'static str,
+    db: &'static str,
+}
+
+async fn health(State(state): State<AppState>) -> (StatusCode, Json<HealthResponse>) {
+    match sqlx::query_scalar::<_, i32>("SELECT 1")
+        .fetch_one(&state.db)
+        .await
+    {
+        Ok(_) => (
+            StatusCode::OK,
+            Json(HealthResponse {
+                status: "ok",
+                db: "up",
+            }),
+        ),
+        Err(err) => {
+            tracing::error!(error = %err, "database health check failed");
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(HealthResponse {
+                    status: "degraded",
+                    db: "down",
+                }),
+            )
+        }
+    }
+}
+
+fn build_cors(allowed_origins: &[String]) -> CorsLayer {
+    let origins: Vec<HeaderValue> = allowed_origins
+        .iter()
+        .filter_map(|origin| HeaderValue::from_str(origin).ok())
+        .collect();
+
+    let layer = CorsLayer::new()
+        .allow_methods([Method::GET, Method::POST, Method::OPTIONS])
+        .allow_headers(Any);
+
+    if origins.is_empty() {
+        layer.allow_origin(Any)
+    } else {
+        layer.allow_origin(origins)
+    }
+}
+
+fn build_router(state: AppState) -> Router {
+    let cors = build_cors(&state.config.cors_allowed_origins);
+
+    Router::new()
+        .route("/api/health", get(health))
+        .merge(agent::router())
+        .layer(RequestBodyLimitLayer::new(1024 * 1024)) // 1 MB hard ceiling
+        .layer(cors)
+        .layer(TraceLayer::new_for_http())
+        .with_state(state)
+}
+
+#[tokio::main]
+async fn main() {
+    let _ = dotenvy::dotenv();
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| EnvFilter::new("ledgino_backend=info,tower_http=info")),
+        )
+        .init();
+
+    let config = Config::from_env().expect("invalid environment configuration");
+    let pool = db::connect(&config.database_url)
+        .await
+        .expect("failed to connect to PostgreSQL");
+
+    let port = config.port;
+    let state = AppState {
+        db: pool,
+        config: Arc::new(config),
+    };
+
+    let app = build_router(state);
+    let addr = SocketAddr::from(([0, 0, 0, 0], port));
+    tracing::info!(%addr, "ledgino backend listening");
+
+    let listener = tokio::net::TcpListener::bind(addr)
+        .await
+        .expect("failed to bind TCP listener");
+    axum::serve(listener, app)
+        .await
+        .expect("server terminated with error");
+}
