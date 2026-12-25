@@ -3,66 +3,76 @@ import { Link, useLocation } from 'react-router-dom'
 export function PublicHeader() {
   const { pathname } = useLocation()
 
+  const navItems = [
+    { to: '/', label: 'Beranda' },
+    { to: '/preview', label: 'Tinjauan' },
+    { to: '/workspace', label: 'Meja Kerja' },
+  ]
+
   return (
-    <header className="sticky top-0 z-20 border-b-2 border-double border-[#78716C]/70 bg-[#FAF8F5]/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+    <header className="z-30 bg-[#f5f5f4]/95 backdrop-blur-md sm:sticky sm:top-0">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
         <Link
           to="/"
-          className="inline-flex min-h-11 items-center gap-2.5 text-[#1C1917] no-underline"
+          className="inline-flex min-h-11 items-center gap-2.5 text-[#0d2e30] no-underline"
         >
-          <svg
+          <span
             aria-hidden="true"
-            viewBox="0 0 28 28"
-            className="size-7 shrink-0 text-[#166534]"
-            fill="none"
+            className="inline-flex size-9 items-center justify-center rounded-full bg-[#00b72b] text-[#0d2e30]"
           >
-            <rect
-              x="2"
-              y="3"
-              width="24"
-              height="22"
-              rx="3"
-              stroke="currentColor"
-              strokeWidth="2"
-            />
-            <path
-              d="M7 9.5H21M7 13.5H16M7 18.5H13M16.5 18.5L18.5 20.5L22 16.5"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <span className="text-lg font-extrabold tracking-tight">Ledgino</span>
+            <svg viewBox="0 0 20 20" className="size-5" fill="none">
+              <path
+                d="M4.5 5.5H15.5M4.5 10H11.5M4.5 14.5H9.5M12.5 14L14.2 15.7L17 12.2"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+          <span className="text-xl font-bold tracking-[-0.03em]">Ledgino</span>
         </Link>
 
         <nav
-          aria-label="Navigasi Publik"
-          className="flex flex-wrap items-center gap-2"
+          aria-label="Navigasi Utama"
+          className="order-3 flex w-full items-center justify-center sm:order-2 sm:w-auto"
         >
-          <Link
-            to="/preview"
-            aria-current={pathname === '/preview' ? 'page' : undefined}
-            className={`inline-flex min-h-11 items-center justify-center rounded px-3.5 py-2 text-sm font-semibold transition-colors ${
-              pathname === '/preview'
-                ? 'border border-[#1C1917] bg-[#1C1917] text-white'
-                : 'border border-[#78716C] bg-white text-[#1C1917] hover:bg-[#F3EFE8]'
-            }`}
-          >
-            Tinjauan Baca-Saja
-          </Link>
+          <div className="inline-flex items-center gap-1 rounded-full bg-[#e4e6e5] p-1.5">
+            {navItems.map((item) => {
+              const isActive = pathname === item.to
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`inline-flex min-h-10 items-center justify-center rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+                    isActive
+                      ? 'bg-[#0d2e30] text-white'
+                      : 'text-[#0d2e30] hover:bg-white/70'
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              )
+            })}
+          </div>
+        </nav>
+
+        <div className="order-2 flex items-center gap-2 sm:order-3 sm:gap-3">
           <Link
             to="/login"
             aria-current={pathname === '/login' ? 'page' : undefined}
-            className={`inline-flex min-h-11 items-center justify-center rounded px-4 py-2 text-sm font-semibold transition-colors ${
-              pathname === '/login'
-                ? 'bg-[#14532D] text-white ring-2 ring-[#166534] ring-offset-2 ring-offset-[#FAF8F5]'
-                : 'bg-[#166534] text-white hover:bg-[#14532D]'
-            }`}
+            className="hidden min-h-11 items-center px-3 text-sm font-medium text-[#0d2e30] hover:text-[#0a6630] md:inline-flex"
           >
-            Masuk Meja Kerja
+            Masuk
           </Link>
-        </nav>
+          <Link
+            to="/login"
+            className="pill-bounce inline-flex min-h-11 items-center justify-center rounded-full bg-[#0d2e30] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#092123]"
+          >
+            Demo Juri
+          </Link>
+        </div>
       </div>
     </header>
   )

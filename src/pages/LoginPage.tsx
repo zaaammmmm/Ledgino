@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Eye, EyeOff, KeyRound, ShieldCheck } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, KeyRound, ShieldCheck } from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { PublicHeader } from '../components/PublicHeader'
 import { isAuthenticated, setToken } from '../lib/auth'
@@ -92,23 +92,23 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-[#FAF8F5] text-[#1C1917] flex flex-col">
+    <div className="min-h-dvh bg-[#f5f5f4] text-[#0d2e30] flex flex-col">
       <PublicHeader />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 lg:py-14">
-        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-12">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 lg:py-14">
+        <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12 lg:gap-8">
           <section
             aria-labelledby="login-heading"
-            className="lg:col-span-6 lg:order-2 rounded-md border border-[#78716C] bg-white p-6 sm:p-8 shadow-[0_14px_34px_-16px_rgba(28,25,23,0.16)] space-y-6"
+            className="lg:col-span-6 lg:order-2 rounded-[25px] lg:rounded-[35px] bg-white p-6 sm:p-9 shadow-[0_8px_50px_rgba(0,0,0,0.05)] space-y-6"
           >
-            <header className="space-y-1.5 border-b-2 border-double border-[#78716C] pb-4">
+            <header className="space-y-1.5">
               <h1
                 id="login-heading"
-                className="text-2xl font-extrabold tracking-tight text-[#1C1917]"
+                className="text-[clamp(1.75rem,1.4rem+1.2vw,2.35rem)] font-bold tracking-[-0.025em] text-[#0d2e30]"
               >
                 Ledgino
               </h1>
-              <p className="text-sm text-[#57534E] leading-relaxed">
+              <p className="text-sm sm:text-base text-[#4f6364] leading-relaxed">
                 Meja Kerja Rekonsiliasi Mutasi &amp; Alokasi Kuota Pre-Order
                 UMKM Kuliner
               </p>
@@ -119,7 +119,7 @@ export function LoginPage() {
                 ref={errorRef}
                 role="alert"
                 tabIndex={-1}
-                className="rounded border border-[#991B1B] bg-[#FEF2F2] px-3.5 py-3 text-sm text-[#991B1B]"
+                className="rounded-[15px] bg-[#fef2f2] px-4 py-3.5 text-sm font-medium text-[#991b1b] ring-1 ring-inset ring-[#991b1b]/25"
               >
                 {errorMessage}
               </div>
@@ -129,7 +129,7 @@ export function LoginPage() {
               <div className="space-y-1.5">
                 <label
                   htmlFor="login-email"
-                  className="block text-sm font-semibold text-[#1C1917]"
+                  className="block text-sm font-semibold text-[#0d2e30]"
                 >
                   Email Pemilik UMKM <span aria-hidden="true">*</span>
                 </label>
@@ -148,14 +148,14 @@ export function LoginPage() {
                     if (errorMessage) setErrorMessage(null)
                   }}
                   placeholder="demo-juri@ledgino.local"
-                  className="w-full min-h-12 rounded border border-[#78716C] bg-white px-3.5 py-2 text-base text-[#1C1917] placeholder:text-[#57534E]/60"
+                  className="w-full min-h-12 rounded-[15px] bg-[#f5f5f4] px-4 py-2.5 text-base text-[#0d2e30] placeholder:text-[#4f6364]/70 ring-1 ring-inset ring-[#0d2e30]/15 focus:bg-white focus:ring-2 focus:ring-[#0d2e30]"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label
                   htmlFor="login-password"
-                  className="block text-sm font-semibold text-[#1C1917]"
+                  className="block text-sm font-semibold text-[#0d2e30]"
                 >
                   Kata Sandi <span aria-hidden="true">*</span>
                 </label>
@@ -172,7 +172,7 @@ export function LoginPage() {
                       setPassword(e.target.value)
                       if (errorMessage) setErrorMessage(null)
                     }}
-                    className="min-w-0 flex-1 min-h-12 rounded border border-[#78716C] bg-white px-3.5 py-2 text-base text-[#1C1917]"
+                    className="min-w-0 flex-1 min-h-12 rounded-[15px] bg-[#f5f5f4] px-4 py-2.5 text-base text-[#0d2e30] ring-1 ring-inset ring-[#0d2e30]/15 focus:bg-white focus:ring-2 focus:ring-[#0d2e30]"
                   />
                   <button
                     type="button"
@@ -183,7 +183,7 @@ export function LoginPage() {
                         ? 'Sembunyikan kata sandi'
                         : 'Tampilkan kata sandi'
                     }
-                    className="inline-flex min-h-12 min-w-32 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded border border-[#78716C] bg-[#FAF8F5] px-3 text-sm font-semibold text-[#1C1917] hover:bg-[#F3EFE8] transition-colors"
+                    className="pill-bounce inline-flex min-h-12 min-w-32 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#e6e6e3] px-4 text-sm font-semibold text-[#0d2e30] hover:bg-[#dadbda]"
                   >
                     {showPassword ? (
                       <EyeOff className="size-4 shrink-0" aria-hidden="true" />
@@ -198,14 +198,14 @@ export function LoginPage() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full min-h-12 cursor-pointer rounded bg-[#166534] px-4 py-2.5 text-base font-semibold text-white hover:bg-[#14532D] disabled:cursor-not-allowed disabled:opacity-70 transition-colors"
+                className="pill-bounce w-full min-h-14 cursor-pointer rounded-full bg-[#0d2e30] px-6 py-3.5 text-base font-semibold text-white hover:bg-[#092123] disabled:cursor-not-allowed disabled:opacity-65"
               >
                 {isSubmitting ? 'Memproses...' : 'Masuk ke Meja Kerja'}
               </button>
 
               <div
                 aria-live="polite"
-                className="min-h-5 text-xs text-[#57534E]"
+                className="min-h-5 text-xs font-medium text-[#4f6364]"
               >
                 {isSubmitting ? 'Memverifikasi kredensial akun demo...' : ''}
               </div>
@@ -213,39 +213,39 @@ export function LoginPage() {
 
             <aside
               aria-label="Informasi Akun Demo Juri"
-              className="border-t border-[#78716C]/40 pt-5 space-y-3"
+              className="rounded-[20px] bg-[#e6e6e3] p-4 sm:p-5 space-y-3"
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1 text-xs text-[#57534E]">
-                  <p className="inline-flex items-center gap-1.5 font-semibold text-[#1C1917]">
-                    <KeyRound className="size-3.5 text-[#166534]" aria-hidden="true" />
-                    Akun Demo Juri (Data Sintetis)
-                  </p>
-                  <p>
-                    Email:{' '}
-                    <code className="font-mono text-[#1C1917]">{DEMO_EMAIL}</code>
-                  </p>
-                  <p>
-                    Sandi:{' '}
-                    <code className="font-mono text-[#1C1917]">
-                      {DEMO_PASSWORD}
-                    </code>
-                  </p>
-                </div>
+              <div className="space-y-1 text-xs text-[#4f6364]">
+                <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0d2e30]">
+                  <KeyRound className="size-4 text-[#0a6630]" aria-hidden="true" />
+                  Akun Demo Juri (Data Sintetis)
+                </p>
+                <p>
+                  Email:{' '}
+                  <code className="font-mono font-medium text-[#0d2e30]">
+                    {DEMO_EMAIL}
+                  </code>
+                </p>
+                <p>
+                  Sandi:{' '}
+                  <code className="font-mono font-medium text-[#0d2e30]">
+                    {DEMO_PASSWORD}
+                  </code>
+                </p>
               </div>
               <button
                 type="button"
                 onClick={handleAutoFill}
-                className="w-full min-h-11 cursor-pointer rounded border border-[#78716C] bg-[#FAF8F5] px-3 py-2 text-sm font-semibold text-[#1C1917] hover:bg-[#F3EFE8] transition-colors"
+                className="pill-bounce w-full min-h-11 cursor-pointer rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-[#0d2e30] hover:bg-[#f5f5f4]"
               >
                 Isi Otomatis Akun Demo Juri
               </button>
             </aside>
 
-            <div className="border-t border-[#78716C]/30 pt-4 text-center">
+            <div className="pt-1 text-center">
               <Link
                 to="/preview"
-                className="inline-flex min-h-11 items-center justify-center px-3 py-2 text-sm font-semibold text-[#166534] underline hover:text-[#14532D]"
+                className="inline-flex min-h-11 items-center justify-center px-3 py-2 text-sm font-semibold text-[#0a6630] underline hover:text-[#0d2e30]"
               >
                 Buka Tinjauan Karya Baca-Saja (Tanpa Login)
               </Link>
@@ -254,47 +254,71 @@ export function LoginPage() {
 
           <aside
             aria-label="Ringkasan Sesi Pengujian Meja Kerja"
-            className="lg:col-span-6 lg:order-1 space-y-6 lg:pt-4"
+            className="lg:col-span-6 lg:order-1 flex flex-col justify-between gap-8 rounded-[25px] lg:rounded-[35px] bg-[#0d2e30] p-6 sm:p-9 text-white"
           >
-            <div className="space-y-3">
-              <h2 className="text-[clamp(1.5rem,1.2rem+1.2vw,2rem)] font-bold tracking-tight text-[#1C1917]">
-                Gerbang Uji Dewan Juri &amp; Pemilik UMKM
+            <div className="space-y-5">
+              <h2 className="text-[clamp(1.65rem,1.25rem+1.6vw,2.65rem)] font-semibold leading-[1.08] tracking-[-0.025em] text-white">
+                Gerbang uji Dewan Juri dan pemilik UMKM kuliner.
               </h2>
-              <p className="text-base leading-relaxed text-[#57534E]">
-                Masuk memakai Akun Demo Juri untuk membuka Meja Kerja 3-Panel
-                penuh: menyuntikkan pesan di Simulator Web, memantau penalaran
-                SSE secara langsung, dan mengeksekusi keputusan HITL.
+              <p className="text-base leading-relaxed text-[#c6d2d3]">
+                Satu akun demo membuka Meja Kerja 3-Panel penuh: menyuntikkan
+                pesanan lewat Simulator Web, memantau penalaran SSE secara
+                langsung, hingga menyetujui alokasi dan mengunduh bundel PDF
+                IASC.
               </p>
+
+              <div className="space-y-2.5 pt-2">
+                <div className="rounded-[15px] bg-white/10 p-4 space-y-1">
+                  <p className="flex items-center gap-2 text-sm font-semibold text-white">
+                    <ShieldCheck
+                      className="size-4 text-[#00b72b]"
+                      aria-hidden="true"
+                    />
+                    Sesi HMAC-SHA256 Berlaku 24 Jam
+                  </p>
+                  <p className="text-sm text-[#c6d2d3]">
+                    Token disimpan di{' '}
+                    <code className="font-mono text-xs text-white">
+                      sessionStorage
+                    </code>{' '}
+                    dan otomatis diarahkan kembali ke halaman ini jika server
+                    mengembalikan{' '}
+                    <code className="font-mono text-xs text-white">
+                      HTTP 401
+                    </code>
+                    .
+                  </p>
+                </div>
+
+                <div className="rounded-[15px] bg-[#f5d451] p-4 text-[#0d2e30] space-y-1">
+                  <p className="text-sm font-bold">
+                    Ingin lihat cepat tanpa masuk?
+                  </p>
+                  <p className="text-sm text-[#0d2e30]/85">
+                    Rute publik <code className="font-mono text-xs font-semibold">/preview</code>{' '}
+                    menampilkan jejak Adaptive Re-Planning, perbandingan struk
+                    bermasalah, dan contoh audit HITL.
+                  </p>
+                </div>
+              </div>
             </div>
 
-            <dl className="divide-y divide-[#78716C]/35 border-y border-[#78716C]/40 bg-white px-5">
-              <div className="py-4 space-y-1">
-                <dt className="flex items-center gap-2 text-sm font-bold text-[#1C1917]">
-                  <ShieldCheck className="size-4 text-[#166534]" aria-hidden="true" />
-                  Sesi HMAC-SHA256 (24 Jam)
-                </dt>
-                <dd className="text-sm text-[#57534E]">
-                  Token disimpan di <code className="font-mono text-xs text-[#1C1917]">sessionStorage</code>{' '}
-                  dan otomatis ditangani jika sesi kedaluwarsa (<code className="font-mono text-xs text-[#1C1917]">HTTP 401</code>).
-                </dd>
-              </div>
-              <div className="py-4 space-y-1">
-                <dt className="text-sm font-bold text-[#1C1917]">
-                  Tanpa Login untuk QR Code Poster?
-                </dt>
-                <dd className="text-sm text-[#57534E]">
-                  Gunakan rute{' '}
-                  <Link
-                    to="/preview"
-                    className="font-semibold text-[#166534] underline hover:text-[#14532D]"
-                  >
-                    /preview
-                  </Link>{' '}
-                  untuk memeriksa contoh hasil rekonsiliasi, sorotan re-plan,
-                  dan audit tanpa autentikasi.
-                </dd>
-              </div>
-            </dl>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+              <span className="inline-flex items-center gap-2 text-xs font-medium text-[#c6d2d3]">
+                <span
+                  aria-hidden="true"
+                  className="size-2 rounded-full bg-[#00b72b]"
+                />
+                100% Data Sintetis Demo
+              </span>
+              <Link
+                to="/preview"
+                className="pill-bounce inline-flex min-h-11 items-center gap-2 rounded-full bg-[#00b72b] px-5 py-2.5 text-sm font-semibold text-[#0d2e30] hover:bg-[#00a226]"
+              >
+                Buka /preview
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            </div>
           </aside>
         </div>
       </main>
