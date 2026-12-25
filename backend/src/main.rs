@@ -1,27 +1,36 @@
 mod agent;
+mod auth;
 mod config;
 mod db;
+mod demo;
 mod error;
+mod rate_limit;
+mod workspace;
 
 use axum::extract::State;
 use axum::http::{HeaderValue, Method, StatusCode};
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Serialize;
 use sqlx::PgPool;
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::time::Duration;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::limit::RequestBodyLimitLayer;
 use tower_http::trace::TraceLayer;
 use tracing_subscriber::EnvFilter;
 
 use crate::config::Config;
+use crate::rate_limit::RateLimiter;
 
 #[derive(Clone)]
 pub struct AppState {
     pub db: PgPool,
     pub config: Arc<Config>,
+    pub login_limiter: Arc<RateLimiter>,
+    #[allow(dead_code)]
+    pub agent_limiter: Arc<RateLimiter>,
 }
 
 #[derive(Serialize)]
@@ -77,6 +86,13 @@ fn build_router(state: AppState) -> Router {
 
     Router::new()
         .route("/api/health", get(health))
+        .route("/api/auth/login", post(auth::login))
+        .route("/api/auth/session", get(auth::session))
+        .route("/api/auth/logout", post(auth::logout))
+        .route("/api/preview/showcase", get(workspace::preview_showcase))
+        .route("/api/workspace/state", get(workspace::get_state))
+        .route("/api/chats/{id}/receipt", get(workspace::get_chat_receipt))
+        .route("/api/demo/reset", post(demo::reset))
         .merge(agent::router())
         .layer(RequestBodyLimitLayer::new(1024 * 1024)) // 1 MB hard ceiling
         .layer(cors)
@@ -86,6 +102,7 @@ fn build_router(state: AppState) -> Router {
 
 #[tokio::main]
 async fn main() {
+    let _ = dotenvy::from_filename(".env.local");
     let _ = dotenvy::dotenv();
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -103,6 +120,8 @@ async fn main() {
     let state = AppState {
         db: pool,
         config: Arc::new(config),
+        login_limiter: Arc::new(RateLimiter::new(10, Duration::from_secs(15 * 60))),
+        agent_limiter: Arc::new(RateLimiter::new(10, Duration::from_secs(60 * 60))),
     };
 
     let app = build_router(state);

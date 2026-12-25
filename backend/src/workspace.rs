@@ -1,0 +1,524 @@
+use axum::extract::{Path, State};
+use axum::Json;
+use chrono::{DateTime, Utc};
+use serde::Serialize;
+use serde_json::{json, Value};
+use sqlx::FromRow;
+use std::collections::HashMap;
+use uuid::Uuid;
+
+use crate::auth::AuthSession;
+use crate::error::{mask_phone, AppError};
+use crate::AppState;
+
+#[derive(Serialize)]
+pub struct KitchenStockDto {
+    pub id: Uuid,
+    pub sku_code: String,
+    pub menu_name: String,
+    pub po_slot: String,
+    pub unit_price_idr: i64,
+    pub quota_total: i32,
+    pub quota_allocated: i32,
+    pub quota_remaining: i32,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(FromRow)]
+struct StockRow {
+    id: Uuid,
+    sku_code: String,
+    menu_name: String,
+    po_slot: String,
+    unit_price_idr: i64,
+    quota_total: i32,
+    quota_allocated: i32,
+    updated_at: DateTime<Utc>,
+}
+
+#[derive(Serialize, FromRow)]
+pub struct BankMutationDto {
+    pub id: Uuid,
+    pub reference_code: String,
+    pub sender_bank_name: String,
+    pub sender_account_masked: String,
+    pub amount_idr: i64,
+    pub mutation_time: DateTime<Utc>,
+    pub raw_description: String,
+    pub claimed_by_chat_id: Option<Uuid>,
+}
+
+#[derive(FromRow)]
+struct ChatSummaryRow {
+    id: Uuid,
+    source_channel: String,
+    external_message_id: String,
+    sender_phone: String,
+    sender_display_name: String,
+    message_text: String,
+    has_receipt_image: bool,
+    receipt_sha256: Option<String>,
+    extracted_receipt_cache: Option<Value>,
+    processing_status: String,
+    received_at: DateTime<Utc>,
+}
+
+#[derive(Serialize)]
+pub struct IncomingChatSummaryDto {
+    pub id: Uuid,
+    pub source_channel: String,
+    pub external_message_id: String,
+    pub sender_phone_masked: String,
+    pub sender_display_name: String,
+    pub message_text: String,
+    pub has_receipt_image: bool,
+    pub receipt_sha256: Option<String>,
+    pub extracted_receipt_cache: Option<Value>,
+    pub processing_status: String,
+    pub received_at: DateTime<Utc>,
+}
+
+#[derive(FromRow)]
+struct AgentRunRow {
+    id: Uuid,
+    goal_prompt: String,
+    scenario_tag: Option<String>,
+    run_status: String,
+    steps_taken: i32,
+    tool_calls_count: i32,
+    prompt_tokens: i32,
+    completion_tokens: i32,
+    replan_triggered: bool,
+    trace_events: Value,
+    started_at: DateTime<Utc>,
+    finished_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Serialize)]
+pub struct AgentRunSummaryDto {
+    pub id: Uuid,
+    pub goal_prompt: String,
+    pub scenario_tag: Option<String>,
+    pub run_status: String,
+    pub steps_taken: i32,
+    pub tool_calls_count: i32,
+    pub prompt_tokens: i32,
+    pub completion_tokens: i32,
+    pub total_tokens: i32,
+    pub replan_triggered: bool,
+    pub trace_events: Value,
+    pub started_at: DateTime<Utc>,
+    pub finished_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Serialize, FromRow)]
+pub struct PendingApprovalDto {
+    pub id: Uuid,
+    pub agent_run_id: Uuid,
+    pub chat_id: Uuid,
+    pub matched_mutation_id: Option<Uuid>,
+    pub target_stock_id: Option<Uuid>,
+    pub risk_level: String,
+    pub tool_name: String,
+    pub agent_proposed_payload: Value,
+    pub agent_reasoning: String,
+    pub approval_status: String,
+    pub created_at: DateTime<Utc>,
+    pub decided_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Serialize, FromRow)]
+pub struct ExecutedOrderAuditDto {
+    pub id: Uuid,
+    pub approval_id: Uuid,
+    pub agent_run_id: Uuid,
+    pub chat_id: Uuid,
+    pub decision_type: String,
+    pub agent_original_payload: Value,
+    pub human_final_payload: Value,
+    pub human_edit_diff: Value,
+    pub outbound_channel: String,
+    pub outbound_delivery_status: String,
+    pub outbound_payload_log: Value,
+    pub iasc_pdf_ready: bool,
+    pub executed_at: DateTime<Utc>,
+}
+
+#[derive(Serialize)]
+pub struct KitchenTicketOrderDto {
+    pub chat_id: Uuid,
+    pub sender_display_name: String,
+    pub sender_phone_masked: String,
+    pub allocated_qty: i32,
+    pub kitchen_note: String,
+    pub executed_at: DateTime<Utc>,
+}
+
+#[derive(Serialize)]
+pub struct KitchenTicketDto {
+    pub stock_id: Uuid,
+    pub sku_code: String,
+    pub menu_name: String,
+    pub po_slot: String,
+    pub confirmed_qty: i32,
+    pub quota_total: i32,
+    pub orders: Vec<KitchenTicketOrderDto>,
+}
+
+#[derive(Serialize)]
+pub struct WorkspaceStateResponse {
+    pub active_scenario: Option<String>,
+    pub latest_run: Option<AgentRunSummaryDto>,
+    pub chats: Vec<IncomingChatSummaryDto>,
+    pub mutations: Vec<BankMutationDto>,
+    pub stocks: Vec<KitchenStockDto>,
+    pub pending_approvals: Vec<PendingApprovalDto>,
+    pub kitchen_tickets: Vec<KitchenTicketDto>,
+    pub audit_logs: Vec<ExecutedOrderAuditDto>,
+}
+
+#[derive(Serialize)]
+pub struct ChatReceiptResponse {
+    pub chat_id: Uuid,
+    pub receipt_image_data: String,
+    pub receipt_sha256: Option<String>,
+    pub extracted_receipt_cache: Option<Value>,
+}
+
+#[derive(FromRow)]
+struct ChatReceiptRow {
+    id: Uuid,
+    receipt_image_data: Option<String>,
+    receipt_sha256: Option<String>,
+    extracted_receipt_cache: Option<Value>,
+}
+
+pub async fn get_state(
+    _session: AuthSession,
+    State(state): State<AppState>,
+) -> Result<Json<WorkspaceStateResponse>, AppError> {
+    // Explicitly exclude receipt_image_data (base64) to keep workspace payload lightweight.
+    let chat_rows: Vec<ChatSummaryRow> = sqlx::query_as(
+        "SELECT id, source_channel, external_message_id, sender_phone, sender_display_name,
+                message_text, (receipt_image_data IS NOT NULL) AS has_receipt_image,
+                receipt_sha256, extracted_receipt_cache, processing_status, received_at
+         FROM incoming_chats
+         ORDER BY received_at ASC",
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(|_| AppError::internal("gagal mengambil daftar incoming_chats"))?;
+
+    let chats: Vec<IncomingChatSummaryDto> = chat_rows
+        .into_iter()
+        .map(|r| IncomingChatSummaryDto {
+            id: r.id,
+            source_channel: r.source_channel,
+            external_message_id: r.external_message_id,
+            sender_phone_masked: mask_phone(&r.sender_phone),
+            sender_display_name: r.sender_display_name,
+            message_text: r.message_text,
+            has_receipt_image: r.has_receipt_image,
+            receipt_sha256: r.receipt_sha256,
+            extracted_receipt_cache: r.extracted_receipt_cache,
+            processing_status: r.processing_status,
+            received_at: r.received_at,
+        })
+        .collect();
+
+    let mutations: Vec<BankMutationDto> = sqlx::query_as(
+        "SELECT id, reference_code, sender_bank_name, sender_account_masked,
+                amount_idr, mutation_time, raw_description, claimed_by_chat_id
+         FROM bank_mutations
+         ORDER BY mutation_time DESC",
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(|_| AppError::internal("gagal mengambil daftar bank_mutations"))?;
+
+    let stock_rows: Vec<StockRow> = sqlx::query_as(
+        "SELECT id, sku_code, menu_name, po_slot, unit_price_idr, quota_total, quota_allocated, updated_at
+         FROM kitchen_stocks
+         ORDER BY po_slot ASC, sku_code ASC",
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(|_| AppError::internal("gagal mengambil daftar kitchen_stocks"))?;
+
+    let stocks: Vec<KitchenStockDto> = stock_rows
+        .into_iter()
+        .map(|s| KitchenStockDto {
+            id: s.id,
+            sku_code: s.sku_code,
+            menu_name: s.menu_name,
+            po_slot: s.po_slot,
+            unit_price_idr: s.unit_price_idr,
+            quota_total: s.quota_total,
+            quota_allocated: s.quota_allocated,
+            quota_remaining: (s.quota_total - s.quota_allocated).max(0),
+            updated_at: s.updated_at,
+        })
+        .collect();
+
+    let latest_run_row: Option<AgentRunRow> = sqlx::query_as(
+        "SELECT id, goal_prompt, scenario_tag, run_status, steps_taken, tool_calls_count,
+                prompt_tokens, completion_tokens, replan_triggered, trace_events, started_at, finished_at
+         FROM agent_runs
+         ORDER BY started_at DESC
+         LIMIT 1",
+    )
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|_| AppError::internal("gagal mengambil agent_runs terbaru"))?;
+
+    let latest_run = latest_run_row.map(|r| AgentRunSummaryDto {
+        id: r.id,
+        goal_prompt: r.goal_prompt,
+        scenario_tag: r.scenario_tag,
+        run_status: r.run_status,
+        steps_taken: r.steps_taken,
+        tool_calls_count: r.tool_calls_count,
+        prompt_tokens: r.prompt_tokens,
+        completion_tokens: r.completion_tokens,
+        total_tokens: r.prompt_tokens + r.completion_tokens,
+        replan_triggered: r.replan_triggered,
+        trace_events: r.trace_events,
+        started_at: r.started_at,
+        finished_at: r.finished_at,
+    });
+
+    let pending_approvals: Vec<PendingApprovalDto> = sqlx::query_as(
+        "SELECT id, agent_run_id, chat_id, matched_mutation_id, target_stock_id,
+                risk_level, tool_name, agent_proposed_payload, agent_reasoning,
+                approval_status, created_at, decided_at
+         FROM pending_approvals
+         ORDER BY created_at ASC",
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(|_| AppError::internal("gagal mengambil pending_approvals"))?;
+
+    let audit_logs: Vec<ExecutedOrderAuditDto> = sqlx::query_as(
+        "SELECT id, approval_id, agent_run_id, chat_id, decision_type,
+                agent_original_payload, human_final_payload, human_edit_diff,
+                outbound_channel, outbound_delivery_status, outbound_payload_log,
+                iasc_pdf_ready, executed_at
+         FROM executed_orders_audit
+         ORDER BY executed_at DESC",
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(|_| AppError::internal("gagal mengambil executed_orders_audit"))?;
+
+    let kitchen_tickets = build_kitchen_tickets(&stocks, &chats, &pending_approvals, &audit_logs);
+    let active_scenario = latest_run
+        .as_ref()
+        .and_then(|r| r.scenario_tag.clone())
+        .or_else(|| infer_scenario(&chats));
+
+    Ok(Json(WorkspaceStateResponse {
+        active_scenario,
+        latest_run,
+        chats,
+        mutations,
+        stocks,
+        pending_approvals,
+        kitchen_tickets,
+        audit_logs,
+    }))
+}
+
+fn infer_scenario(chats: &[IncomingChatSummaryDto]) -> Option<String> {
+    let first_id = chats.first()?.external_message_id.as_str();
+    if first_id.starts_with("sim-sba-") {
+        Some("SCENARIO_A".to_string())
+    } else if first_id.starts_with("sim-mgp-") {
+        Some("SCENARIO_B".to_string())
+    } else if first_id.starts_with("sim-rpl-") {
+        Some("SCENARIO_C".to_string())
+    } else {
+        None
+    }
+}
+
+fn build_kitchen_tickets(
+    stocks: &[KitchenStockDto],
+    chats: &[IncomingChatSummaryDto],
+    approvals: &[PendingApprovalDto],
+    audits: &[ExecutedOrderAuditDto],
+) -> Vec<KitchenTicketDto> {
+    let chat_map: HashMap<Uuid, &IncomingChatSummaryDto> =
+        chats.iter().map(|c| (c.id, c)).collect();
+    let approval_map: HashMap<Uuid, &PendingApprovalDto> =
+        approvals.iter().map(|a| (a.id, a)).collect();
+
+    let mut orders_by_stock: HashMap<Uuid, Vec<KitchenTicketOrderDto>> = HashMap::new();
+
+    for audit in audits {
+        if audit.decision_type == "REJECTED_BY_HUMAN" {
+            continue;
+        }
+        let Some(approval) = approval_map.get(&audit.approval_id) else {
+            continue;
+        };
+        if approval.tool_name == "propose_fraud_hold_and_report" {
+            continue;
+        }
+        let stock_id = audit
+            .human_final_payload
+            .get("target_stock_id")
+            .and_then(|v| v.as_str())
+            .and_then(|s| Uuid::parse_str(s).ok())
+            .or(approval.target_stock_id);
+        let Some(stock_id) = stock_id else {
+            continue;
+        };
+
+        let qty = audit
+            .human_final_payload
+            .get("allocated_qty")
+            .or_else(|| audit.human_final_payload.get("offered_qty"))
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0) as i32;
+        if qty <= 0 {
+            continue;
+        }
+
+        let note = audit
+            .human_final_payload
+            .get("kitchen_note")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+
+        let (sender_name, sender_phone_masked) = chat_map
+            .get(&audit.chat_id)
+            .map(|c| (c.sender_display_name.clone(), c.sender_phone_masked.clone()))
+            .unwrap_or_else(|| ("Pelanggan [DATA SINTETIS DEMO]".to_string(), "****".to_string()));
+
+        orders_by_stock
+            .entry(stock_id)
+            .or_default()
+            .push(KitchenTicketOrderDto {
+                chat_id: audit.chat_id,
+                sender_display_name: sender_name,
+                sender_phone_masked,
+                allocated_qty: qty,
+                kitchen_note: note,
+                executed_at: audit.executed_at,
+            });
+    }
+
+    stocks
+        .iter()
+        .map(|s| {
+            let orders = orders_by_stock.remove(&s.id).unwrap_or_default();
+            let confirmed_qty = orders.iter().map(|o| o.allocated_qty).sum();
+            KitchenTicketDto {
+                stock_id: s.id,
+                sku_code: s.sku_code.clone(),
+                menu_name: s.menu_name.clone(),
+                po_slot: s.po_slot.clone(),
+                confirmed_qty,
+                quota_total: s.quota_total,
+                orders,
+            }
+        })
+        .collect()
+}
+
+pub async fn get_chat_receipt(
+    _session: AuthSession,
+    State(state): State<AppState>,
+    Path(chat_id): Path<Uuid>,
+) -> Result<Json<ChatReceiptResponse>, AppError> {
+    let row: Option<ChatReceiptRow> = sqlx::query_as(
+        "SELECT id, receipt_image_data, receipt_sha256, extracted_receipt_cache
+         FROM incoming_chats
+         WHERE id = $1",
+    )
+    .bind(chat_id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|_| AppError::internal("gagal mengambil gambar struk"))?;
+
+    let row = row.ok_or_else(|| AppError::not_found("Pesan tidak ditemukan."))?;
+    let receipt_image_data = row
+        .receipt_image_data
+        .ok_or_else(|| AppError::not_found("Pesan ini tidak memiliki lampiran gambar struk."))?;
+
+    Ok(Json(ChatReceiptResponse {
+        chat_id: row.id,
+        receipt_image_data,
+        receipt_sha256: row.receipt_sha256,
+        extracted_receipt_cache: row.extracted_receipt_cache,
+    }))
+}
+
+/// Public read-only showcase for `/preview` (QR Code Poster without login).
+pub async fn preview_showcase() -> Json<Value> {
+    Json(json!({
+        "label": "[DATA SINTETIS DEMO]",
+        "scenario_title": "Skenario A: PO Sabtu Pagi — Defisit Semu 25 vs 18 Box & Penyaringan Struk Tidak Cocok",
+        "summary": "4 pesan masuk meminta total 25 box Nasi Kebuli Ayam saat sisa stok dapur hanya 18 box. Agen menunda pemangkasan kuota, memverifikasi mutasi bank seluruh struk, menahan 1 pesanan 8 box yang mutasinya nihil di gerbang risiko tinggi, dan mengalokasikan 17 box valid tanpa mengorbankan pelanggan asli.",
+        "replan_highlight": "Permintaan awal 25 box melebihi stok 18 box. Agen menunda penawaran reschedule dan memverifikasi mutasi seluruh struk terlebih dahulu; setelah 8 box tidak cocok ditahan, total pesanan valid menjadi 17 box (sisa 1 box).",
+        "metrics": {
+            "steps_taken": 3,
+            "max_steps": 6,
+            "total_tokens": 2840,
+            "quota_total": 18,
+            "quota_allocated": 17,
+            "held_orders": 1
+        },
+        "sample_trace": [
+            {
+                "seq": 1,
+                "timestamp": "2027-01-03T08:15:01Z",
+                "event_type": "TOOL_CALL",
+                "step": 1,
+                "tool_name": "get_pending_chats",
+                "summary": "Membaca 4 pesan UNPROCESSED (total permintaan 25 box Nasi Kebuli Ayam SABTU_PAGI)."
+            },
+            {
+                "seq": 2,
+                "timestamp": "2027-01-03T08:15:02Z",
+                "event_type": "REPLAN",
+                "step": 2,
+                "summary": "Deteksi defisit 7 box (25 vs 18). Menunda pemangkasan kuota untuk memverifikasi mutasi bank tiap struk terlebih dahulu."
+            },
+            {
+                "seq": 3,
+                "timestamp": "2027-01-03T08:15:05Z",
+                "event_type": "PROPOSAL_QUEUED",
+                "step": 3,
+                "tool_name": "propose_fraud_hold_and_report",
+                "summary": "1 pesanan 8 box (62812****0103, REF-FAKE-999) masuk High-Risk Gate; 3 pesanan valid (17 box) masuk Medium-Risk Batch Gate."
+            }
+        ],
+        "sample_fraud_comparison": {
+            "sender_display_name": "Hendra Wijaya [DATA SINTETIS DEMO]",
+            "sender_phone_masked": "62812****0103",
+            "claimed_amount_idr": 360000,
+            "claimed_reference_code": "REF-FAKE-999",
+            "mutation_match_status": "UNVERIFIED_MUTATION",
+            "discrepancy_evidence": "Nominal Rp360.000 dan referensi REF-FAKE-999 tidak ditemukan pada tabel mutasi kredit 48 jam terakhir."
+        },
+        "sample_audit_diff": {
+            "decision_type": "APPROVED_WITH_EDIT",
+            "agent_original_payload": {
+                "allocated_qty": 5,
+                "kitchen_note": "Tanpa acar"
+            },
+            "human_final_payload": {
+                "allocated_qty": 5,
+                "kitchen_note": "Tanpa acar, sambal pisah"
+            },
+            "human_edit_diff": {
+                "kitchen_note": {
+                    "before": "Tanpa acar",
+                    "after": "Tanpa acar, sambal pisah"
+                }
+            }
+        }
+    }))
+}
