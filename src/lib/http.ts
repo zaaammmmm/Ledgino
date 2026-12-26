@@ -102,3 +102,57 @@ export function buildSseUrl(path: string): string {
   }
   return url.toString()
 }
+
+export async function apiFetchBlob(
+  path: string,
+  init: RequestInit = {},
+): Promise<{ blob: Blob; filename: string | null }> {
+  const headers = new Headers(init.headers)
+  const token = getToken()
+  const judgeCode = getJudgeCode()
+
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`)
+  }
+  if (judgeCode && !headers.has('X-Judge-Code')) {
+    headers.set('X-Judge-Code', judgeCode)
+  }
+
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers,
+  })
+
+  if (res.status === 401) {
+    notifyUnauthorized()
+  }
+
+  if (!res.ok) {
+    let code: ApiErrorCode =
+      res.status === 401
+        ? 'UNAUTHORIZED'
+        : res.status === 404
+          ? 'NOT_FOUND'
+          : res.status === 429
+            ? 'RATE_LIMITED'
+            : 'INTERNAL'
+    let message = `Gagal mengunduh berkas (HTTP ${res.status}).`
+
+    try {
+      const data = (await res.json()) as Partial<ApiErrorEnvelope>
+      if (data.error?.code) code = data.error.code
+      if (data.error?.message) message = data.error.message
+    } catch {
+      // Abaikan body non-JSON dan pakai pesan default.
+    }
+
+    throw new ApiError(res.status, code, message)
+  }
+
+  const disposition = res.headers.get('Content-Disposition') ?? ''
+  const match = /filename="?([^";]+)"?/i.exec(disposition)
+  return {
+    blob: await res.blob(),
+    filename: match?.[1] ?? null,
+  }
+}
