@@ -536,6 +536,14 @@ pub async fn batch_medium(
         .await
         .map_err(|_| AppError::internal("gagal melakukan COMMIT transaksi persetujuan batch"))?;
 
+    // Post-COMMIT Meta WA outbox delivery (DB already committed; failure marks FAILED for retry).
+    for item in &mut processed {
+        if item.outbound_delivery_status == "PENDING" {
+            item.outbound_delivery_status =
+                crate::outbox::dispatch_audit_outbox(&state, item.audit_id).await;
+        }
+    }
+
     Ok(Json(BatchMediumApprovalResponse { processed }))
 }
 
@@ -706,11 +714,17 @@ pub async fn decide_high(
         .await
         .map_err(|_| AppError::internal("gagal melakukan COMMIT transaksi risiko tinggi"))?;
 
+    let final_outbound_status = if outbound_status == "PENDING" {
+        crate::outbox::dispatch_audit_outbox(&state, audit_id).await
+    } else {
+        outbound_status.to_string()
+    };
+
     Ok(Json(HighApprovalDecisionResponse {
         approval_id: approval.id,
         audit_id,
         decision_type: decision_type.to_string(),
-        outbound_delivery_status: outbound_status.to_string(),
+        outbound_delivery_status: final_outbound_status,
         iasc_pdf_ready,
     }))
 }

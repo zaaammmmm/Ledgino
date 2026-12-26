@@ -5,6 +5,7 @@ mod config;
 mod db;
 mod demo;
 mod error;
+mod outbox;
 mod rate_limit;
 mod webhooks;
 mod workspace;
@@ -106,6 +107,10 @@ fn build_router(state: AppState) -> Router {
         .route(
             "/api/approvals/{id}/decide-high",
             post(approvals::decide_high),
+        )
+        .route(
+            "/api/audit-logs/{id}/retry-outbound",
+            post(outbox::retry_outbound),
         )
         .merge(agent::router())
         .layer(RequestBodyLimitLayer::new(1024 * 1024)) // 1 MB hard ceiling
