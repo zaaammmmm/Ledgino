@@ -32,6 +32,14 @@ export function isAuthenticated(): boolean {
   return getToken() !== null
 }
 
+// ponytail: dev-only auth guard bypass for UI debugging; auto-disabled in production builds (set VITE_ENABLE_AUTH_GUARD=true to test guard in dev)
+export function isAuthGuardBypassed(): boolean {
+  return (
+    import.meta.env.DEV &&
+    (import.meta.env.VITE_ENABLE_AUTH_GUARD as string | undefined) !== 'true'
+  )
+}
+
 export function getJudgeCode(): string | null {
   return sessionStorage.getItem(JUDGE_CODE_KEY)
 }

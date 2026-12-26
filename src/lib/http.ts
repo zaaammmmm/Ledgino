@@ -1,5 +1,10 @@
 import type { ApiErrorCode, ApiErrorEnvelope } from '../types/api'
-import { clearToken, getJudgeCode, getToken } from './auth'
+import {
+  clearToken,
+  getJudgeCode,
+  getToken,
+  isAuthGuardBypassed,
+} from './auth'
 
 const API_BASE_URL = (
   (import.meta.env.VITE_API_BASE_URL as string | undefined) ??
@@ -27,7 +32,9 @@ export function registerUnauthorizedHandler(handler: UnauthorizedHandler): void 
 
 export function notifyUnauthorized(): void {
   clearToken()
-  onUnauthorized?.()
+  if (!isAuthGuardBypassed()) {
+    onUnauthorized?.()
+  }
 }
 
 export async function apiFetch<T>(
@@ -54,8 +61,7 @@ export async function apiFetch<T>(
   })
 
   if (res.status === 401 && path !== '/api/auth/login') {
-    clearToken()
-    onUnauthorized?.()
+    notifyUnauthorized()
   }
 
   if (!res.ok) {

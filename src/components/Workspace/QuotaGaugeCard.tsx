@@ -22,7 +22,7 @@ export function QuotaGaugeCard({ stocks }: QuotaGaugeCardProps) {
         </span>
       </div>
 
-      <div className="mt-2 flex items-center justify-between gap-4">
+      <div className="mt-3 flex flex-col items-center gap-2 text-center">
         <svg
           viewBox="0 0 128 74"
           width="128"
@@ -57,15 +57,9 @@ export function QuotaGaugeCard({ stocks }: QuotaGaugeCardProps) {
           </text>
         </svg>
 
-        <div className="min-w-0 space-y-1 text-xs text-navy-muted">
-          <p className="font-semibold text-navy tabular-nums">
-            {totalQuota - allocatedQuota} box tersisa
-          </p>
-          <p className="leading-relaxed">
-            Dijaga kueri <code className="font-mono text-[11px]">FOR UPDATE</code>{' '}
-            agar alokasi tidak pernah melebihi stok.
-          </p>
-        </div>
+        <p className="text-xs font-semibold tabular-nums text-navy-muted">
+          {totalQuota - allocatedQuota} box tersisa (FOR UPDATE)
+        </p>
       </div>
     </article>
   )
