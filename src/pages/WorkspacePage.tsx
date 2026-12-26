@@ -66,20 +66,20 @@ export function WorkspacePage() {
   const pendingCount = workspace?.pending_approvals.length ?? 0
 
   return (
-    <div className="min-h-dvh bg-[#F8F9FA] text-[#0C324A] flex flex-col">
-      <header className="bg-[#0C324A] text-white">
+    <div className="min-h-dvh bg-canvas text-navy flex flex-col">
+      <header className="bg-navy text-white">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-            <span
-              aria-hidden="true"
-              className="inline-flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-[#FEF1D5] font-display text-sm font-bold text-[#0C324A]"
-            >
-              L
+            <span className="font-display text-base font-bold tracking-[-0.02em] text-cream">
+              Ledgino
+            </span>
+            <span aria-hidden="true" className="text-white/40">
+              /
             </span>
             <h1 className="text-base sm:text-lg font-bold tracking-[-0.02em] text-white">
               Dapur Kebuli Ibu Sari
             </h1>
-            <span className="rounded bg-[#FEF1D5] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#0C324A]">
+            <span className="rounded bg-cream px-2.5 py-0.5 text-[11px] font-semibold text-navy">
               [AKUN DEMO SINTETIS]
             </span>
           </div>
@@ -94,7 +94,7 @@ export function WorkspacePage() {
             <button
               type="button"
               onClick={handleReload}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/25"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/25"
             >
               <RefreshCw className="size-3.5" aria-hidden="true" />
               Muat Ulang
@@ -102,7 +102,7 @@ export function WorkspacePage() {
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-[#C11720] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#7A070B]"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-crimson px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-maroon"
             >
               <LogOut className="size-3.5" aria-hidden="true" />
               Keluar
@@ -115,7 +115,7 @@ export function WorkspacePage() {
         aria-label="Pemilih Panel Meja Kerja"
         className="mx-auto flex w-full max-w-[1600px] px-4 pt-4 xl:hidden"
       >
-        <div className="grid w-full grid-cols-3 gap-1.5 rounded-full border border-[#0C324A]/15 bg-white p-1.5">
+        <div className="grid w-full grid-cols-3 gap-1.5 rounded-full border border-navy/15 bg-white p-1.5">
           {(
             [
               ['left', 'Inbox & Stok'],
@@ -128,10 +128,10 @@ export function WorkspacePage() {
               type="button"
               aria-pressed={activePanel === id}
               onClick={() => setActivePanel(id)}
-              className={`min-h-11 cursor-pointer rounded-full px-3 py-2 text-xs sm:text-sm font-semibold transition-colors ${
+              className={`min-h-11 rounded-full px-3 py-2 text-xs sm:text-sm font-semibold transition-colors ${
                 activePanel === id
-                  ? 'bg-[#0C324A] text-white'
-                  : 'text-[#0C324A] hover:bg-[#EBF3F8]'
+                  ? 'bg-navy text-white'
+                  : 'text-navy hover:bg-sky-tint'
               }`}
             >
               {label}
@@ -144,7 +144,7 @@ export function WorkspacePage() {
         {isLoading && (
           <div
             aria-live="polite"
-            className="rounded-[12px] border border-[#0C324A]/15 bg-white px-4 py-2.5 text-xs font-medium text-[#355872]"
+            className="rounded-[12px] border border-navy/15 bg-white px-4 py-2.5 text-xs font-medium text-navy-muted"
           >
             Memuat data meja kerja...
           </div>
@@ -153,16 +153,19 @@ export function WorkspacePage() {
         {!isLoading && errorMessage && (
           <div
             role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#7A070B] bg-[#FEF2F2] px-5 py-3.5 text-sm text-[#7A070B]"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-maroon bg-danger-tint px-5 py-3.5 text-sm text-maroon"
           >
             <p className="flex items-start gap-2">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <AlertTriangle
+                className="mt-0.5 size-4 shrink-0"
+                aria-hidden="true"
+              />
               <span>{errorMessage}</span>
             </p>
             <button
               type="button"
               onClick={handleReload}
-              className="min-h-11 cursor-pointer rounded-[12px] bg-[#7A070B] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#5B0508]"
+              className="min-h-11 rounded-[12px] bg-maroon px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-maroon-dark"
             >
               Coba Lagi
             </button>
@@ -172,16 +175,16 @@ export function WorkspacePage() {
         <div className="grid flex-1 grid-cols-1 gap-6 xl:grid-cols-[30fr_34fr_36fr]">
           <section
             aria-label="Panel Kiri Sumber Data Operasional"
-            className={`rounded-[24px] border border-[#0C324A]/15 bg-[#FEF1D5] p-5 space-y-2 ${
+            className={`rounded-[24px] border border-navy/15 bg-cream p-5 space-y-2 ${
               activePanel === 'left' ? 'block' : 'hidden xl:block'
             }`}
           >
-            <h2 className="text-base font-bold text-[#0C324A]">
+            <h2 className="text-base font-bold text-navy">
               Inbox, Mutasi &amp; Stok Dapur
             </h2>
-            <p className="text-sm text-[#355872]">
+            <p className="text-sm text-navy-muted">
               Slot Panel Kiri. Ringkasan saat ini:{' '}
-              <span className="font-semibold tabular-nums text-[#0C324A]">
+              <span className="font-semibold tabular-nums text-navy">
                 {workspace?.chats.length ?? 0} chat ·{' '}
                 {workspace?.stocks.length ?? 0} stok
               </span>
@@ -203,16 +206,16 @@ export function WorkspacePage() {
 
           <section
             aria-label="Panel Kanan Keputusan dan Luaran"
-            className={`rounded-[24px] border border-[#0C324A]/15 bg-white p-5 space-y-2 ${
+            className={`rounded-[24px] border border-navy/15 bg-white p-5 space-y-2 ${
               activePanel === 'right' ? 'block' : 'hidden xl:block'
             }`}
           >
-            <h2 className="text-base font-bold text-[#0C324A]">
+            <h2 className="text-base font-bold text-navy">
               Gerbang HITL &amp; 4 Tab Luaran
             </h2>
-            <p className="text-sm text-[#355872]">
+            <p className="text-sm text-navy-muted">
               Slot Panel Kanan (#21). Menunggu persetujuan:{' '}
-              <span className="font-semibold tabular-nums text-[#0C324A]">
+              <span className="font-semibold tabular-nums text-navy">
                 {pendingCount} item · {workspace?.audit_logs.length ?? 0} audit
               </span>
               .

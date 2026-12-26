@@ -1,13 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  AlertTriangle,
-  ArrowRight,
-  FileCheck2,
-  Info,
-  RefreshCw,
-  Terminal,
-} from 'lucide-react'
+import { AlertTriangle, RefreshCw } from 'lucide-react'
 import { PublicHeader } from '../components/PublicHeader'
 import { apiFetch } from '../lib/http'
 import type { PreviewShowcaseResponse } from '../types/api'
@@ -15,11 +8,11 @@ import type { PreviewShowcaseResponse } from '../types/api'
 const FALLBACK_SHOWCASE: PreviewShowcaseResponse = {
   label: '[DATA SINTETIS DEMO]',
   scenario_title:
-    'Skenario A — Defisit Semu Sabtu Pagi & Penyaringan Struk Bermasalah',
+    'Skenario A: Defisit semu Sabtu Pagi dan penyaringan struk bermasalah',
   summary:
     'Stok Nasi Kebuli Ayam slot SABTU_PAGI tersisa 18 box sementara 4 chat masuk dengan total 25 box. Satu pesanan (8 box) melampirkan struk editan yang tidak tercatat di mutasi kredit bank.',
   replan_highlight:
-    'Permintaan awal 25 box melebihi stok 18 box. Menunda penolakan kuota untuk memverifikasi keabsahan mutasi seluruh struk terlebih dahulu, sehingga 17 box valid dialokasikan penuh (sisa 1 box) dan pesanan 8 box ditahan 1-per-1.',
+    'Permintaan awal 25 box melebihi stok 18 box. Agen menunda penolakan kuota untuk memverifikasi mutasi seluruh struk lebih dulu, sehingga 17 box valid dialokasikan penuh (sisa 1 box) dan pesanan 8 box ditahan 1-per-1.',
   metrics: {
     steps_taken: 5,
     max_steps: 6,
@@ -52,7 +45,7 @@ const FALLBACK_SHOWCASE: PreviewShowcaseResponse = {
       event_type: 'REPLAN',
       step: 3,
       summary:
-        'Re-plan adaptif: permintaan 25 box > stok 18 box; tunda pemotongan kuota hingga seluruh struk dicocokkan dengan mutasi bank.',
+        'Re-plan adaptif: permintaan 25 box melebihi stok 18 box; tunda pemotongan kuota hingga seluruh struk dicocokkan dengan mutasi bank.',
     },
     {
       seq: 4,
@@ -155,23 +148,23 @@ export function PreviewPage() {
   const data = liveData ?? FALLBACK_SHOWCASE
 
   return (
-    <div className="min-h-dvh bg-[#F8F9FA] text-[#0C324A] flex flex-col">
+    <div className="min-h-dvh bg-canvas text-navy flex flex-col">
       <PublicHeader />
 
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-8 px-4 py-8 sm:px-6 lg:py-10">
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#0C324A]/15 pb-5">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-navy/15 pb-5">
           <div className="min-w-0 space-y-2.5">
-            <h1 className="text-[clamp(1.75rem,1.25rem+2vw,2.75rem)] font-bold leading-[1.1] tracking-[-0.02em] text-[#0C324A]">
-              Showcase Rekonsiliasi &amp; Audit HITL
+            <h1 className="text-[clamp(1.75rem,1.25rem+2vw,2.75rem)] font-bold leading-[1.1] tracking-[-0.02em] text-navy">
+              Tinjauan Rekonsiliasi &amp; Audit HITL
             </h1>
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="rounded border border-[#0C324A]/20 bg-white px-2.5 py-1 font-semibold text-[#0C324A]">
+              <span className="rounded border border-navy/20 bg-white px-2.5 py-1 font-semibold text-navy">
                 Mode Tinjauan Baca-Saja · Tanpa Login
               </span>
-              <span className="rounded bg-[#0C324A] px-2.5 py-1 font-mono font-medium text-[#FEF1D5]">
+              <span className="rounded bg-navy px-2.5 py-1 font-semibold text-cream">
                 {data.label}
               </span>
-              <span className="rounded bg-[#FEF1D5] px-2.5 py-1 font-mono text-[#0C324A]">
+              <span className="rounded bg-cream px-2.5 py-1 font-medium text-navy">
                 {liveData
                   ? 'Sumber: /api/preview/showcase (Live)'
                   : 'Sumber: Cuplikan Statis Lokal'}
@@ -181,17 +174,16 @@ export function PreviewPage() {
 
           <Link
             to="/login"
-            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-[#C11720] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#7A070B]"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-crimson px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-maroon"
           >
             Masuk dengan Akun Demo Juri
-            <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </div>
 
         {isLoading && (
           <div
             aria-live="polite"
-            className="rounded-[12px] border border-[#0C324A]/15 bg-white px-4 py-3 text-sm font-medium text-[#355872]"
+            className="rounded-[12px] border border-navy/15 bg-white px-4 py-3 text-sm font-medium text-navy-muted"
           >
             Memeriksa data live dari /api/preview/showcase...
           </div>
@@ -201,16 +193,13 @@ export function PreviewPage() {
           <div
             role="status"
             aria-live="polite"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#679CBC]/50 bg-[#EBF3F8] px-5 py-3.5 text-sm font-medium text-[#0C324A]"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-sky/50 bg-sky-tint px-5 py-3.5 text-sm font-medium text-navy"
           >
-            <div className="flex min-w-0 items-start gap-2.5">
-              <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              <p className="leading-relaxed">{offlineError}</p>
-            </div>
+            <p className="min-w-0 leading-relaxed">{offlineError}</p>
             <button
               type="button"
               onClick={handleRetry}
-              className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#0C324A]/20 bg-white px-4 py-2 text-xs font-semibold text-[#0C324A] transition-colors hover:bg-[#FEF1D5]"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-navy/20 bg-white px-4 py-2 text-xs font-semibold text-navy transition-colors hover:bg-cream"
             >
               <RefreshCw className="size-3.5" aria-hidden="true" />
               Muat Ulang Server
@@ -218,17 +207,17 @@ export function PreviewPage() {
           </div>
         )}
 
-        <section className="overflow-hidden rounded-[24px] border border-[#0C324A]/15 bg-white">
+        <section className="overflow-hidden rounded-[24px] border border-navy/15 bg-white">
           <div className="space-y-2 p-6 sm:p-8">
-            <h2 className="text-xl sm:text-2xl font-bold tracking-[-0.02em] text-[#0C324A]">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-[-0.02em] text-navy">
               {data.scenario_title}
             </h2>
-            <p className="max-w-[70ch] text-sm sm:text-base leading-relaxed text-[#355872]">
+            <p className="max-w-[70ch] text-sm sm:text-base leading-relaxed text-navy-muted">
               {data.summary}
             </p>
           </div>
 
-          <div className="border-y border-[#679CBC]/40 bg-[#EBF3F8] px-6 py-5 sm:px-8 text-sm sm:text-base text-[#0C324A]">
+          <div className="border-y border-sky/40 bg-sky-tint px-6 py-5 sm:px-8 text-sm sm:text-base text-navy">
             <p className="inline-flex items-center gap-2 font-bold">
               <RefreshCw className="size-4 shrink-0" aria-hidden="true" />
               Sorotan Perubahan Rencana Adaptif (Adaptive Re-Planning)
@@ -236,58 +225,57 @@ export function PreviewPage() {
             <p className="mt-1.5 leading-relaxed">{data.replan_highlight}</p>
           </div>
 
-          <dl className="grid grid-cols-2 divide-y sm:grid-cols-4 sm:divide-y-0 sm:divide-x divide-[#0C324A]/12 bg-[#FEF1D5]/70 tabular-nums">
+          <dl className="grid grid-cols-2 divide-y sm:grid-cols-4 sm:divide-y-0 sm:divide-x divide-navy/12 bg-cream/70 tabular-nums">
             <div className="p-5 sm:p-6">
-              <dt className="text-xs font-medium text-[#355872]">
+              <dt className="text-xs font-medium text-navy-muted">
                 Langkah Agen
               </dt>
-              <dd className="mt-1 text-xl font-bold text-[#0C324A]">
+              <dd className="mt-1 text-xl font-bold text-navy">
                 {data.metrics.steps_taken} / {data.metrics.max_steps}
               </dd>
             </div>
             <div className="p-5 sm:p-6">
-              <dt className="text-xs font-medium text-[#355872]">Total Token</dt>
-              <dd className="mt-1 text-xl font-bold text-[#0C324A]">
+              <dt className="text-xs font-medium text-navy-muted">
+                Total Token
+              </dt>
+              <dd className="mt-1 text-xl font-bold text-navy">
                 {data.metrics.total_tokens.toLocaleString('id-ID')}
               </dd>
             </div>
             <div className="p-5 sm:p-6">
-              <dt className="text-xs font-medium text-[#355872]">
+              <dt className="text-xs font-medium text-navy-muted">
                 Alokasi Kuota
               </dt>
-              <dd className="mt-1 text-xl font-bold text-[#166534]">
+              <dd className="mt-1 text-xl font-bold text-valid">
                 {data.metrics.quota_allocated} / {data.metrics.quota_total} box
               </dd>
             </div>
             <div className="p-5 sm:p-6">
-              <dt className="text-xs font-medium text-[#355872]">
+              <dt className="text-xs font-medium text-navy-muted">
                 Pesanan Ditahan
               </dt>
-              <dd className="mt-1 text-xl font-bold text-[#7A070B]">
+              <dd className="mt-1 text-xl font-bold text-maroon">
                 {data.metrics.held_orders}
               </dd>
             </div>
           </dl>
         </section>
 
-        <section className="overflow-hidden rounded-[24px] border border-[#0C324A]/15 bg-white">
-          <div className="flex items-center gap-2.5 border-b border-[#0C324A]/12 bg-[#0C324A] px-6 py-4 text-white">
-            <Terminal className="size-4 text-[#FEF1D5]" aria-hidden="true" />
+        <section className="overflow-hidden rounded-[24px] border border-navy/15 bg-white">
+          <div className="border-b border-navy/12 bg-navy px-6 py-4 text-white">
             <h2 className="text-base font-bold text-white">
               Jejak Penalaran &amp; Pemanggilan Tool Agen
             </h2>
           </div>
 
-          <ol className="divide-y divide-[#0C324A]/12">
+          <ol className="divide-y divide-navy/12">
             {data.sample_trace.map((item) => {
               const isReplan = item.event_type === 'REPLAN'
               return (
                 <li
                   key={item.seq}
                   className={`px-6 py-4 text-sm ${
-                    isReplan
-                      ? 'bg-[#EBF3F8] text-[#0C324A]'
-                      : 'bg-white text-[#0C324A]'
+                    isReplan ? 'bg-sky-tint text-navy' : 'bg-white text-navy'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -295,7 +283,7 @@ export function PreviewPage() {
                       #{item.seq} · Langkah {item.step} · {item.event_type}
                       {item.tool_name ? ` (${item.tool_name})` : ''}
                     </span>
-                    <span className="font-mono text-xs tabular-nums text-[#355872]">
+                    <span className="font-mono text-xs tabular-nums text-navy-muted">
                       {item.timestamp}
                     </span>
                   </div>
@@ -307,20 +295,20 @@ export function PreviewPage() {
         </section>
 
         <section className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          <article className="min-w-0 overflow-hidden rounded-[24px] border border-[#7A070B]/40 bg-white">
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#7A070B] px-6 py-4 text-white">
+          <article className="min-w-0 overflow-hidden rounded-[24px] border border-maroon/40 bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-maroon px-6 py-4 text-white">
               <h2 className="inline-flex items-center gap-2 text-sm font-bold text-white">
                 <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
                 [RISIKO TINGGI: SELISIH MUTASI]
               </h2>
-              <span className="rounded bg-white/15 px-2.5 py-0.5 font-mono text-xs font-medium text-[#FEF1D5]">
+              <span className="rounded bg-white/15 px-2.5 py-0.5 font-mono text-xs font-medium text-cream">
                 {data.sample_fraud_comparison.mutation_match_status}
               </span>
             </div>
-            <dl className="divide-y divide-[#0C324A]/12 px-6 text-sm">
+            <dl className="divide-y divide-navy/12 px-6 text-sm">
               <div className="py-4">
-                <dt className="text-xs font-medium text-[#355872]">Pengirim</dt>
-                <dd className="mt-1 font-semibold text-[#0C324A]">
+                <dt className="text-xs font-medium text-navy-muted">Pengirim</dt>
+                <dd className="mt-1 font-semibold text-navy">
                   {data.sample_fraud_comparison.sender_display_name} (
                   <span className="font-mono font-normal">
                     {data.sample_fraud_comparison.sender_phone_masked}
@@ -329,10 +317,10 @@ export function PreviewPage() {
                 </dd>
               </div>
               <div className="py-4">
-                <dt className="text-xs font-medium text-[#355872]">
+                <dt className="text-xs font-medium text-navy-muted">
                   Klaim Nominal &amp; Referensi Struk
                 </dt>
-                <dd className="mt-1 font-semibold tabular-nums text-[#0C324A]">
+                <dd className="mt-1 font-semibold tabular-nums text-navy">
                   {formatIdr(data.sample_fraud_comparison.claimed_amount_idr)} ·{' '}
                   <span className="font-mono text-xs">
                     {data.sample_fraud_comparison.claimed_reference_code}
@@ -340,32 +328,28 @@ export function PreviewPage() {
                 </dd>
               </div>
               <div className="py-4">
-                <dt className="text-xs font-medium text-[#355872]">
+                <dt className="text-xs font-medium text-navy-muted">
                   Bukti Ketidaksesuaian Mutasi Bank
                 </dt>
-                <dd className="mt-1 leading-relaxed text-[#7A070B]">
+                <dd className="mt-1 leading-relaxed text-maroon">
                   {data.sample_fraud_comparison.discrepancy_evidence}
                 </dd>
               </div>
             </dl>
           </article>
 
-          <article className="min-w-0 overflow-hidden rounded-[24px] bg-[#0C324A] text-white">
+          <article className="min-w-0 overflow-hidden rounded-[24px] bg-navy text-white">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 px-6 py-4">
-              <h2 className="inline-flex items-center gap-2 text-sm font-bold text-white">
-                <FileCheck2
-                  className="size-4 text-[#FEF1D5]"
-                  aria-hidden="true"
-                />
+              <h2 className="text-sm font-bold text-white">
                 Contoh Audit Keputusan Manusia (HITL)
               </h2>
-              <span className="rounded bg-[#166534] px-2.5 py-0.5 font-mono text-xs font-medium text-white">
+              <span className="rounded bg-valid px-2.5 py-0.5 font-mono text-xs font-medium text-white">
                 {data.sample_audit_diff.decision_type}
               </span>
             </div>
             <div className="space-y-4 p-6 text-xs">
               <div>
-                <p className="mb-1.5 font-semibold text-[#FEF1D5]/80">
+                <p className="mb-1.5 font-semibold text-cream/80">
                   Usulan Awal Agen
                 </p>
                 <pre className="overflow-x-auto rounded-[12px] bg-white/10 p-3.5 font-mono text-white">
@@ -373,10 +357,10 @@ export function PreviewPage() {
                 </pre>
               </div>
               <div>
-                <p className="mb-1.5 font-semibold text-[#FEF1D5]">
+                <p className="mb-1.5 font-semibold text-cream">
                   Keputusan Akhir Manusia
                 </p>
-                <pre className="overflow-x-auto rounded-[12px] border border-[#679CBC]/50 bg-white/10 p-3.5 font-mono text-white">
+                <pre className="overflow-x-auto rounded-[12px] border border-sky/50 bg-white/10 p-3.5 font-mono text-white">
                   {formatJson(data.sample_audit_diff.human_final_payload)}
                 </pre>
               </div>

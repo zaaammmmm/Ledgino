@@ -11,6 +11,8 @@
   --color-cream: #fef1d5;
   --color-crimson: #c11720;
   --color-maroon: #7a070b;
+  --color-maroon-dark: #5b0508;
+  --color-danger-tint: #fef2f2;
   --color-sky: #679cbc;
   --color-sky-tint: #ebf3f8;
   --color-valid: #166534;
@@ -30,6 +32,20 @@
     font-family: var(--font-display);
   }
 
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  input:disabled,
+  select:disabled {
+    cursor: not-allowed;
+  }
+
   ::selection {
     background-color: var(--color-navy);
     color: var(--color-cream);
@@ -46,12 +62,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+    animation: none !important;
+    transition-property: none !important;
   }
 }
