@@ -5,6 +5,7 @@ mod db;
 mod demo;
 mod error;
 mod rate_limit;
+mod webhooks;
 mod workspace;
 
 use axum::extract::State;
@@ -28,6 +29,7 @@ use crate::rate_limit::RateLimiter;
 pub struct AppState {
     pub db: PgPool,
     pub config: Arc<Config>,
+    pub http: reqwest::Client,
     pub login_limiter: Arc<RateLimiter>,
     #[allow(dead_code)]
     pub agent_limiter: Arc<RateLimiter>,
@@ -94,6 +96,11 @@ fn build_router(state: AppState) -> Router {
         .route("/api/workspace/state", get(workspace::get_state))
         .route("/api/chats/{id}/receipt", get(workspace::get_chat_receipt))
         .route("/api/demo/reset", post(demo::reset))
+        .route("/api/webhooks/incoming", post(webhooks::incoming))
+        .route(
+            "/api/webhooks/meta",
+            get(webhooks::meta_verify).post(webhooks::meta_receive),
+        )
         .merge(agent::router())
         .layer(RequestBodyLimitLayer::new(1024 * 1024)) // 1 MB hard ceiling
         .layer(cors)
@@ -118,9 +125,14 @@ async fn main() {
         .expect("failed to connect to PostgreSQL");
 
     let port = config.port;
+    let http = reqwest::Client::builder()
+        .timeout(Duration::from_secs(15))
+        .build()
+        .expect("failed to build HTTP client");
     let state = AppState {
         db: pool,
         config: Arc::new(config),
+        http,
         login_limiter: Arc::new(RateLimiter::new(10, Duration::from_secs(15 * 60))),
         agent_limiter: Arc::new(RateLimiter::new(10, Duration::from_secs(60 * 60))),
     };
