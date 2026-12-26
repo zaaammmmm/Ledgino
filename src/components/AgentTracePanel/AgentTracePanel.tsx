@@ -13,37 +13,31 @@ export interface AgentTracePanelProps {
 
 const STATUS_BADGE: Record<
   StreamConnectionState,
-  { label: string; dotClass: string; pillClass: string }
+  { label: string; pillClass: string }
 > = {
   idle: {
     label: 'SIAP',
-    dotClass: 'bg-[#4f6364]',
-    pillClass: 'bg-white text-[#4f6364]',
+    pillClass: 'border border-[#0C324A]/20 bg-[#F8F9FA] text-[#355872]',
   },
   connecting: {
     label: 'MENYAMBUNG',
-    dotClass: 'bg-[#f5d451]',
-    pillClass: 'bg-[#0d2e30] text-white',
+    pillClass: 'bg-[#EBF3F8] text-[#0C324A]',
   },
   live: {
     label: 'LIVE SSE',
-    dotClass: 'bg-[#00b72b]',
-    pillClass: 'bg-[#0d2e30] text-white',
+    pillClass: 'bg-[#166534] text-white',
   },
   reconnecting: {
     label: 'SAMBUNG ULANG',
-    dotClass: 'bg-[#f5d451]',
-    pillClass: 'bg-[#f5d451] text-[#0d2e30]',
+    pillClass: 'bg-[#FEF1D5] text-[#0C324A]',
   },
   closed: {
     label: 'SELESAI',
-    dotClass: 'bg-[#0a6630]',
-    pillClass: 'bg-white text-[#0d2e30]',
+    pillClass: 'bg-[#0C324A] text-white',
   },
   error: {
     label: 'TERPUTUS',
-    dotClass: 'bg-[#991b1b]',
-    pillClass: 'bg-[#fef2f2] text-[#991b1b]',
+    pillClass: 'bg-[#7A070B] text-white',
   },
 }
 
@@ -80,22 +74,22 @@ export function AgentTracePanel({
   return (
     <section
       aria-labelledby="panel-trace-heading"
-      className="flex min-h-0 flex-col rounded-[25px] bg-[#e6e6e3] p-4 sm:p-5 space-y-4"
+      className="flex min-h-0 flex-col rounded-[24px] border border-[#0C324A]/15 bg-white p-4 sm:p-5 space-y-4"
     >
-      <header className="flex flex-wrap items-center justify-between gap-3 px-1">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#0C324A]/12 pb-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[#0d2e30] text-[#00b72b]">
+          <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-[#0C324A] text-[#FEF1D5]">
             <Terminal className="size-4" aria-hidden="true" />
           </span>
           <div className="min-w-0">
             <h2
               id="panel-trace-heading"
-              className="text-base font-bold text-[#0d2e30]"
+              className="text-base font-bold text-[#0C324A]"
             >
               Jejak Penalaran &amp; Tool Agen
             </h2>
             {lastEventId && (
-              <p className="font-mono text-xs tabular-nums text-[#4f6364]">
+              <p className="font-mono text-xs tabular-nums text-[#355872]">
                 Last-Event-ID: #{lastEventId}
               </p>
             )}
@@ -104,19 +98,15 @@ export function AgentTracePanel({
 
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-semibold ${badge.pillClass}`}
+            className={`rounded px-2.5 py-1 font-mono text-xs font-medium ${badge.pillClass}`}
           >
-            <span
-              aria-hidden="true"
-              className={`size-2 rounded-full ${badge.dotClass}`}
-            />
             {badge.label}
           </span>
           {run && (
             <button
               type="button"
               onClick={handleReloadTrace}
-              className="pill-bounce inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0d2e30] hover:bg-[#f5f5f4]"
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[#0C324A]/20 bg-[#F8F9FA] px-3.5 py-1.5 text-xs font-semibold text-[#0C324A] transition-colors hover:bg-[#EBF3F8]"
             >
               <RefreshCw className="size-3.5" aria-hidden="true" />
               Muat Ulang Jejak
@@ -125,7 +115,7 @@ export function AgentTracePanel({
         </div>
       </header>
 
-      <div aria-live="polite" className="px-1 text-xs font-medium text-[#4f6364]">
+      <div aria-live="polite" className="text-xs font-medium text-[#355872]">
         {connectionState === 'connecting' &&
           'Menghubungkan ke stream penalaran agen...'}
         {connectionState === 'reconnecting' &&
@@ -138,13 +128,13 @@ export function AgentTracePanel({
       {replanTriggered && (
         <aside
           aria-label="Perubahan Rencana Adaptif"
-          className="rounded-[20px] bg-[#f5d451] p-4 sm:p-5 text-[#0d2e30] space-y-1.5"
+          className="rounded-[16px] border border-[#679CBC]/60 bg-[#EBF3F8] p-4 text-[#0C324A] space-y-1.5"
         >
           <p className="inline-flex items-center gap-2 text-sm font-bold">
             <RefreshCw className="size-4 shrink-0" aria-hidden="true" />
             Perubahan Rencana Adaptif (Adaptive Re-Planning)
           </p>
-          <p className="text-sm leading-relaxed text-[#0d2e30]/90">
+          <p className="text-sm leading-relaxed text-[#0C324A]">
             {replanEvent?.summary ??
               'Agen mengubah rencana eksekusi secara adaptif setelah menemukan ketidaksesuaian kuota atau mutasi pembayaran.'}
           </p>
@@ -154,7 +144,7 @@ export function AgentTracePanel({
       {errorMessage && (
         <div
           role="alert"
-          className="rounded-[15px] bg-[#fef2f2] p-4 text-sm text-[#991b1b] space-y-3"
+          className="rounded-[12px] border border-[#7A070B] bg-[#FEF2F2] p-4 text-sm text-[#7A070B] space-y-3"
         >
           <p className="flex items-start gap-2 leading-relaxed">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -163,7 +153,7 @@ export function AgentTracePanel({
           <button
             type="button"
             onClick={handleReloadTrace}
-            className="pill-bounce inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#991b1b] ring-1 ring-inset ring-[#991b1b]/30 hover:bg-[#fee2e2]"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[12px] bg-[#7A070B] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#5B0508]"
           >
             <RefreshCw className="size-3.5" aria-hidden="true" />
             Muat Ulang Jejak
@@ -174,13 +164,13 @@ export function AgentTracePanel({
       {events.length === 0 ? (
         <div
           role="status"
-          className="flex flex-1 flex-col items-center justify-center rounded-[20px] bg-white px-6 py-12 text-center space-y-2"
+          className="flex flex-1 flex-col items-center justify-center rounded-[16px] border border-[#0C324A]/12 bg-[#F8F9FA] px-6 py-12 text-center space-y-2"
         >
-          <Terminal className="size-8 text-[#4f6364]" aria-hidden="true" />
-          <p className="text-sm font-semibold text-[#0d2e30]">
+          <Terminal className="size-8 text-[#355872]" aria-hidden="true" />
+          <p className="text-sm font-semibold text-[#0C324A]">
             Belum ada siklus agen yang berjalan
           </p>
-          <p className="max-w-[42ch] text-sm leading-relaxed text-[#4f6364]">
+          <p className="max-w-[42ch] text-sm leading-relaxed text-[#355872]">
             Pilih skenario uji di bilah atas lalu tekan Jalankan Agen untuk
             memulai rekonsiliasi.
           </p>

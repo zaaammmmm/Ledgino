@@ -45,7 +45,7 @@ export function LoginPage() {
   }, [])
 
   if (isAuthenticated()) {
-    return <Navigate to="/workspace" replace />
+    return <Navigate to="/dashboard" replace />
   }
 
   function handleAutoFill() {
@@ -69,7 +69,7 @@ export function LoginPage() {
       })
       setToken(data.token, data.expires_at)
       const target =
-        state?.from && state.from !== '/login' ? state.from : '/workspace'
+        state?.from && state.from !== '/login' ? state.from : '/dashboard'
       navigate(target, { replace: true })
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -92,23 +92,23 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-[#f5f5f4] text-[#0d2e30] flex flex-col">
+    <div className="min-h-dvh bg-[#F8F9FA] text-[#0C324A] flex flex-col">
       <PublicHeader />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 lg:py-14">
-        <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12 lg:gap-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 lg:py-12">
+        <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
           <section
             aria-labelledby="login-heading"
-            className="lg:col-span-6 lg:order-2 rounded-[25px] lg:rounded-[35px] bg-white p-6 sm:p-9 shadow-[0_8px_50px_rgba(0,0,0,0.05)] space-y-6"
+            className="lg:col-span-6 lg:order-2 rounded-[24px] border border-[#0C324A]/15 bg-white p-6 sm:p-8 space-y-6"
           >
-            <header className="space-y-1.5">
+            <header className="space-y-1.5 border-b border-[#0C324A]/12 pb-4">
               <h1
                 id="login-heading"
-                className="text-[clamp(1.75rem,1.4rem+1.2vw,2.35rem)] font-bold tracking-[-0.025em] text-[#0d2e30]"
+                className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-[#0C324A]"
               >
                 Ledgino
               </h1>
-              <p className="text-sm sm:text-base text-[#4f6364] leading-relaxed">
+              <p className="text-sm text-[#355872] leading-relaxed">
                 Meja Kerja Rekonsiliasi Mutasi &amp; Alokasi Kuota Pre-Order
                 UMKM Kuliner
               </p>
@@ -119,7 +119,7 @@ export function LoginPage() {
                 ref={errorRef}
                 role="alert"
                 tabIndex={-1}
-                className="rounded-[15px] bg-[#fef2f2] px-4 py-3.5 text-sm font-medium text-[#991b1b] ring-1 ring-inset ring-[#991b1b]/25"
+                className="rounded-[12px] border border-[#7A070B] bg-[#FEF2F2] px-4 py-3 text-sm font-medium text-[#7A070B]"
               >
                 {errorMessage}
               </div>
@@ -129,7 +129,7 @@ export function LoginPage() {
               <div className="space-y-1.5">
                 <label
                   htmlFor="login-email"
-                  className="block text-sm font-semibold text-[#0d2e30]"
+                  className="block text-sm font-semibold text-[#0C324A]"
                 >
                   Email Pemilik UMKM <span aria-hidden="true">*</span>
                 </label>
@@ -148,14 +148,14 @@ export function LoginPage() {
                     if (errorMessage) setErrorMessage(null)
                   }}
                   placeholder="demo-juri@ledgino.local"
-                  className="w-full min-h-12 rounded-[15px] bg-[#f5f5f4] px-4 py-2.5 text-base text-[#0d2e30] placeholder:text-[#4f6364]/70 ring-1 ring-inset ring-[#0d2e30]/15 focus:bg-white focus:ring-2 focus:ring-[#0d2e30]"
+                  className="w-full min-h-12 rounded-[12px] border border-[#0C324A]/25 bg-white px-3.5 py-2.5 text-base text-[#0C324A] placeholder:text-[#355872]/60"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label
                   htmlFor="login-password"
-                  className="block text-sm font-semibold text-[#0d2e30]"
+                  className="block text-sm font-semibold text-[#0C324A]"
                 >
                   Kata Sandi <span aria-hidden="true">*</span>
                 </label>
@@ -172,7 +172,7 @@ export function LoginPage() {
                       setPassword(e.target.value)
                       if (errorMessage) setErrorMessage(null)
                     }}
-                    className="min-w-0 flex-1 min-h-12 rounded-[15px] bg-[#f5f5f4] px-4 py-2.5 text-base text-[#0d2e30] ring-1 ring-inset ring-[#0d2e30]/15 focus:bg-white focus:ring-2 focus:ring-[#0d2e30]"
+                    className="min-w-0 flex-1 min-h-12 rounded-[12px] border border-[#0C324A]/25 bg-white px-3.5 py-2.5 text-base text-[#0C324A]"
                   />
                   <button
                     type="button"
@@ -183,7 +183,7 @@ export function LoginPage() {
                         ? 'Sembunyikan kata sandi'
                         : 'Tampilkan kata sandi'
                     }
-                    className="pill-bounce inline-flex min-h-12 min-w-32 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#e6e6e3] px-4 text-sm font-semibold text-[#0d2e30] hover:bg-[#dadbda]"
+                    className="inline-flex min-h-12 min-w-32 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[12px] border border-[#0C324A]/25 bg-[#F8F9FA] px-3.5 text-sm font-semibold text-[#0C324A] transition-colors hover:bg-[#EBF3F8]"
                   >
                     {showPassword ? (
                       <EyeOff className="size-4 shrink-0" aria-hidden="true" />
@@ -198,14 +198,14 @@ export function LoginPage() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="pill-bounce w-full min-h-14 cursor-pointer rounded-full bg-[#0d2e30] px-6 py-3.5 text-base font-semibold text-white hover:bg-[#092123] disabled:cursor-not-allowed disabled:opacity-65"
+                className="w-full min-h-12 cursor-pointer rounded-full bg-[#C11720] px-6 py-3 text-base font-semibold text-white transition-colors hover:bg-[#7A070B] disabled:cursor-not-allowed disabled:opacity-65"
               >
                 {isSubmitting ? 'Memproses...' : 'Masuk ke Meja Kerja'}
               </button>
 
               <div
                 aria-live="polite"
-                className="min-h-5 text-xs font-medium text-[#4f6364]"
+                className="min-h-5 text-xs font-medium text-[#355872]"
               >
                 {isSubmitting ? 'Memverifikasi kredensial akun demo...' : ''}
               </div>
@@ -213,22 +213,22 @@ export function LoginPage() {
 
             <aside
               aria-label="Informasi Akun Demo Juri"
-              className="rounded-[20px] bg-[#e6e6e3] p-4 sm:p-5 space-y-3"
+              className="rounded-[16px] border border-[#0C324A]/15 bg-[#FEF1D5] p-4 sm:p-5 space-y-3"
             >
-              <div className="space-y-1 text-xs text-[#4f6364]">
-                <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0d2e30]">
-                  <KeyRound className="size-4 text-[#0a6630]" aria-hidden="true" />
+              <div className="space-y-1 text-xs text-[#355872]">
+                <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0C324A]">
+                  <KeyRound className="size-4 text-[#0C324A]" aria-hidden="true" />
                   Akun Demo Juri (Data Sintetis)
                 </p>
                 <p>
                   Email:{' '}
-                  <code className="font-mono font-medium text-[#0d2e30]">
+                  <code className="font-mono font-medium text-[#0C324A]">
                     {DEMO_EMAIL}
                   </code>
                 </p>
                 <p>
                   Sandi:{' '}
-                  <code className="font-mono font-medium text-[#0d2e30]">
+                  <code className="font-mono font-medium text-[#0C324A]">
                     {DEMO_PASSWORD}
                   </code>
                 </p>
@@ -236,16 +236,16 @@ export function LoginPage() {
               <button
                 type="button"
                 onClick={handleAutoFill}
-                className="pill-bounce w-full min-h-11 cursor-pointer rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-[#0d2e30] hover:bg-[#f5f5f4]"
+                className="w-full min-h-11 cursor-pointer rounded-full border border-[#0C324A]/20 bg-white px-4 py-2 text-sm font-semibold text-[#0C324A] transition-colors hover:bg-[#EBF3F8]"
               >
                 Isi Otomatis Akun Demo Juri
               </button>
             </aside>
 
-            <div className="pt-1 text-center">
+            <div className="border-t border-[#0C324A]/12 pt-4 text-center">
               <Link
                 to="/preview"
-                className="inline-flex min-h-11 items-center justify-center px-3 py-2 text-sm font-semibold text-[#0a6630] underline hover:text-[#0d2e30]"
+                className="inline-flex min-h-11 items-center justify-center px-3 py-2 text-sm font-semibold text-[#0C324A] underline hover:text-[#C11720]"
               >
                 Buka Tinjauan Karya Baca-Saja (Tanpa Login)
               </Link>
@@ -254,66 +254,67 @@ export function LoginPage() {
 
           <aside
             aria-label="Ringkasan Sesi Pengujian Meja Kerja"
-            className="lg:col-span-6 lg:order-1 flex flex-col justify-between gap-8 rounded-[25px] lg:rounded-[35px] bg-[#0d2e30] p-6 sm:p-9 text-white"
+            className="lg:col-span-6 lg:order-1 flex flex-col justify-between gap-8 rounded-[24px] bg-[#0C324A] p-6 sm:p-8 text-white"
           >
             <div className="space-y-5">
-              <h2 className="text-[clamp(1.65rem,1.25rem+1.6vw,2.65rem)] font-semibold leading-[1.08] tracking-[-0.025em] text-white">
-                Gerbang uji Dewan Juri dan pemilik UMKM kuliner.
+              <h2 className="text-2xl sm:text-3xl font-bold leading-tight tracking-[-0.02em] text-white">
+                Gerbang Uji Dewan Juri &amp; Pemilik UMKM
               </h2>
-              <p className="text-base leading-relaxed text-[#c6d2d3]">
-                Satu akun demo membuka Meja Kerja 3-Panel penuh: menyuntikkan
-                pesanan lewat Simulator Web, memantau penalaran SSE secara
-                langsung, hingga menyetujui alokasi dan mengunduh bundel PDF
-                IASC.
+              <p className="text-base leading-relaxed text-[#FEF1D5]/90">
+                Masuk memakai Akun Demo Juri untuk membuka Meja Kerja 3-Panel di{' '}
+                <code className="font-mono text-sm text-[#FEF1D5]">
+                  /dashboard
+                </code>
+                : uji Simulator Inbox Web, pantau penalaran SSE secara langsung,
+                dan eksekusi gerbang HITL.
               </p>
 
-              <div className="space-y-2.5 pt-2">
-                <div className="rounded-[15px] bg-white/10 p-4 space-y-1">
+              <div className="space-y-3 pt-2">
+                <div className="rounded-[16px] bg-white/10 p-4 space-y-1">
                   <p className="flex items-center gap-2 text-sm font-semibold text-white">
                     <ShieldCheck
-                      className="size-4 text-[#00b72b]"
+                      className="size-4 text-[#FEF1D5]"
                       aria-hidden="true"
                     />
                     Sesi HMAC-SHA256 Berlaku 24 Jam
                   </p>
-                  <p className="text-sm text-[#c6d2d3]">
+                  <p className="text-sm text-[#FEF1D5]/85">
                     Token disimpan di{' '}
                     <code className="font-mono text-xs text-white">
                       sessionStorage
                     </code>{' '}
-                    dan otomatis diarahkan kembali ke halaman ini jika server
-                    mengembalikan{' '}
+                    dan otomatis diarahkan kembali ke halaman ini bila sesi
+                    kedaluwarsa (
                     <code className="font-mono text-xs text-white">
                       HTTP 401
                     </code>
-                    .
+                    ).
                   </p>
                 </div>
 
-                <div className="rounded-[15px] bg-[#f5d451] p-4 text-[#0d2e30] space-y-1">
+                <div className="rounded-[16px] bg-[#EBF3F8] p-4 text-[#0C324A] space-y-1">
                   <p className="text-sm font-bold">
-                    Ingin lihat cepat tanpa masuk?
+                    Pemindai QR Code Poster (Tanpa Login)
                   </p>
-                  <p className="text-sm text-[#0d2e30]/85">
-                    Rute publik <code className="font-mono text-xs font-semibold">/preview</code>{' '}
-                    menampilkan jejak Adaptive Re-Planning, perbandingan struk
-                    bermasalah, dan contoh audit HITL.
+                  <p className="text-sm text-[#355872]">
+                    Akses{' '}
+                    <code className="font-mono text-xs font-medium text-[#0C324A]">
+                      /preview
+                    </code>{' '}
+                    untuk melihat cuplikan Adaptive Re-Planning, perbandingan
+                    struk bermasalah, dan audit HITL baca-saja.
                   </p>
                 </div>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <span className="inline-flex items-center gap-2 text-xs font-medium text-[#c6d2d3]">
-                <span
-                  aria-hidden="true"
-                  className="size-2 rounded-full bg-[#00b72b]"
-                />
-                100% Data Sintetis Demo
+              <span className="rounded bg-white/15 px-2.5 py-1 font-mono text-xs text-[#FEF1D5]">
+                [DATA SINTETIS DEMO]
               </span>
               <Link
                 to="/preview"
-                className="pill-bounce inline-flex min-h-11 items-center gap-2 rounded-full bg-[#00b72b] px-5 py-2.5 text-sm font-semibold text-[#0d2e30] hover:bg-[#00a226]"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#FEF1D5] px-5 py-2.5 text-sm font-semibold text-[#0C324A] transition-colors hover:bg-white"
               >
                 Buka /preview
                 <ArrowRight className="size-4" aria-hidden="true" />
