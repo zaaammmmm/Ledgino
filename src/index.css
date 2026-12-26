@@ -1,27 +1,53 @@
 @import "tailwindcss";
 
-@theme {
-  --font-display: "Poppins", system-ui, -apple-system, sans-serif;
-  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
-  --font-mono: "DM Mono", ui-monospace, Consolas, monospace;
+:root {
+  --canvas: #f8f9fa;
+  --cream: #fef1d5;
+  --surface: #ffffff;
+  --ink: #0c324a;
+  --ink-soft: #14415e;
+  --slate: #355872;
+  --sky: #679cbc;
+  --sky-soft: #ebf3f8;
+  --accent-primary: #c11720;
+  --accent-primary-hover: #7a070b;
+  --danger: #7a070b;
+  --danger-dark: #5b0508;
+  --danger-soft: #fdf2f2;
+  --success: #166534;
+  --success-soft: #ecfdf3;
+  --border: rgba(12, 50, 74, 0.14);
 
-  --color-canvas: #f8f9fa;
-  --color-navy: #0c324a;
-  --color-navy-muted: #355872;
-  --color-cream: #fef1d5;
-  --color-crimson: #c11720;
-  --color-maroon: #7a070b;
-  --color-maroon-dark: #5b0508;
-  --color-danger-tint: #fef2f2;
-  --color-sky: #679cbc;
-  --color-sky-tint: #ebf3f8;
-  --color-valid: #166534;
+  --font-head: "Poppins", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-code: "DM Mono", ui-monospace, Consolas, monospace;
+}
+
+@theme {
+  --font-display: var(--font-head);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-code);
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-cream: var(--cream);
+  --color-navy: var(--ink);
+  --color-navy-soft: var(--ink-soft);
+  --color-navy-muted: var(--slate);
+  --color-sky: var(--sky);
+  --color-sky-tint: var(--sky-soft);
+  --color-crimson: var(--accent-primary);
+  --color-maroon: var(--danger);
+  --color-maroon-dark: var(--danger-dark);
+  --color-danger-tint: var(--danger-soft);
+  --color-valid: var(--success);
+  --color-valid-tint: var(--success-soft);
 }
 
 @layer base {
   html {
-    background-color: var(--color-canvas);
-    color: var(--color-navy);
+    background-color: var(--canvas);
+    color: var(--ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
@@ -29,7 +55,7 @@
   h1,
   h2,
   h3 {
-    font-family: var(--font-display);
+    font-family: var(--font-head);
   }
 
   a[href],
@@ -47,8 +73,8 @@
   }
 
   ::selection {
-    background-color: var(--color-navy);
-    color: var(--color-cream);
+    background-color: var(--ink);
+    color: var(--cream);
   }
 
   a {
@@ -57,8 +83,12 @@
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-crimson);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
+}
+
+[data-surface="dark"] :focus-visible {
+  outline-color: var(--cream);
 }
 
 @media (prefers-reduced-motion: reduce) {

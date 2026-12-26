@@ -23,7 +23,7 @@ interface ScenarioSpec {
 const SCENARIOS: Record<ScenarioId, ScenarioSpec> = {
   A: {
     id: 'A',
-    tabLabel: 'Skenario A: Sabtu Pagi',
+    tabLabel: 'Skenario A: Defisit Semu',
     slotTag: 'SABTU_PAGI · Kebuli Ayam',
     title: 'Defisit semu dan penyaringan struk tidak cocok',
     initialCondition:
@@ -61,7 +61,7 @@ const SCENARIOS: Record<ScenarioId, ScenarioSpec> = {
   },
   B: {
     id: 'B',
-    tabLabel: 'Skenario B: Minggu Pagi',
+    tabLabel: 'Skenario B: Reschedule Slot',
     slotTag: 'MINGGU_PAGI · Dimsum Mentai',
     title: 'Defisit kuota valid dan fallback slot pengganti',
     initialCondition:
@@ -98,7 +98,7 @@ const SCENARIOS: Record<ScenarioId, ScenarioSpec> = {
   },
   C: {
     id: 'C',
-    tabLabel: 'Skenario C: Klaim Ganda',
+    tabLabel: 'Skenario C: Klaim Ulang Struk',
     slotTag: 'KLOTER PO · Replay Receipt',
     title: 'Deteksi klaim ulang kode referensi transfer',
     initialCondition:
@@ -168,7 +168,7 @@ export function ScenarioSimulator() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div
         role="tablist"
         aria-label="Pilih skenario simulasi Adaptive Re-Planning"
@@ -191,10 +191,10 @@ export function ScenarioSimulator() {
               id={`scenario-tab-${id}`}
               onClick={() => setSelected(id)}
               onKeyDown={(e) => handleTabKeyDown(e, index)}
-              className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+              className={`min-h-11 rounded-full px-5 py-2.5 text-sm font-semibold transition-colors ${
                 isActive
-                  ? 'bg-navy text-white'
-                  : 'border border-navy/20 bg-white text-navy hover:bg-sky-tint'
+                  ? 'bg-cream text-navy'
+                  : 'border border-white/25 bg-navy-soft text-white hover:bg-white/15'
               }`}
             >
               {item.tabLabel}
@@ -207,12 +207,14 @@ export function ScenarioSimulator() {
         role="tabpanel"
         id={`scenario-panel-${scenario.id}`}
         aria-labelledby={`scenario-tab-${scenario.id}`}
-        className="overflow-hidden rounded-[24px] border border-navy/15 bg-white"
+        className="overflow-hidden rounded-[24px] bg-cream text-navy"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-navy/12 bg-cream px-6 py-4">
-          <div>
-            <h3 className="text-lg font-bold text-navy">{scenario.title}</h3>
-            <p className="mt-0.5 text-sm text-navy-muted">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-navy/14 px-6 py-5 sm:px-8">
+          <div className="space-y-1">
+            <h3 className="text-lg sm:text-xl font-bold text-navy">
+              {scenario.title}
+            </h3>
+            <p className="text-sm text-navy-muted">
               {scenario.initialCondition}
             </p>
           </div>
@@ -221,7 +223,7 @@ export function ScenarioSimulator() {
           </span>
         </div>
 
-        <div className="border-b border-sky/40 bg-sky-tint px-6 py-4 text-sm text-navy">
+        <div className="border-b border-sky/45 bg-sky-tint px-6 py-4 sm:px-8 text-sm text-navy">
           <p className="inline-flex items-center gap-2 font-semibold">
             <RefreshCw className="size-4 shrink-0 text-navy" aria-hidden="true" />
             Perubahan Rencana Adaptif (Adaptive Re-Planning)
@@ -229,8 +231,8 @@ export function ScenarioSimulator() {
           <p className="mt-1 leading-relaxed">{scenario.replanReason}</p>
         </div>
 
-        <div className="grid grid-cols-1 divide-y divide-navy/12 lg:grid-cols-12 lg:divide-y-0 lg:divide-x">
-          <div className="space-y-3 p-6 lg:col-span-6">
+        <div className="grid grid-cols-1 divide-y divide-navy/14 bg-surface lg:grid-cols-12 lg:divide-y-0 lg:divide-x">
+          <div className="space-y-3 p-6 sm:p-8 lg:col-span-6">
             <h4 className="text-sm font-semibold text-navy">
               Urutan pemanggilan tool
             </h4>
@@ -240,7 +242,7 @@ export function ScenarioSimulator() {
                   key={step.tool}
                   className="flex items-start gap-3 text-sm text-navy"
                 >
-                  <span className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded border border-navy/15 bg-canvas font-mono text-xs font-medium tabular-nums">
+                  <span className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded border border-navy/14 bg-canvas font-mono text-xs font-medium tabular-nums">
                     {index + 1}
                   </span>
                   <div className="min-w-0 space-y-0.5">
@@ -254,7 +256,7 @@ export function ScenarioSimulator() {
             </ol>
           </div>
 
-          <div className="space-y-3 bg-canvas/60 p-6 lg:col-span-6">
+          <div className="space-y-3 bg-canvas/70 p-6 sm:p-8 lg:col-span-6">
             <h4 className="text-sm font-semibold text-navy">
               Luaran antrean persetujuan (HITL)
             </h4>
@@ -267,7 +269,7 @@ export function ScenarioSimulator() {
                       ? 'bg-maroon text-white'
                       : outcome.tier === 'MEDIUM'
                         ? 'border border-sky/50 bg-sky-tint text-navy'
-                        : 'border border-valid/30 bg-white text-navy'
+                        : 'border border-valid/30 bg-surface text-navy'
                   }`}
                 >
                   <p className="inline-flex items-center gap-1.5 text-xs font-semibold">

@@ -252,6 +252,7 @@ export function LoginPage() {
           </section>
 
           <aside
+            data-surface="dark"
             aria-label="Ringkasan Sesi Pengujian Meja Kerja"
             className="lg:col-span-6 lg:order-1 flex flex-col justify-between gap-8 rounded-[24px] bg-navy p-6 sm:p-8 text-white"
           >

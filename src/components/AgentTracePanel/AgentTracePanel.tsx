@@ -123,7 +123,7 @@ export function AgentTracePanel({
       {replanTriggered && (
         <aside
           aria-label="Perubahan Rencana Adaptif"
-          className="rounded-[16px] border border-sky/60 bg-sky-tint p-4 text-navy space-y-1.5"
+          className="rounded-[12px] border border-sky/50 bg-sky-tint p-4 text-navy space-y-1.5"
         >
           <p className="inline-flex items-center gap-2 text-sm font-bold">
             <RefreshCw className="size-4 shrink-0" aria-hidden="true" />

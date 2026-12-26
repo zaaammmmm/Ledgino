@@ -172,12 +172,20 @@ export function PreviewPage() {
             </div>
           </div>
 
-          <Link
-            to="/login"
-            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-crimson px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-maroon"
-          >
-            Masuk dengan Akun Demo Juri
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              to="/"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-navy/20 bg-surface px-4 py-2.5 text-sm font-semibold text-navy transition-colors hover:bg-cream"
+            >
+              Beranda
+            </Link>
+            <Link
+              to="/login"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-crimson px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-maroon"
+            >
+              Masuk dengan Akun Demo Juri
+            </Link>
+          </div>
         </div>
 
         {isLoading && (
@@ -338,7 +346,10 @@ export function PreviewPage() {
             </dl>
           </article>
 
-          <article className="min-w-0 overflow-hidden rounded-[24px] bg-navy text-white">
+          <article
+            data-surface="dark"
+            className="min-w-0 overflow-hidden rounded-[24px] bg-navy text-white"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 px-6 py-4">
               <h2 className="text-sm font-bold text-white">
                 Contoh Audit Keputusan Manusia (HITL)

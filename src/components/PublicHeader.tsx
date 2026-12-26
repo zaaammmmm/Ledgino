@@ -10,11 +10,11 @@ export function PublicHeader() {
   ]
 
   return (
-    <header className="z-30 border-b border-navy/12 bg-white sm:sticky sm:top-0">
+    <header className="z-30 border-b border-navy/14 bg-surface sm:sticky sm:top-0">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <Link
           to="/"
-          className="inline-flex min-h-11 items-center font-display text-xl font-bold tracking-[-0.02em] text-navy no-underline"
+          className="inline-flex min-h-11 items-center font-display text-xl font-bold tracking-[-0.025em] text-navy no-underline"
         >
           Ledgino
         </Link>
@@ -23,7 +23,7 @@ export function PublicHeader() {
           aria-label="Navigasi Utama"
           className="order-3 flex w-full items-center justify-center sm:order-2 sm:w-auto"
         >
-          <div className="inline-flex items-center gap-1 rounded-full border border-navy/12 bg-canvas p-1">
+          <div className="inline-flex items-center gap-1 rounded-full border border-navy/14 bg-canvas p-1">
             {navItems.map((item) => {
               const isActive = pathname === item.to
               return (
