@@ -25,6 +25,11 @@ export function registerUnauthorizedHandler(handler: UnauthorizedHandler): void 
   onUnauthorized = handler
 }
 
+export function notifyUnauthorized(): void {
+  clearToken()
+  onUnauthorized?.()
+}
+
 export async function apiFetch<T>(
   path: string,
   init: RequestInit = {},
