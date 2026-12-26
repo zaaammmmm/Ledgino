@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AlertTriangle, LogOut, PanelLeft, RefreshCw } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AgentTracePanel } from '../components/AgentTracePanel/AgentTracePanel'
+import { OutputTabsPanel } from '../components/OutputTabsPanel/OutputTabsPanel'
 import { QuotaGaugeCard } from '../components/Workspace/QuotaGaugeCard'
 import { clearToken } from '../lib/auth'
 import { apiFetch } from '../lib/http'
@@ -340,23 +341,35 @@ export function WorkspacePage() {
               />
             </div>
 
-            <section
-              aria-label="Panel Kanan Keputusan dan Luaran"
-              className={`rounded-[22px] border border-navy/14 bg-surface p-5 space-y-2 ${
+            <div
+              className={`min-w-0 space-y-5 ${
                 activePanel === 'right' ? 'block' : 'hidden md:block'
               }`}
             >
-              <h2 className="text-base font-bold text-navy">
-                Gerbang HITL &amp; 4 Tab Luaran
-              </h2>
-              <p className="text-sm text-navy-muted">
-                Slot Panel Kanan (#21). Menunggu persetujuan:{' '}
-                <span className="font-semibold tabular-nums text-navy">
-                  {pendingCount} item · {auditCount} audit
-                </span>
-                .
-              </p>
-            </section>
+              <section
+                aria-label="Panel Kanan Atas Gerbang Persetujuan HITL"
+                className="rounded-[22px] border border-navy/14 bg-surface p-4 sm:p-5 space-y-1.5"
+              >
+                <h2 className="text-base font-bold text-navy">
+                  Gerbang Persetujuan Manusia (HITL)
+                </h2>
+                <p className="text-xs leading-relaxed text-navy-muted">
+                  Menunggu persetujuan:{' '}
+                  <span className="font-semibold tabular-nums text-navy">
+                    {pendingCount} item
+                  </span>
+                  . Tidak ada keputusan yang menunggu persetujuan jika agen
+                  belum dijalankan.
+                </p>
+              </section>
+
+              <OutputTabsPanel
+                tickets={workspace?.kitchen_tickets ?? []}
+                auditLogs={workspace?.audit_logs ?? []}
+                chats={workspace?.chats ?? []}
+                onRefreshWorkspace={handleReload}
+              />
+            </div>
           </div>
         </main>
       </div>
