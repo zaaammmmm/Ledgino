@@ -6,6 +6,7 @@ mod db;
 mod demo;
 mod error;
 mod outbox;
+mod pdf;
 mod rate_limit;
 mod webhooks;
 mod workspace;
@@ -111,6 +112,10 @@ fn build_router(state: AppState) -> Router {
         .route(
             "/api/audit-logs/{id}/retry-outbound",
             post(outbox::retry_outbound),
+        )
+        .route(
+            "/api/approvals/{id}/iasc-bundle.pdf",
+            get(pdf::download_iasc_bundle),
         )
         .merge(agent::router())
         .layer(RequestBodyLimitLayer::new(1024 * 1024)) // 1 MB hard ceiling
