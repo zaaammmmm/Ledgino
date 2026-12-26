@@ -509,4 +509,173 @@ mod tests {
         assert_eq!(data.sender_phone_masked, "62812****0103");
         assert_eq!(format_idr(360_000), "Rp360.000");
     }
+
+    /// Live DB integration test for S3: post-COMMIT META_WA outbox resilience,
+    /// `GET /api/approvals/{id}/iasc-bundle.pdf`, and `POST /api/audit-logs/{id}/retry-outbound`.
+    /// Run with: `cargo test --manifest-path backend/Cargo.toml s3_pdf_and_outbox_live -- --ignored --nocapture`
+    #[tokio::test]
+    #[ignore]
+    async fn s3_pdf_and_outbox_live() {
+        let _ = dotenvy::from_filename("../.env");
+        let _ = dotenvy::dotenv();
+        let mut config = crate::config::Config::from_env().expect("env required");
+        // Force invalid WA token so post-COMMIT outbox deterministically records FAILED (T-11)
+        config.wa_phone_number_id = String::new();
+        config.wa_permanent_token = String::new();
+
+        let db = crate::db::connect(&config.database_url)
+            .await
+            .expect("db connect");
+        let state = AppState {
+            db: db.clone(),
+            config: std::sync::Arc::new(config),
+            http: reqwest::Client::new(),
+            login_limiter: std::sync::Arc::new(crate::rate_limit::RateLimiter::new(
+                10,
+                std::time::Duration::from_secs(60),
+            )),
+            agent_limiter: std::sync::Arc::new(crate::rate_limit::RateLimiter::new(
+                10,
+                std::time::Duration::from_secs(60),
+            )),
+        };
+        let session = AuthSession {
+            email: "demo-juri@ledgino.local".to_string(),
+            expires_at: chrono::Utc::now() + chrono::Duration::hours(1),
+        };
+
+        let _ = crate::demo::reset(
+            session.clone(),
+            State(state.clone()),
+            axum::Json(crate::demo::DemoResetRequest {
+                scenario: crate::demo::ScenarioTag::ScenarioA,
+            }),
+        )
+        .await
+        .expect("demo reset");
+
+        let chat_id: Uuid = sqlx::query_scalar(
+            "INSERT INTO incoming_chats (
+                source_channel, external_message_id, sender_phone, sender_display_name,
+                message_text, receipt_sha256, processing_status
+             ) VALUES (
+                'META_WA', 'wamid.s3.live.001', '6281200000103',
+                'Hendra Uji [DATA SINTETIS DEMO]', 'Pesan 8 box, bukti transfer terlampir',
+                $1, 'AWAITING_APPROVAL'
+             ) RETURNING id",
+        )
+        .persistent(false)
+        .bind("a".repeat(64))
+        .fetch_one(&db)
+        .await
+        .unwrap();
+
+        let run_id: Uuid = sqlx::query_scalar(
+            "INSERT INTO agent_runs (goal_prompt, scenario_tag, run_status)
+             VALUES ('S3 live test', 'SCENARIO_A', 'AWAITING_HUMAN')
+             RETURNING id",
+        )
+        .persistent(false)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+
+        let approval_id: Uuid = sqlx::query_scalar(
+            "INSERT INTO pending_approvals (
+                agent_run_id, chat_id, risk_level, tool_name, agent_proposed_payload, agent_reasoning
+             ) VALUES ($1, $2, 'HIGH', 'propose_fraud_hold_and_report', $3, 'Mutasi nihil di bank_mutations')
+             RETURNING id",
+        )
+        .persistent(false)
+        .bind(run_id)
+        .bind(chat_id)
+        .bind(serde_json::json!({
+            "anomaly_category": "UNVERIFIED_MUTATION",
+            "claimed_amount_idr": 360000,
+            "claimed_reference_code": "REF-FAKE-999",
+            "discrepancy_evidence": "Nominal Rp360.000 tidak ditemukan.",
+            "draft_hold_reply": "Pesanan ditahan sementara untuk verifikasi mutasi."
+        }))
+        .fetch_one(&db)
+        .await
+        .unwrap();
+
+        // 1. Decide high -> DB commits & post-COMMIT Meta WA outbox marks FAILED without rolling back DB
+        let decided = crate::approvals::decide_high(
+            session.clone(),
+            State(state.clone()),
+            Path(approval_id),
+            axum::Json(crate::approvals::HighApprovalDecisionRequest {
+                action: crate::approvals::HighAction::ApproveHold,
+                draft_hold_reply: None,
+            }),
+        )
+        .await
+        .expect("decide_high")
+        .0;
+        assert!(decided.iasc_pdf_ready);
+        assert_eq!(decided.outbound_delivery_status, "FAILED");
+
+        // 2. Download IASC PDF bundle -> 200 application/pdf, valid %PDF- bytes
+        let pdf_resp = download_iasc_bundle(session.clone(), State(state.clone()), Path(approval_id))
+            .await
+            .expect("download_iasc_bundle");
+        assert_eq!(pdf_resp.status(), StatusCode::OK);
+        assert_eq!(
+            pdf_resp
+                .headers()
+                .get(header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok()),
+            Some("application/pdf")
+        );
+        let body_bytes = axum::body::to_bytes(pdf_resp.into_body(), 1024 * 1024)
+            .await
+            .unwrap();
+        assert!(body_bytes.starts_with(b"%PDF-"));
+        assert!(body_bytes.len() > 500);
+
+        // Non-existent approval -> 404
+        let missing =
+            download_iasc_bundle(session.clone(), State(state.clone()), Path(Uuid::new_v4())).await;
+        assert_eq!(missing.unwrap_err().code, "NOT_FOUND");
+
+        // 3. Retry outbound on FAILED row -> accepted (200)
+        let retry_res = crate::outbox::retry_outbound(
+            session.clone(),
+            State(state.clone()),
+            Path(decided.audit_id),
+        )
+        .await
+        .expect("retry_outbound on FAILED")
+        .0;
+        assert_eq!(retry_res.audit_id, decided.audit_id);
+        assert_eq!(retry_res.outbound_delivery_status, "FAILED");
+
+        // Mark SENT manually and verify retry_outbound rejects with 409 CONFLICT
+        sqlx::query("UPDATE executed_orders_audit SET outbound_delivery_status = 'SENT' WHERE id = $1")
+            .persistent(false)
+            .bind(decided.audit_id)
+            .execute(&db)
+            .await
+            .unwrap();
+
+        let retry_sent = crate::outbox::retry_outbound(
+            session.clone(),
+            State(state.clone()),
+            Path(decided.audit_id),
+        )
+        .await;
+        assert_eq!(retry_sent.unwrap_err().code, "CONFLICT");
+
+        // Clean up back to SCENARIO_A
+        let _ = crate::demo::reset(
+            session,
+            State(state),
+            axum::Json(crate::demo::DemoResetRequest {
+                scenario: crate::demo::ScenarioTag::ScenarioA,
+            }),
+        )
+        .await
+        .expect("final demo reset");
+    }
 }

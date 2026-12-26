@@ -12,7 +12,7 @@ use crate::AppState;
 
 const GRAPH_API_BASE_URL: &str = "https://graph.facebook.com/v21.0";
 
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 pub struct RetryOutboundResponse {
     pub audit_id: Uuid,
     pub outbound_delivery_status: String,
