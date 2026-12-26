@@ -32,7 +32,7 @@ pub struct BatchMediumApprovalRequest {
     pub decisions: Vec<MediumApprovalDecisionItem>,
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 pub struct ProcessedMediumApprovalItem {
     pub approval_id: Uuid,
     pub audit_id: Uuid,
@@ -40,7 +40,7 @@ pub struct ProcessedMediumApprovalItem {
     pub outbound_delivery_status: String,
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 pub struct BatchMediumApprovalResponse {
     pub processed: Vec<ProcessedMediumApprovalItem>,
 }
@@ -58,7 +58,7 @@ pub struct HighApprovalDecisionRequest {
     pub draft_hold_reply: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 pub struct HighApprovalDecisionResponse {
     pub approval_id: Uuid,
     pub audit_id: Uuid,
@@ -803,5 +803,293 @@ mod tests {
         };
         let err = apply_medium_edits(&orig, &bad, Some(stock_id)).unwrap_err();
         assert_eq!(err.code, "VALIDATION_ERROR");
+    }
+
+    /// Live DB ACID integration test covering T-07 (concurrent FOR UPDATE stock guard),
+    /// T-09 (human rejection preserves stock/mutations), and High-Risk 1-by-1 hold.
+    /// Run with: `cargo test --manifest-path backend/Cargo.toml acid_approvals_t07_and_t09 -- --ignored --nocapture`
+    #[tokio::test]
+    #[ignore]
+    async fn acid_approvals_t07_and_t09() {
+        let _ = dotenvy::from_filename("../.env");
+        let _ = dotenvy::dotenv();
+        let config = crate::config::Config::from_env().expect("env required for DB test");
+        let db = crate::db::connect(&config.database_url)
+            .await
+            .expect("db connect");
+        let state = AppState {
+            db: db.clone(),
+            config: std::sync::Arc::new(config),
+            http: reqwest::Client::new(),
+            login_limiter: std::sync::Arc::new(crate::rate_limit::RateLimiter::new(
+                10,
+                std::time::Duration::from_secs(60),
+            )),
+            agent_limiter: std::sync::Arc::new(crate::rate_limit::RateLimiter::new(
+                10,
+                std::time::Duration::from_secs(60),
+            )),
+        };
+        let session = AuthSession {
+            email: "demo-juri@ledgino.local".to_string(),
+            expires_at: chrono::Utc::now() + chrono::Duration::hours(1),
+        };
+
+        // 1. Reset to clean SCENARIO_A (stock quota_total = 18)
+        let _ = crate::demo::reset(
+            session.clone(),
+            State(state.clone()),
+            Json(crate::demo::DemoResetRequest {
+                scenario: crate::demo::ScenarioTag::ScenarioA,
+            }),
+        )
+        .await
+        .expect("demo reset SCENARIO_A");
+
+        let stock_id: Uuid = sqlx::query_scalar(
+            "SELECT id FROM kitchen_stocks WHERE po_slot = 'SABTU_PAGI' LIMIT 1",
+        )
+        .persistent(false)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+
+        let chat_ids: Vec<Uuid> =
+            sqlx::query_scalar("SELECT id FROM incoming_chats ORDER BY received_at ASC")
+                .persistent(false)
+                .fetch_all(&db)
+                .await
+                .unwrap();
+        assert!(chat_ids.len() >= 4);
+
+        let mut_ids: Vec<Uuid> =
+            sqlx::query_scalar("SELECT id FROM bank_mutations ORDER BY mutation_time ASC")
+                .persistent(false)
+                .fetch_all(&db)
+                .await
+                .unwrap();
+        assert!(mut_ids.len() >= 2);
+
+        let run_id: Uuid = sqlx::query_scalar(
+            "INSERT INTO agent_runs (goal_prompt, scenario_tag, run_status)
+             VALUES ('ACID test run', 'SCENARIO_A', 'AWAITING_HUMAN')
+             RETURNING id",
+        )
+        .persistent(false)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+
+        // Create 2 MEDIUM approvals whose combined qty (10 + 10 = 20) exceeds quota_total (18)
+        let ap_med_1: Uuid = sqlx::query_scalar(
+            "INSERT INTO pending_approvals (
+                agent_run_id, chat_id, matched_mutation_id, target_stock_id,
+                risk_level, tool_name, agent_proposed_payload, agent_reasoning
+             ) VALUES ($1, $2, $3, $4, 'MEDIUM', 'propose_confirm_and_allocate', $5, 'test med 1')
+             RETURNING id",
+        )
+        .persistent(false)
+        .bind(run_id)
+        .bind(chat_ids[0])
+        .bind(mut_ids[0])
+        .bind(stock_id)
+        .bind(json!({
+            "allocated_qty": 10,
+            "target_stock_id": stock_id,
+            "kitchen_note": "Original note",
+            "draft_reply_message": "Konfirmasi 10 box"
+        }))
+        .fetch_one(&db)
+        .await
+        .unwrap();
+
+        let ap_med_2: Uuid = sqlx::query_scalar(
+            "INSERT INTO pending_approvals (
+                agent_run_id, chat_id, matched_mutation_id, target_stock_id,
+                risk_level, tool_name, agent_proposed_payload, agent_reasoning
+             ) VALUES ($1, $2, $3, $4, 'MEDIUM', 'propose_confirm_and_allocate', $5, 'test med 2')
+             RETURNING id",
+        )
+        .persistent(false)
+        .bind(run_id)
+        .bind(chat_ids[1])
+        .bind(mut_ids[1])
+        .bind(stock_id)
+        .bind(json!({
+            "allocated_qty": 10,
+            "target_stock_id": stock_id,
+            "kitchen_note": "",
+            "draft_reply_message": "Konfirmasi 10 box"
+        }))
+        .fetch_one(&db)
+        .await
+        .unwrap();
+
+        let ap_high_hold: Uuid = sqlx::query_scalar(
+            "INSERT INTO pending_approvals (
+                agent_run_id, chat_id, risk_level, tool_name, agent_proposed_payload, agent_reasoning
+             ) VALUES ($1, $2, 'HIGH', 'propose_fraud_hold_and_report', $3, 'test high hold')
+             RETURNING id",
+        )
+        .persistent(false)
+        .bind(run_id)
+        .bind(chat_ids[2])
+        .bind(json!({
+            "anomaly_category": "UNVERIFIED_MUTATION",
+            "claimed_amount_idr": 360000,
+            "draft_hold_reply": "Pesanan ditahan untuk verifikasi."
+        }))
+        .fetch_one(&db)
+        .await
+        .unwrap();
+
+        let ap_high_reject: Uuid = sqlx::query_scalar(
+            "INSERT INTO pending_approvals (
+                agent_run_id, chat_id, risk_level, tool_name, agent_proposed_payload, agent_reasoning
+             ) VALUES ($1, $2, 'HIGH', 'propose_fraud_hold_and_report', $3, 'test high reject')
+             RETURNING id",
+        )
+        .persistent(false)
+        .bind(run_id)
+        .bind(chat_ids[3])
+        .bind(json!({
+            "anomaly_category": "UNVERIFIED_MUTATION",
+            "claimed_amount_idr": 180000,
+            "draft_hold_reply": "Pesanan ditahan."
+        }))
+        .fetch_one(&db)
+        .await
+        .unwrap();
+
+        // Guard: HIGH risk cannot go through batch-medium
+        let bad_batch = batch_medium(
+            session.clone(),
+            State(state.clone()),
+            Json(BatchMediumApprovalRequest {
+                decisions: vec![MediumApprovalDecisionItem {
+                    approval_id: ap_high_hold,
+                    action: MediumAction::Approve,
+                    allocated_qty: None,
+                    target_stock_id: None,
+                    kitchen_note: None,
+                    draft_reply_message: None,
+                }],
+            }),
+        )
+        .await;
+        assert_eq!(bad_batch.unwrap_err().code, "VALIDATION_ERROR");
+
+        // T-07: Two concurrent approvals totaling 20 > 18 quota -> exactly 1 succeeds, 1 gets CONFLICT
+        let req1 = batch_medium(
+            session.clone(),
+            State(state.clone()),
+            Json(BatchMediumApprovalRequest {
+                decisions: vec![MediumApprovalDecisionItem {
+                    approval_id: ap_med_1,
+                    action: MediumAction::Approve,
+                    allocated_qty: None,
+                    target_stock_id: None,
+                    kitchen_note: Some("Edited note".to_string()),
+                    draft_reply_message: None,
+                }],
+            }),
+        );
+        let req2 = batch_medium(
+            session.clone(),
+            State(state.clone()),
+            Json(BatchMediumApprovalRequest {
+                decisions: vec![MediumApprovalDecisionItem {
+                    approval_id: ap_med_2,
+                    action: MediumAction::Approve,
+                    allocated_qty: None,
+                    target_stock_id: None,
+                    kitchen_note: None,
+                    draft_reply_message: None,
+                }],
+            }),
+        );
+        let (r1, r2) = tokio::join!(req1, req2);
+        let ok_count = usize::from(r1.is_ok()) + usize::from(r2.is_ok());
+        assert_eq!(ok_count, 1, "T-07 failed: exactly one concurrent approval must succeed");
+        let err = r1.err().or_else(|| r2.err()).unwrap();
+        assert_eq!(err.code, "CONFLICT");
+
+        let allocated_after_t07: i32 = sqlx::query_scalar(
+            "SELECT quota_allocated FROM kitchen_stocks WHERE id = $1",
+        )
+        .persistent(false)
+        .bind(stock_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(allocated_after_t07, 10);
+
+        // High-Risk APPROVE_HOLD -> HOLD_VERIFICATION + iasc_pdf_ready = true + stock untouched
+        let hold_res = decide_high(
+            session.clone(),
+            State(state.clone()),
+            Path(ap_high_hold),
+            Json(HighApprovalDecisionRequest {
+                action: HighAction::ApproveHold,
+                draft_hold_reply: Some("Mohon kirim ulang bukti mutasi asli.".to_string()),
+            }),
+        )
+        .await
+        .expect("decide_high approve_hold")
+        .0;
+        assert!(hold_res.iasc_pdf_ready);
+        assert_eq!(hold_res.decision_type, "APPROVED_WITH_EDIT");
+        assert_eq!(hold_res.outbound_delivery_status, "SIMULATOR_LOGGED");
+
+        // Double-click guard -> 409 CONFLICT
+        let dup_hold = decide_high(
+            session.clone(),
+            State(state.clone()),
+            Path(ap_high_hold),
+            Json(HighApprovalDecisionRequest {
+                action: HighAction::ApproveHold,
+                draft_hold_reply: None,
+            }),
+        )
+        .await;
+        assert_eq!(dup_hold.unwrap_err().code, "CONFLICT");
+
+        // T-09: High-Risk REJECT -> REJECTED_BY_HUMAN, NOT_APPLICABLE, stock untouched
+        let rej_res = decide_high(
+            session.clone(),
+            State(state.clone()),
+            Path(ap_high_reject),
+            Json(HighApprovalDecisionRequest {
+                action: HighAction::Reject,
+                draft_hold_reply: None,
+            }),
+        )
+        .await
+        .expect("decide_high reject")
+        .0;
+        assert_eq!(rej_res.decision_type, "REJECTED_BY_HUMAN");
+        assert_eq!(rej_res.outbound_delivery_status, "NOT_APPLICABLE");
+        assert!(!rej_res.iasc_pdf_ready);
+
+        let allocated_final: i32 = sqlx::query_scalar(
+            "SELECT quota_allocated FROM kitchen_stocks WHERE id = $1",
+        )
+        .persistent(false)
+        .bind(stock_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(allocated_final, 10);
+
+        // Clean up back to SCENARIO_A
+        let _ = crate::demo::reset(
+            session,
+            State(state),
+            Json(crate::demo::DemoResetRequest {
+                scenario: crate::demo::ScenarioTag::ScenarioA,
+            }),
+        )
+        .await
+        .expect("final demo reset SCENARIO_A");
     }
 }
