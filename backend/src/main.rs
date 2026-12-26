@@ -1,4 +1,5 @@
 mod agent;
+mod approvals;
 mod auth;
 mod config;
 mod db;
@@ -100,6 +101,11 @@ fn build_router(state: AppState) -> Router {
         .route(
             "/api/webhooks/meta",
             get(webhooks::meta_verify).post(webhooks::meta_receive),
+        )
+        .route("/api/approvals/batch-medium", post(approvals::batch_medium))
+        .route(
+            "/api/approvals/{id}/decide-high",
+            post(approvals::decide_high),
         )
         .merge(agent::router())
         .layer(RequestBodyLimitLayer::new(1024 * 1024)) // 1 MB hard ceiling
