@@ -1,5 +1,11 @@
 import { useEffect } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useNavigate,
+} from 'react-router-dom'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { registerUnauthorizedHandler } from './lib/http'
 import { LandingPage } from './pages/LandingPage'
@@ -22,8 +28,9 @@ function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/preview" element={<PreviewPage />} />
       <Route element={<ProtectedRoute />}>
-        <Route path="/workspace" element={<WorkspacePage />} />
+        <Route path="/dashboard" element={<WorkspacePage />} />
       </Route>
+      <Route path="/workspace" element={<Navigate to="/dashboard" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
