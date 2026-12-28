@@ -17,6 +17,8 @@ export interface OutputTabsPanelProps {
   tickets: KitchenTicket[]
   auditLogs: ExecutedOrderAudit[]
   chats: IncomingChatSummary[]
+  activeTab?: OutputTabId
+  onTabChange?: (tab: OutputTabId) => void
   onRefreshWorkspace?: () => void
 }
 
@@ -24,9 +26,16 @@ export function OutputTabsPanel({
   tickets,
   auditLogs,
   chats,
+  activeTab: controlledTab,
+  onTabChange,
   onRefreshWorkspace,
 }: OutputTabsPanelProps) {
-  const [activeTab, setActiveTab] = useState<OutputTabId>('tickets')
+  const [internalTab, setInternalTab] = useState<OutputTabId>('tickets')
+  const activeTab = controlledTab ?? internalTab
+  const setActiveTab = (tab: OutputTabId) => {
+    setInternalTab(tab)
+    onTabChange?.(tab)
+  }
   const tabRefs = useRef<Record<OutputTabId, HTMLButtonElement | null>>({
     tickets: null,
     outbox: null,
@@ -76,12 +85,12 @@ export function OutputTabsPanel({
   return (
     <section
       aria-label="Tab Luaran Operasional"
-      className="rounded-[14px] border border-hairline bg-surface p-5 sm:p-6 space-y-5"
+      className="rounded-[22px] border border-hairline bg-surface overflow-hidden text-left"
     >
       <div
         role="tablist"
         aria-label="Kategori Laporan"
-        className="flex flex-wrap gap-2 border-b border-hairline pb-4"
+        className="flex items-center gap-5 sm:gap-7 overflow-x-auto border-b border-hairline px-5 pt-4 sm:px-6"
       >
         {tabs.map((tab, index) => {
           const isActive = activeTab === tab.id
@@ -99,22 +108,28 @@ export function OutputTabsPanel({
               id={`output-tab-${tab.id}`}
               onClick={() => setActiveTab(tab.id)}
               onKeyDown={(e) => handleTabKeyDown(e, index)}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-[10px] border px-4 py-2 text-sm font-semibold transition-colors duration-150 ${
-                isActive
-                  ? 'border-accent bg-accent text-white'
-                  : 'border-hairline bg-canvas text-ink-muted hover:bg-subtle hover:text-ink'
+              className={`relative inline-flex min-h-11 shrink-0 items-center gap-2 pb-3.5 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
+                isActive ? 'text-ink' : 'text-ink-muted hover:text-ink'
               }`}
             >
               <span>{tab.label}</span>
               <span
-                className={`rounded-full px-2 py-0.5 font-mono text-xs tabular-nums ${
-                  isActive
-                    ? 'bg-white/20 text-white'
-                    : 'bg-surface text-ink-muted'
+                className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                  tab.id === 'iasc' && tab.count > 0
+                    ? 'bg-risk-bg text-risk'
+                    : isActive
+                      ? 'bg-ink text-white'
+                      : 'bg-canvas text-ink-muted'
                 }`}
               >
                 {tab.count}
               </span>
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-accent"
+                />
+              )}
             </button>
           )
         })}
@@ -125,7 +140,7 @@ export function OutputTabsPanel({
         role="tabpanel"
         id={`output-tabpanel-${activeTab}`}
         aria-labelledby={`output-tab-${activeTab}`}
-        className="animate-page-enter"
+        className="animate-page-enter p-5 sm:p-6"
       >
         {activeTab === 'tickets' && <KitchenTicketsTab tickets={tickets} />}
         {activeTab === 'outbox' && (

@@ -209,12 +209,7 @@ export function DashboardPage() {
         className="grid grid-cols-1 items-center gap-6 border-b border-hairline pb-7 lg:grid-cols-12 text-left"
       >
         <div className="space-y-5 lg:col-span-6">
-          <div className="space-y-2">
-            <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-ink">
-              <span className="h-[2px] w-4 bg-accent" aria-hidden="true" />
-              <span className="text-accent">00</span>
-              <span>Buku Kas PO Harian</span>
-            </p>
+          <div className="space-y-1.5">
             <h1 className="font-sans text-[clamp(2rem,3.6vw,2.85rem)] font-bold leading-[1.06] tracking-[-0.03em] text-ink text-balance">
               Halo, Ibu Sari.
             </h1>

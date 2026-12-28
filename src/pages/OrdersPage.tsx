@@ -1,17 +1,26 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import {
+  AlertTriangle,
+  ArrowRight,
+  ArrowUpDown,
   Image as ImageIcon,
   Plus,
+  Search,
   Send,
+  Upload,
   X,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import {
   FRIENDLY_STATUS,
   formatIdr,
   formatShortTime,
 } from '../components/DashboardBento/helpers'
-import { CheckOrdersSubNav } from '../components/Layout/CheckOrdersSubNav'
+import {
+  OrdersAnalyticsBoard,
+  type OrderFilterKey,
+} from '../components/Orders/OrdersAnalyticsBoard'
 import { useWorkspace } from '../context/workspace-context'
 import { apiFetch } from '../lib/http'
 import type {
@@ -20,7 +29,11 @@ import type {
   NormalizedIncomingMessage,
 } from '../types/api'
 
-async function compressReceiptFile(file: File): Promise<string> {
+type SortOption = 'NEWEST' | 'RISK_FIRST' | 'HIGHEST_AMOUNT'
+
+async function compressReceiptFile(
+  file: File,
+): Promise<{ base64: string; previewUrl: string }> {
   const bitmap = await createImageBitmap(file)
   try {
     const maxEdge = 768
@@ -35,12 +48,13 @@ async function compressReceiptFile(file: File): Promise<string> {
     if (!ctx) throw new Error('Canvas tidak tersedia di browser ini.')
     ctx.drawImage(bitmap, 0, 0, width, height)
 
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.78)
-    const base64 = dataUrl.split(',')[1] ?? ''
+    let dataUrl = canvas.toDataURL('image/jpeg', 0.78)
+    let base64 = dataUrl.split(',')[1] ?? ''
     if (base64.length * 0.75 > 250 * 1024) {
-      return canvas.toDataURL('image/jpeg', 0.6).split(',')[1] ?? base64
+      dataUrl = canvas.toDataURL('image/jpeg', 0.6)
+      base64 = dataUrl.split(',')[1] ?? base64
     }
-    return base64
+    return { base64, previewUrl: dataUrl }
   } finally {
     bitmap.close()
   }
@@ -58,14 +72,17 @@ export function OrdersPage() {
   const { workspace, isLoading, isMockMode, errorMessage, refreshWorkspace } =
     useWorkspace()
 
-  const [filter, setFilter] = useState<'ALL' | 'PENDING' | 'DONE' | 'HOLD'>(
-    'ALL',
-  )
+  const [filter, setFilter] = useState<OrderFilterKey>('ALL')
+  const [sortBy, setSortBy] = useState<SortOption>('NEWEST')
+  const [searchQuery, setSearchQuery] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [senderName, setSenderName] = useState('')
   const [senderPhone, setSenderPhone] = useState('6281200001122')
   const [messageText, setMessageText] = useState('')
   const [receiptBase64, setReceiptBase64] = useState<string | null>(null)
+  const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(
+    null,
+  )
   const [receiptFileName, setReceiptFileName] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [formFeedback, setFormFeedback] = useState<{
@@ -80,9 +97,10 @@ export function OrdersPage() {
   const [modalLoading, setModalLoading] = useState(false)
   const [modalError, setModalError] = useState<string | null>(null)
   const closeBtnRef = useRef<HTMLButtonElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    document.title = 'Semua Pesanan | Ledgino'
+    document.title = 'Pesanan Masuk | Ledgino'
     return () => {
       document.title = 'Ledgino'
     }
@@ -137,13 +155,13 @@ export function OrdersPage() {
   async function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) {
-      setReceiptBase64(null)
-      setReceiptFileName(null)
+      clearReceiptUpload()
       return
     }
     try {
-      const compressed = await compressReceiptFile(file)
-      setReceiptBase64(compressed)
+      const { base64, previewUrl } = await compressReceiptFile(file)
+      setReceiptBase64(base64)
+      setReceiptPreviewUrl(previewUrl)
       setReceiptFileName(file.name)
       setFormFeedback(null)
     } catch (err) {
@@ -157,6 +175,32 @@ export function OrdersPage() {
     }
   }
 
+  function clearReceiptUpload() {
+    setReceiptBase64(null)
+    setReceiptPreviewUrl(null)
+    setReceiptFileName(null)
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ''
+    }
+  }
+
+  function applySimulatorPreset(kind: 'VALID' | 'MISMATCH') {
+    setFormFeedback(null)
+    if (kind === 'VALID') {
+      setSenderName('Ibu Dewi [SINTETIS]')
+      setSenderPhone('6281200004455')
+      setMessageText(
+        'Bu Sari, saya pesan 4 box Nasi Kebuli Ayam untuk Sabtu Sore ya. Sudah transfer lunas Rp 180.000.',
+      )
+    } else {
+      setSenderName('Pak Anton [SINTETIS]')
+      setSenderPhone('6285700009911')
+      setMessageText(
+        'Halo Bu, pesan 6 box Nasi Kebuli Ayam Sabtu Pagi. Ini bukti transfer Rp 270.000 (kode TRF-CEK-09).',
+      )
+    }
+  }
+
   async function handleSubmitTestOrder(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (isSubmitting) return
@@ -167,8 +211,7 @@ export function OrdersPage() {
     if (isMockMode) {
       setSenderName('')
       setMessageText('')
-      setReceiptBase64(null)
-      setReceiptFileName(null)
+      clearReceiptUpload()
       setFormFeedback({
         type: 'success',
         text: 'Mode contoh lokal: formulir tervalidasi. Sambungkan server backend untuk menyimpan pesan baru ke database.',
@@ -193,8 +236,7 @@ export function OrdersPage() {
       })
       setSenderName('')
       setMessageText('')
-      setReceiptBase64(null)
-      setReceiptFileName(null)
+      clearReceiptUpload()
       setFormFeedback({
         type: 'success',
         text: 'Pesan uji berhasil masuk ke daftar pesanan.',
@@ -213,193 +255,370 @@ export function OrdersPage() {
     }
   }
 
-  const chats = workspace?.chats ?? []
-  const filteredChats = chats.filter((chat) => {
-    if (filter === 'PENDING') {
+  const chats = useMemo(() => workspace?.chats ?? [], [workspace?.chats])
+  const pendingCount =
+    workspace?.pending_approvals.filter((p) => p.approval_status === 'PENDING')
+      .length ?? 0
+
+  const filterCounts = useMemo(
+    () => ({
+      ALL: chats.length,
+      HOLD: chats.filter((c) => c.processing_status === 'HOLD_VERIFICATION')
+        .length,
+      DONE: chats.filter(
+        (c) =>
+          c.processing_status === 'ALLOCATED' ||
+          c.processing_status === 'RESCHEDULE_OFFERED',
+      ).length,
+      PENDING: chats.filter(
+        (c) =>
+          c.processing_status === 'UNPROCESSED' ||
+          c.processing_status === 'PROCESSING' ||
+          c.processing_status === 'AWAITING_APPROVAL',
+      ).length,
+    }),
+    [chats],
+  )
+
+  const filteredChats = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    const list = chats.filter((chat) => {
+      if (filter === 'PENDING') {
+        const isPending =
+          chat.processing_status === 'UNPROCESSED' ||
+          chat.processing_status === 'PROCESSING' ||
+          chat.processing_status === 'AWAITING_APPROVAL'
+        if (!isPending) return false
+      } else if (filter === 'HOLD') {
+        if (chat.processing_status !== 'HOLD_VERIFICATION') return false
+      } else if (filter === 'DONE') {
+        const isDone =
+          chat.processing_status === 'ALLOCATED' ||
+          chat.processing_status === 'RESCHEDULE_OFFERED'
+        if (!isDone) return false
+      }
+
+      if (!q) return true
       return (
-        chat.processing_status === 'UNPROCESSED' ||
-        chat.processing_status === 'PROCESSING' ||
-        chat.processing_status === 'AWAITING_APPROVAL'
+        chat.sender_display_name.toLowerCase().includes(q) ||
+        chat.message_text.toLowerCase().includes(q)
       )
-    }
-    if (filter === 'HOLD') return chat.processing_status === 'HOLD_VERIFICATION'
-    if (filter === 'DONE') {
-      return (
-        chat.processing_status === 'ALLOCATED' ||
-        chat.processing_status === 'RESCHEDULE_OFFERED'
-      )
-    }
-    return true
-  })
+    })
+
+    return [...list].sort((a, b) => {
+      if (sortBy === 'RISK_FIRST') {
+        const score = (s: string) =>
+          s === 'HOLD_VERIFICATION' ? 0 : s === 'AWAITING_APPROVAL' ? 1 : 2
+        const diff = score(a.processing_status) - score(b.processing_status)
+        if (diff !== 0) return diff
+      }
+      if (sortBy === 'HIGHEST_AMOUNT') {
+        const amtA = a.extracted_receipt_cache?.claimed_amount_idr ?? 0
+        const amtB = b.extracted_receipt_cache?.claimed_amount_idr ?? 0
+        if (amtB !== amtA) return amtB - amtA
+      }
+      return Date.parse(b.received_at) - Date.parse(a.received_at)
+    })
+  }, [chats, filter, sortBy, searchQuery])
+
+  const hasActiveFilters = filter !== 'ALL' || searchQuery.trim() !== ''
+  const withReceiptCount = chats.filter((c) => c.has_receipt_image).length
 
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-[clamp(1.5rem,2.2vw,1.875rem)] font-bold leading-tight tracking-[-0.02em] text-ink">
-            Cek &amp; Pesan
+    <div className="space-y-6 text-left">
+      {/* 1. Wayfarer Page Header */}
+      <header className="flex flex-col gap-4 border-b border-hairline pb-6 md:flex-row md:items-end md:justify-between">
+        <div className="space-y-1.5">
+          <h1 className="font-sans text-[clamp(1.85rem,3.4vw,2.65rem)] font-bold leading-[1.06] tracking-[-0.03em] text-ink text-balance">
+            Daftar Pesanan Pelanggan.
           </h1>
-          <p className="text-sm text-ink-muted">
-            Daftar pesan pelanggan beserta foto bukti transfer yang masuk.
+          <p className="text-sm sm:text-base font-medium text-ink-muted">
+            <strong className="text-ink tabular-nums">{chats.length} pesan</strong> masuk hari ini ·{' '}
+            <strong className="text-ink tabular-nums">{withReceiptCount}</strong> melampirkan foto bukti transfer.
           </p>
         </div>
 
-        <button
-          type="button"
-          aria-expanded={showForm}
-          onClick={() => setShowForm((prev) => !prev)}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-input-border bg-surface px-3.5 py-2 text-sm font-semibold text-ink transition-colors hover:bg-subtle"
-        >
-          <Plus className="size-4" strokeWidth={1.9} aria-hidden="true" />
-          <span>{showForm ? 'Tutup Form' : 'Tambah Pesan Uji'}</span>
-        </button>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          {pendingCount > 0 && (
+            <Link
+              to="/persetujuan"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-risk-border bg-risk-bg px-5 py-2 text-xs sm:text-sm font-semibold text-risk transition-colors hover:bg-risk hover:text-white no-underline whitespace-nowrap"
+            >
+              <span>Perlu Putusan ({pendingCount})</span>
+              <ArrowRight className="size-4" strokeWidth={1.8} aria-hidden="true" />
+            </Link>
+          )}
+          <button
+            type="button"
+            aria-expanded={showForm}
+            onClick={() => setShowForm((prev) => !prev)}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-ink px-5 py-2 text-xs sm:text-sm font-semibold text-white transition-transform duration-200 hover:-translate-y-0.5 hover:bg-ink-hover whitespace-nowrap"
+          >
+            {showForm ? (
+              <>
+                <X className="size-4" strokeWidth={1.9} aria-hidden="true" />
+                <span>Tutup Simulator</span>
+              </>
+            ) : (
+              <>
+                <Plus className="size-4" strokeWidth={1.9} aria-hidden="true" />
+                <span>Tambah Pesan Uji</span>
+              </>
+            )}
+          </button>
+        </div>
       </header>
 
-      <CheckOrdersSubNav />
-
+      {/* 2. Upgraded 2-Column Deep-Navy Simulator Console with Live Preview */}
       {showForm && (
         <section
+          data-surface="dark"
           aria-label="Form Simulator Pesan Uji"
-          className="rounded-[18px] border border-hairline bg-surface p-5 space-y-4"
+          className="rounded-[22px] bg-night p-6 sm:p-7 text-on-night space-y-6"
         >
-          <h2 className="text-base font-bold text-ink">
-            Kirim Pesan Uji (Simulator)
-          </h2>
+          <div className="flex flex-col gap-4 border-b border-white/14 pb-5 lg:flex-row lg:items-end lg:justify-between">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-focus-dark">
+                Simulator Inbox Web
+              </p>
+              <h2 className="text-lg sm:text-xl font-bold tracking-[-0.02em] text-white">
+                Uji pesan pelanggan masuk tanpa perangkat eksternal.
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-on-night-muted">
+                Isi contoh cepat:
+              </span>
+              <button
+                type="button"
+                onClick={() => applySimulatorPreset('VALID')}
+                className="min-h-9 rounded-full border border-white/20 bg-white/8 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/16"
+              >
+                Pesanan Lunas
+              </button>
+              <button
+                type="button"
+                onClick={() => applySimulatorPreset('MISMATCH')}
+                className="min-h-9 rounded-full border border-white/20 bg-white/8 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/16"
+              >
+                Uji Struk Selisih
+              </button>
+            </div>
+          </div>
 
           {formFeedback && (
             <div
               role={formFeedback.type === 'error' ? 'alert' : 'status'}
-              className={`rounded-[10px] border px-4 py-3 text-sm font-medium ${
+              className={`rounded-[14px] border px-4 py-3 text-sm font-medium ${
                 formFeedback.type === 'error'
-                  ? 'border-risk-border bg-risk-bg text-risk'
-                  : 'border-safe-border bg-safe-bg text-safe'
+                  ? 'border-red-400/40 bg-red-950/50 text-red-200'
+                  : 'border-emerald-400/35 bg-emerald-950/40 text-emerald-200'
               }`}
             >
               {formFeedback.text}
             </div>
           )}
 
-          <form onSubmit={handleSubmitTestOrder} className="space-y-3.5">
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-              <div className="space-y-1">
-                <label
-                  htmlFor="sim-name"
-                  className="block text-xs font-semibold text-ink"
-                >
-                  Nama Pembeli *
-                </label>
-                <input
-                  id="sim-name"
-                  type="text"
-                  required
-                  value={senderName}
-                  onChange={(e) => setSenderName(e.target.value)}
-                  placeholder="Contoh: Ibu Dewi [SINTETIS]"
-                  className="w-full min-h-11 rounded-[10px] border border-input-border bg-surface px-3.5 py-2 text-sm text-ink"
-                />
-              </div>
-              <div className="space-y-1">
-                <label
-                  htmlFor="sim-phone"
-                  className="block text-xs font-semibold text-ink"
-                >
-                  Nomor HP Contoh *
-                </label>
-                <input
-                  id="sim-phone"
-                  type="text"
-                  required
-                  value={senderPhone}
-                  onChange={(e) => setSenderPhone(e.target.value)}
-                  className="w-full min-h-11 rounded-[10px] border border-input-border bg-surface px-3.5 py-2 font-mono text-sm text-ink"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <label
-                htmlFor="sim-message"
-                className="block text-xs font-semibold text-ink"
-              >
-                Isi Pesan Pesanan *
-              </label>
-              <textarea
-                id="sim-message"
-                rows={2}
-                required
-                maxLength={1000}
-                value={messageText}
-                onChange={(e) => setMessageText(e.target.value)}
-                placeholder="Pesan 4 box Nasi Kebuli Ayam Sabtu Pagi, sudah transfer Rp 180.000."
-                className="w-full rounded-[10px] border border-input-border bg-surface px-3.5 py-2.5 text-sm text-ink"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label
-                htmlFor="sim-receipt"
-                className="block text-xs font-semibold text-ink"
-              >
-                Foto Bukti Transfer (opsional)
-              </label>
-              <input
-                id="sim-receipt"
-                type="file"
-                accept="image/*"
-                onChange={(e) => void handleFileChange(e)}
-                className="block w-full text-xs text-ink-muted file:mr-3 file:min-h-11 file:rounded-[10px] file:border file:border-input-border file:bg-canvas file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-ink"
-              />
-              {receiptFileName && (
-                <p className="text-xs text-safe">Terpilih: {receiptFileName}</p>
-              )}
-            </div>
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-2 rounded-[10px] bg-accent px-5 py-2.5 text-sm font-semibold text-white hover:bg-accent-hover disabled:opacity-65"
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+            {/* Left: Form & Drag-Drop Receipt Uploader */}
+            <form
+              onSubmit={handleSubmitTestOrder}
+              className="space-y-4 lg:col-span-7"
             >
-              <Send className="size-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>{isSubmitting ? 'Mengirim...' : 'Kirim Pesan Uji'}</span>
-            </button>
-          </form>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="sim-name"
+                    className="block text-xs font-semibold text-on-night-muted"
+                  >
+                    Nama Pembeli *
+                  </label>
+                  <input
+                    id="sim-name"
+                    type="text"
+                    required
+                    value={senderName}
+                    onChange={(e) => setSenderName(e.target.value)}
+                    placeholder="Contoh: Ibu Dewi [SINTETIS]"
+                    className="min-h-11 w-full rounded-[14px] border border-white/18 bg-white/6 px-4 text-sm text-white placeholder:text-on-night-muted/70 focus:border-focus-dark focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="sim-phone"
+                    className="block text-xs font-semibold text-on-night-muted"
+                  >
+                    Nomor HP Contoh *
+                  </label>
+                  <input
+                    id="sim-phone"
+                    type="text"
+                    required
+                    value={senderPhone}
+                    onChange={(e) => setSenderPhone(e.target.value)}
+                    className="min-h-11 w-full rounded-[14px] border border-white/18 bg-white/6 px-4 text-sm tabular-nums text-white focus:border-focus-dark focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="sim-message"
+                  className="block text-xs font-semibold text-on-night-muted"
+                >
+                  Isi Pesan Pesanan *
+                </label>
+                <textarea
+                  id="sim-message"
+                  rows={3}
+                  required
+                  maxLength={1000}
+                  value={messageText}
+                  onChange={(e) => setMessageText(e.target.value)}
+                  placeholder="Pesan 4 box Nasi Kebuli Ayam Sabtu Pagi, sudah transfer Rp 180.000."
+                  className="w-full rounded-[16px] border border-white/18 bg-white/6 px-4 py-3 text-sm text-white placeholder:text-on-night-muted/70 focus:border-focus-dark focus:outline-none"
+                />
+              </div>
+
+              {/* Custom Tactile Upload Zone */}
+              <div className="space-y-1.5">
+                <span className="block text-xs font-semibold text-on-night-muted">
+                  Lampiran Foto Bukti Transfer (opsional)
+                </span>
+                <input
+                  ref={fileInputRef}
+                  id="sim-receipt"
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => void handleFileChange(e)}
+                  className="sr-only"
+                />
+
+                {receiptFileName ? (
+                  <div className="flex items-center justify-between gap-3 rounded-[14px] border border-focus-dark/40 bg-white/8 px-4 py-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      {receiptPreviewUrl && (
+                        <img
+                          src={receiptPreviewUrl}
+                          alt="Pratinjau foto struk"
+                          className="size-10 shrink-0 rounded-[8px] object-cover border border-white/20"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-white">
+                          {receiptFileName}
+                        </p>
+                        <p className="text-[11px] text-focus-dark">
+                          Terkompresi otomatis siap dikirim
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={clearReceiptUpload}
+                      aria-label="Hapus lampiran foto"
+                      className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+                    >
+                      <X className="size-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : (
+                  <label
+                    htmlFor="sim-receipt"
+                    className="flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-[14px] border border-dashed border-white/25 bg-white/5 px-4 py-3 transition-colors hover:border-focus-dark hover:bg-white/10"
+                  >
+                    <span className="inline-flex items-center gap-2.5 text-xs font-medium text-on-night-muted">
+                      <Upload className="size-4 text-focus-dark shrink-0" aria-hidden="true" />
+                      <span>Klik untuk memilih foto bukti transfer (JPG/PNG)</span>
+                    </span>
+                    <span className="shrink-0 rounded-full bg-white/12 px-3 py-1 text-[11px] font-semibold text-white">
+                      Pilih File
+                    </span>
+                  </label>
+                )}
+              </div>
+
+              <div className="pt-1">
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-ink transition-transform duration-200 hover:-translate-y-0.5 hover:bg-canvas disabled:opacity-60 whitespace-nowrap"
+                >
+                  <Send className="size-4" strokeWidth={1.8} aria-hidden="true" />
+                  <span>{isSubmitting ? 'Mengirim...' : 'Kirim ke Daftar Pesanan'}</span>
+                </button>
+              </div>
+            </form>
+
+            {/* Right: Live Inbox Preview Card */}
+            <aside
+              aria-label="Pratinjau Pesan Masuk"
+              className="rounded-[18px] border border-white/14 bg-white/5 p-5 space-y-4 lg:col-span-5"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-white/12 pb-3">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-focus-dark">
+                  Pratinjau Pesan Masuk
+                </span>
+                <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold text-on-night-muted">
+                  Simulator Web
+                </span>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <span
+                  aria-hidden="true"
+                  className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/14 text-xs font-bold text-white"
+                >
+                  {getInitials(senderName || 'Pelanggan')}
+                </span>
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="truncate text-sm font-bold text-white">
+                      {(senderName || 'Nama Pembeli').replace(/\[.*?\]/g, '').trim()}
+                    </p>
+                    <span className="text-[11px] text-on-night-muted tabular-nums">
+                      Baru saja
+                    </span>
+                  </div>
+                  <p className="text-xs text-on-night-muted tabular-nums">
+                    {senderPhone || '6281200001122'}
+                  </p>
+                  <div className="rounded-[12px] border border-white/12 bg-white/8 p-3 text-xs leading-relaxed text-white/90">
+                    {messageText.trim() ||
+                      'Isi pesan pesanan pelanggan akan terlihat langsung di sini sebelum dikirim.'}
+                  </div>
+                  <div className="pt-1 flex items-center gap-2">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                        receiptFileName
+                          ? 'bg-focus-dark/20 text-focus-dark'
+                          : 'bg-white/10 text-on-night-muted'
+                      }`}
+                    >
+                      {receiptFileName
+                        ? 'Foto struk terlampir'
+                        : 'Tanpa lampiran foto'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </aside>
+          </div>
         </section>
       )}
 
-      {/* Quick Filter Chips */}
-      <div
-        role="group"
-        aria-label="Filter status pesan"
-        className="flex flex-wrap gap-2"
-      >
-        {(
-          [
-            ['ALL', 'Semua'],
-            ['PENDING', 'Menunggu'],
-            ['DONE', 'Sudah Cocok'],
-            ['HOLD', 'Perlu Dicek'],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={filter === key}
-            onClick={() => setFilter(key)}
-            className={`min-h-10 rounded-full border px-4 py-1.5 text-xs sm:text-sm font-semibold transition-colors ${
-              filter === key
-                ? 'border-ink bg-ink text-white'
-                : 'border-hairline bg-surface text-ink-muted hover:bg-subtle hover:text-ink'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      {/* 3. Visual Analytics Board (Curve Chart + Unique Bezier Branch Flow Diagram) */}
+      <OrdersAnalyticsBoard
+        chats={chats}
+        activeFilter={filter}
+        onSelectFilter={setFilter}
+      />
 
       {isLoading && chats.length === 0 && (
         <div
           aria-live="polite"
-          className="rounded-[14px] border border-hairline bg-surface px-4 py-3 text-sm text-ink-muted"
+          className="rounded-[18px] border border-hairline bg-surface px-5 py-4 text-sm text-ink-muted"
         >
           Memuat daftar pesan masuk...
         </div>
@@ -408,101 +627,272 @@ export function OrdersPage() {
       {errorMessage && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-risk-border bg-risk-bg px-4 py-3.5 text-sm text-risk"
+          className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-[18px] border border-risk-border bg-risk-bg px-5 py-4 text-sm text-risk"
         >
           <span>{errorMessage}</span>
           <button
             type="button"
             onClick={refreshWorkspace}
-            className="min-h-11 rounded-[10px] bg-risk px-4 py-2 text-xs font-semibold text-white hover:bg-risk-hover"
+            className="min-h-11 w-full sm:w-auto rounded-full bg-ink px-5 py-2 text-xs font-semibold text-white hover:bg-ink-hover whitespace-nowrap"
           >
             Muat Ulang
           </button>
         </div>
       )}
 
-      {/* WhatsApp-Style Chat List */}
-      {!isLoading && filteredChats.length === 0 ? (
-        <div
-          role="status"
-          className="rounded-[18px] border border-hairline bg-surface px-6 py-12 text-center space-y-1.5"
-        >
-          <p className="text-base font-semibold text-ink">
-            Belum ada pesanan pada kategori ini
-          </p>
-          <p className="text-sm text-ink-muted">
-            Tekan Tambah Pesan Uji di kanan atas untuk mencoba pesan masuk.
-          </p>
-        </div>
-      ) : (
-        <ul className="divide-y divide-hairline overflow-hidden rounded-[18px] border border-hairline bg-surface">
-          {filteredChats.map((chat) => {
-            const status = FRIENDLY_STATUS[chat.processing_status]
-            const claimed = chat.extracted_receipt_cache?.claimed_amount_idr
+      {/* 4. Upgraded Order History Stream with Hairline Tabs, Channel Toggle & Sort */}
+      <section
+        aria-label="Riwayat Pesan dan Struk Masuk"
+        className="rounded-[22px] border border-hairline bg-surface overflow-hidden"
+      >
+        {/* Top Header + Hairline Underline Tabs (Non-repetitive filter UX) */}
+        <div className="border-b border-hairline px-5 pt-5 sm:px-6 sm:pt-6 space-y-4">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <h2 className="text-base font-bold tracking-[-0.015em] text-ink">
+              Riwayat Pesan &amp; Bukti Transfer
+            </h2>
 
-            return (
-              <li
-                key={chat.id}
-                className="flex items-start gap-3.5 p-4 sm:p-5 transition-colors hover:bg-canvas/60"
-              >
-                {/* Avatar Initials */}
-                <span
+            {/* Search + Sort Dropdown */}
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+              <div className="relative flex-1 sm:w-60 sm:flex-none">
+                <Search
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-ink-muted"
+                  strokeWidth={1.8}
                   aria-hidden="true"
-                  className="flex size-11 shrink-0 items-center justify-center rounded-full bg-subtle font-display text-sm font-bold text-ink"
+                />
+                <label htmlFor="order-search-input" className="sr-only">
+                  Cari nama pelanggan atau isi pesan
+                </label>
+                <input
+                  id="order-search-input"
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Cari nama / pesanan..."
+                  className="min-h-10 w-full rounded-full border border-hairline bg-canvas pl-10 pr-4 text-xs sm:text-sm font-medium text-ink placeholder:text-ink-muted focus:border-ink focus:outline-none"
+                />
+              </div>
+
+              {/* Sort Selector */}
+              <div className="relative inline-flex items-center">
+                <ArrowUpDown
+                  className="pointer-events-none absolute left-3.5 size-3.5 text-ink-muted"
+                  aria-hidden="true"
+                />
+                <label htmlFor="order-sort-select" className="sr-only">
+                  Urutkan pesanan
+                </label>
+                <select
+                  id="order-sort-select"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortOption)}
+                  className="min-h-10 w-full sm:w-auto appearance-none rounded-full border border-hairline bg-canvas pl-9 pr-8 text-xs font-semibold text-ink focus:border-ink focus:outline-none"
                 >
-                  {getInitials(chat.sender_display_name)}
-                </span>
+                  <option value="NEWEST">Urutkan: Terbaru</option>
+                  <option value="RISK_FIRST">Prioritas: Perlu Dicek</option>
+                  <option value="HIGHEST_AMOUNT">Nominal Tertinggi</option>
+                </select>
+              </div>
+            </div>
+          </div>
 
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="truncate text-base font-bold text-ink">
-                      {chat.sender_display_name}
-                    </p>
-                    <span className="font-mono text-xs text-ink-muted">
-                      {formatShortTime(chat.received_at)}
+          {/* Hairline Underline Status Tabs */}
+          <div className="flex items-center justify-between gap-4 overflow-x-auto">
+            <div
+              role="tablist"
+              aria-label="Tab status pesanan"
+              className="flex items-center gap-5 sm:gap-7"
+            >
+              {(
+                [
+                  ['ALL', 'Semua Pesanan', filterCounts.ALL],
+                  ['HOLD', 'Perlu Dicek', filterCounts.HOLD],
+                  ['DONE', 'Sudah Cocok', filterCounts.DONE],
+                  ['PENDING', 'Menunggu', filterCounts.PENDING],
+                ] as const
+              ).map(([key, label, count]) => {
+                const isActive = filter === key
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setFilter(key)}
+                    className={`relative inline-flex min-h-11 shrink-0 items-center gap-2 pb-3 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
+                      isActive
+                        ? 'text-ink'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    <span>{label}</span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                        key === 'HOLD' && count > 0
+                          ? 'bg-risk-bg text-risk'
+                          : isActive
+                            ? 'bg-ink text-white'
+                            : 'bg-canvas text-ink-muted'
+                      }`}
+                    >
+                      {count}
                     </span>
-                  </div>
-
-                  <p className="text-sm leading-relaxed text-ink">
-                    {chat.message_text}
-                  </p>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <div className="flex flex-wrap items-center gap-2">
+                    {isActive && (
                       <span
-                        className={`rounded-[6px] border px-2.5 py-0.5 text-xs font-semibold ${status.badgeClass}`}
+                        aria-hidden="true"
+                        className="absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-accent"
+                      />
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFilter('ALL')
+                  setSearchQuery('')
+                }}
+                className="shrink-0 pb-3 text-xs font-semibold text-accent hover:text-accent-hover underline whitespace-nowrap"
+              >
+                Reset Filter
+              </button>
+            )}
+          </div>
+        </div>
+
+        {!isLoading && filteredChats.length === 0 ? (
+          <div role="status" className="px-6 py-10 text-left space-y-2">
+            <p className="text-base font-bold text-ink">
+              Tidak ada pesanan yang cocok dengan filter ini.
+            </p>
+            <p className="text-sm text-ink-muted">
+              Coba ubah tab status, filter kanal, atau hapus kata pencarian Anda.
+            </p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-hairline">
+            {filteredChats.map((chat) => {
+              const status = FRIENDLY_STATUS[chat.processing_status]
+              const claimed = chat.extracted_receipt_cache?.claimed_amount_idr
+              const anomalyNote =
+                chat.extracted_receipt_cache?.visual_anomaly_notes
+              const isHold = chat.processing_status === 'HOLD_VERIFICATION'
+              const cleanName = chat.sender_display_name
+                .replace(/\[.*?\]/g, '')
+                .trim()
+
+              return (
+                <li
+                  key={chat.id}
+                  className={`p-5 sm:p-6 transition-colors ${
+                    isHold ? 'bg-risk-bg/35 hover:bg-risk-bg/55' : 'hover:bg-canvas/55'
+                  }`}
+                >
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                      <span
+                        aria-hidden="true"
+                        className={`flex size-11 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                          isHold
+                            ? 'border border-risk-border bg-risk-bg text-risk'
+                            : 'border border-hairline bg-canvas text-ink'
+                        }`}
                       >
-                        {status.label}
+                        {getInitials(chat.sender_display_name)}
                       </span>
-                      {claimed ? (
-                        <span className="text-xs font-semibold tabular-nums text-ink-muted">
-                          Struk: {formatIdr(claimed)}
-                        </span>
-                      ) : null}
+
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-base font-bold text-ink">
+                            {cleanName}
+                          </p>
+                          <span
+                            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${status.badgeClass}`}
+                          >
+                            {status.label}
+                          </span>
+                          <span className="rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-[11px] font-medium text-ink-muted">
+                            {chat.source_channel === 'META_WA'
+                              ? 'WhatsApp'
+                              : 'Simulator'}
+                          </span>
+                          <span className="text-xs font-medium text-ink-muted tabular-nums">
+                            {formatShortTime(chat.received_at)}
+                          </span>
+                        </div>
+
+                        <p className="text-sm leading-relaxed text-ink">
+                          {chat.message_text}
+                        </p>
+
+                        {anomalyNote && (
+                          <p className="inline-flex items-start gap-2 rounded-[12px] border border-risk-border bg-risk-bg px-3.5 py-2 text-xs font-semibold text-risk">
+                            <AlertTriangle
+                              className="mt-0.5 size-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>Catatan pemeriksaan: {anomalyNote}</span>
+                          </p>
+                        )}
+                      </div>
                     </div>
 
-                    {chat.has_receipt_image && (
-                      <button
-                        type="button"
-                        onClick={() => void openReceiptModal(chat.id)}
-                        className="inline-flex min-h-10 items-center gap-1.5 rounded-[10px] border border-input-border bg-canvas px-3 py-1.5 text-xs font-semibold text-ink hover:bg-subtle"
-                      >
-                        <ImageIcon className="size-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
-                        <span>Lihat Struk</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:flex-col lg:items-end lg:shrink-0">
+                      <div className="text-left lg:text-right">
+                        <span className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
+                          Nominal Struk
+                        </span>
+                        <span
+                          className={`text-base font-bold tabular-nums ${
+                            isHold ? 'text-risk' : 'text-ink'
+                          }`}
+                        >
+                          {claimed ? formatIdr(claimed) : 'Belum terbaca'}
+                        </span>
+                      </div>
 
-      {/* Receipt Preview Modal */}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {chat.has_receipt_image && (
+                          <button
+                            type="button"
+                            onClick={() => void openReceiptModal(chat.id)}
+                            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-hairline bg-canvas px-4 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-ink whitespace-nowrap"
+                          >
+                            <ImageIcon
+                              className="size-3.5 text-accent"
+                              strokeWidth={1.8}
+                              aria-hidden="true"
+                            />
+                            <span>Lihat Struk</span>
+                          </button>
+                        )}
+
+                        {isHold && (
+                          <Link
+                            to="/persetujuan"
+                            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-risk-border bg-surface px-4 py-1.5 text-xs font-semibold text-risk transition-colors hover:bg-risk hover:text-white no-underline whitespace-nowrap"
+                          >
+                            <span>Putuskan</span>
+                            <ArrowRight className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+
+      {/* 5. Receipt Preview Modal */}
       {modalChatId && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-[2px]"
           onClick={() => setModalChatId(null)}
         >
           <div
@@ -510,27 +900,27 @@ export function OrdersPage() {
             aria-modal="true"
             aria-labelledby="receipt-modal-title"
             onClick={(e) => e.stopPropagation()}
-            className="animate-modal-in w-full max-w-md overflow-hidden rounded-[18px] border border-hairline bg-surface shadow-modal"
+            className="animate-modal-in w-full max-w-md overflow-hidden rounded-[22px] border border-hairline bg-surface shadow-modal text-left"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-hairline px-5 py-4">
+            <div className="flex items-center justify-between gap-3 border-b border-hairline px-6 py-4">
               <h2
                 id="receipt-modal-title"
                 className="text-base font-bold text-ink"
               >
-                Info Bukti Transfer
+                Detail Bukti Transfer
               </h2>
               <button
                 ref={closeBtnRef}
                 type="button"
                 aria-label="Tutup pratinjau struk"
                 onClick={() => setModalChatId(null)}
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-[10px] border border-input-border bg-canvas text-ink hover:bg-subtle"
+                className="inline-flex size-10 items-center justify-center rounded-full border border-hairline bg-canvas text-ink hover:border-ink"
               >
                 <X className="size-4" strokeWidth={1.9} aria-hidden="true" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
+            <div className="p-6 space-y-4">
               {modalLoading && (
                 <p aria-live="polite" className="text-sm text-ink-muted">
                   Memuat foto bukti transfer...
@@ -540,13 +930,13 @@ export function OrdersPage() {
               {modalError && (
                 <div
                   role="alert"
-                  className="rounded-[10px] border border-risk-border bg-risk-bg p-4 text-sm text-risk space-y-3"
+                  className="rounded-[14px] border border-risk-border bg-risk-bg p-4 text-sm text-risk space-y-3"
                 >
                   <p>{modalError}</p>
                   <button
                     type="button"
                     onClick={() => void openReceiptModal(modalChatId)}
-                    className="min-h-11 rounded-[10px] bg-risk px-4 py-2 text-xs font-semibold text-white"
+                    className="min-h-10 rounded-full bg-ink px-4 py-1.5 text-xs font-semibold text-white hover:bg-ink-hover"
                   >
                     Muat Ulang
                   </button>
@@ -565,18 +955,20 @@ export function OrdersPage() {
                       alt="Foto bukti transfer pelanggan"
                       width={640}
                       height={480}
-                      className="aspect-4/3 w-full rounded-[12px] border border-hairline bg-canvas object-contain"
+                      className="aspect-4/3 w-full rounded-[14px] border border-hairline bg-canvas object-contain"
                     />
                   ) : (
-                    <div className="rounded-[12px] border border-dashed border-input-border bg-canvas p-6 text-center text-sm text-ink-muted">
-                      Pratinjau foto asli tampil saat server backend aktif.
+                    <div className="rounded-[14px] border border-dashed border-hairline bg-canvas p-6 text-left text-sm text-ink-muted">
+                      Pratinjau foto asli tampil saat server backend aktif. Data ekstraksi struk tetap dapat diperiksa di bawah ini.
                     </div>
                   )}
 
                   {modalReceipt.extracted_receipt_cache && (
-                    <dl className="space-y-2 rounded-[12px] border border-hairline bg-canvas p-4 text-sm">
-                      <div className="flex justify-between gap-2">
-                        <dt className="text-ink-muted">Nominal di Struk</dt>
+                    <dl className="divide-y divide-hairline rounded-[16px] border border-hairline bg-canvas px-4 text-sm">
+                      <div className="flex items-center justify-between gap-2 py-3">
+                        <dt className="text-xs font-medium text-ink-muted">
+                          Nominal di Struk
+                        </dt>
                         <dd className="font-bold tabular-nums text-ink">
                           {modalReceipt.extracted_receipt_cache
                             .claimed_amount_idr
@@ -587,16 +979,20 @@ export function OrdersPage() {
                             : 'Belum terbaca'}
                         </dd>
                       </div>
-                      <div className="flex justify-between gap-2">
-                        <dt className="text-ink-muted">Nama Pengirim</dt>
+                      <div className="flex items-center justify-between gap-2 py-3">
+                        <dt className="text-xs font-medium text-ink-muted">
+                          Nama Pengirim
+                        </dt>
                         <dd className="font-semibold text-ink">
                           {modalReceipt.extracted_receipt_cache
                             .claimed_sender_name ?? '-'}
                         </dd>
                       </div>
-                      <div className="flex justify-between gap-2">
-                        <dt className="text-ink-muted">Kode Referensi</dt>
-                        <dd className="font-mono text-xs text-ink">
+                      <div className="flex items-center justify-between gap-2 py-3">
+                        <dt className="text-xs font-medium text-ink-muted">
+                          Kode Referensi
+                        </dt>
+                        <dd className="text-xs font-semibold tabular-nums text-ink">
                           {modalReceipt.extracted_receipt_cache
                             .claimed_reference_code ?? '-'}
                         </dd>

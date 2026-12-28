@@ -136,9 +136,8 @@ export function OrderFlowBoard({
       >
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-end">
           <div className="space-y-2 lg:col-span-6">
-            <p className="inline-flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-focus-dark">
-              <span className="h-[2px] w-4 bg-focus-dark" aria-hidden="true" />
-              <span>03 · Pemeriksaan Mutasi Otomatis</span>
+            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-focus-dark">
+              Pemeriksaan Mutasi Otomatis
             </p>
             <h2 className="font-sans text-xl sm:text-2xl font-bold leading-snug tracking-[-0.02em] text-white">
               Cocokkan seluruh foto transfer masuk ke rekening.

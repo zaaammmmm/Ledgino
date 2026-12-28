@@ -186,11 +186,9 @@ export function QuotaRadialBoard({
       <div className="flex flex-col justify-between rounded-[22px] border border-hairline bg-surface p-5 sm:p-6 space-y-5 lg:col-span-7 text-left">
         <header className="flex flex-col gap-3 border-b border-hairline pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-0.5">
-            <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-ink">
-              <span className="h-[2px] w-4 bg-accent" aria-hidden="true" />
-              <span className="text-accent">01</span>
-              <span>Kapasitas Loyang Dapur</span>
-            </p>
+            <h2 className="text-base font-bold tracking-[-0.015em] text-ink">
+              Kapasitas Loyang Dapur
+            </h2>
             <p className="text-xs font-medium text-ink-muted">
               Pilih jadwal masak untuk melihat sisa porsi yang tersedia
             </p>
@@ -430,11 +428,9 @@ export function QuotaRadialBoard({
       {/* Right: Interactive Cashflow Split Donut + Sensitive Alert Spotlight */}
       <div className="flex flex-col justify-between rounded-[22px] border border-hairline bg-surface p-5 sm:p-6 space-y-5 lg:col-span-5 text-left">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-4">
-          <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-ink">
-            <span className="h-[2px] w-4 bg-accent" aria-hidden="true" />
-            <span className="text-accent">02</span>
-            <span>Keamanan Uang Masuk</span>
-          </p>
+          <h2 className="text-base font-bold tracking-[-0.015em] text-ink">
+            Keamanan Uang Masuk
+          </h2>
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold tabular-nums ${
               heldRupiah > 0
