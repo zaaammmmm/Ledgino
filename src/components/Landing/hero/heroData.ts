@@ -49,6 +49,18 @@ export interface FloorCube {
   top: string
   left: string
   right: string
+  pressDelay: string
+}
+
+export interface FloorTileGroup {
+  fill: string
+  d: string
+}
+
+export interface FloorPulseTile {
+  d: string
+  fill: string
+  delay: string
 }
 
 export const STAGE_NODES: StageNode[] = [
@@ -280,22 +292,88 @@ export function poly(pts: Array<[number, number]>) {
   return pts.map(([x, y]) => `${x},${y}`).join(' ')
 }
 
-function makeFloorGridLines() {
-  const lines: Array<{ x1: number; y1: number; x2: number; y2: number }> = []
-  for (let u = -2; u <= 16; u += 1.5) {
-    const [x1, y1] = iso(u, -13, 0)
-    const [x2, y2] = iso(u, 6, 0)
-    lines.push({ x1, y1, x2, y2 })
-  }
-  for (let v = -13; v <= 6; v += 1.5) {
-    const [x1, y1] = iso(-2, v, 0)
-    const [x2, y2] = iso(16, v, 0)
-    lines.push({ x1, y1, x2, y2 })
-  }
-  return lines
+function tileDiamond(u: number, v: number, inset = 0.045): string {
+  const p0 = iso(u + inset, v + inset, 0)
+  const p1 = iso(u + 1 - inset, v + inset, 0)
+  const p2 = iso(u + 1 - inset, v + 1 - inset, 0)
+  const p3 = iso(u + inset, v + 1 - inset, 0)
+  return `M ${p0[0]} ${p0[1]} L ${p1[0]} ${p1[1]} L ${p2[0]} ${p2[1]} L ${p3[0]} ${p3[1]} Z`
 }
 
-export const FLOOR_GRID = makeFloorGridLines()
+// Wide architectural floor tiles filling the entire 1400×580 hero canvas + 3-tier tinted station zones (aifordevs.org pattern)
+function buildFloorTileLayers(): FloorTileGroup[] {
+  const buckets = new Map<string, string[]>()
+  const addTile = (fill: string, u: number, v: number) => {
+    const arr = buckets.get(fill)
+    const d = tileDiamond(u, v)
+    if (arr) arr.push(d)
+    else buckets.set(fill, [d])
+  }
+
+  for (let u = -18; u <= 22; u++) {
+    for (let v = -24; v <= 14; v++) {
+      const [cx, cy] = iso(u + 0.5, v + 0.5, 0)
+      if (cx < -90 || cx > 1490 || cy < -60 || cy > 640) continue
+
+      let fill = (u + v) % 2 === 0 ? '#ffffff' : '#f7f9fc'
+
+      // Outer halo rings (broad soft zone around each station + satellite flank)
+      if (u >= -2 && u <= 7 && v >= -2 && v <= 4) fill = '#f1f5f9'
+      if (u >= -2 && u <= 4 && v >= -9 && v <= -1) fill = '#eef8ff'
+      if (u >= 3 && u <= 9 && v >= -6 && v <= 0) fill = '#fffbeb'
+      if (u >= 0 && u <= 10 && v >= -12 && v <= -5) fill = '#effdf4'
+      if (u >= 9 && u <= 15 && v >= -13 && v <= -5) fill = '#f1f5f9'
+
+      // Satellite trail strips (mid tint underneath satellite clusters & intake belt)
+      if (u >= 3 && u <= 7 && v >= 0 && v <= 2) fill = '#e8eef5'
+      if (u >= -1 && u <= 3 && v >= -8 && v <= -6) fill = '#e0f2fe'
+      if (u >= 1 && u <= 4 && v >= -11 && v <= -9) fill = '#dcfce7'
+      if (u >= 9 && u <= 14 && v >= -12 && v <= -10) fill = '#e2e8f0'
+
+      // Core station zones (1 tile wider than each block on all sides)
+      if (u >= -1 && u <= 3 && v >= -1 && v <= 3) fill = '#e2e8f0'
+      if (u >= -1 && u <= 3 && v >= -6 && v <= -2) fill = '#cdebfd'
+      if (u >= 4 && u <= 8 && v >= -5 && v <= -1) fill = '#fef0c7'
+      if (u >= 4 && u <= 9 && v >= -11 && v <= -6) fill = '#ccf5dc'
+      if (u >= 10 && u <= 14 && v >= -10 && v <= -6) fill = '#d6dfec'
+
+      addTile(fill, u, v)
+    }
+  }
+
+  return Array.from(buckets.entries()).map(([fill, paths]) => ({
+    fill,
+    d: paths.join(' '),
+  }))
+}
+
+export const FLOOR_TILE_LAYERS = buildFloorTileLayers()
+
+// Paired glowing floor-tile pulses leading into each satellite cluster right before its mechanical press
+export const FLOOR_PULSE_TILES: FloorPulseTile[] = [
+  // Behind 02 Mutasi -> 3 blue satellite cubes
+  { d: tileDiamond(0, -6), fill: '#7dd3fc', delay: '0.2s' },
+  { d: tileDiamond(1, -6), fill: '#7dd3fc', delay: '0.35s' },
+  { d: tileDiamond(2, -6), fill: '#7dd3fc', delay: '0.5s' },
+  { d: tileDiamond(0, -7), fill: '#38bdf8', delay: '0.35s' },
+  { d: tileDiamond(1, -7), fill: '#38bdf8', delay: '0.55s' },
+  { d: tileDiamond(2, -7), fill: '#38bdf8', delay: '0.75s' },
+
+  // Beside 04 Kuota Dapur -> 2 green satellite cubes
+  { d: tileDiamond(3, -10), fill: '#86efac', delay: '1.85s' },
+  { d: tileDiamond(2, -10), fill: '#4ade80', delay: '2.0s' },
+  { d: tileDiamond(1, -10), fill: '#4ade80', delay: '2.2s' },
+
+  // Above 05 Keputusan -> 4 outgoing decision cubes
+  { d: tileDiamond(10, -10), fill: '#94a3b8', delay: '3.25s' },
+  { d: tileDiamond(11, -10), fill: '#7dd3fc', delay: '3.45s' },
+  { d: tileDiamond(12, -10), fill: '#94a3b8', delay: '3.65s' },
+  { d: tileDiamond(13, -10), fill: '#fcd34d', delay: '3.85s' },
+  { d: tileDiamond(10, -11), fill: '#64748b', delay: '3.4s' },
+  { d: tileDiamond(11, -11), fill: '#38bdf8', delay: '3.6s' },
+  { d: tileDiamond(12, -11), fill: '#64748b', delay: '3.8s' },
+  { d: tileDiamond(13, -11), fill: '#fbbf24', delay: '4.0s' },
+]
 
 // Continuous unbroken conveyor polyline through all 5 station interiors
 // (prevents visual disconnection when any block lifts -9px on hover)
@@ -357,9 +435,9 @@ export const BELT_V1 = 2.16
 export const BELT_H = 0.14
 export const BELT_SLAT_US = [3.15, 3.55, 3.95, 4.35, 4.75, 5.15, 5.55, 5.95, 6.35]
 
-// 5 staggered receipt cubes riding on top of the 3D belt (z = BELT_H) straight into 01 Struk
-export const INTAKE_START_U = 6.02
-export const INTAKE_END_U = 2.35
+// 5 staggered receipt cubes rising physically at tail roller and marching solid (opacity: 1) into 01 Struk
+export const INTAKE_START_U = 6.08
+export const INTAKE_END_U = 2.25
 export const INTAKE_V = 1.55
 export const INTAKE_SIZE = 0.52
 export const INTAKE_H = 0.45
@@ -374,28 +452,30 @@ export const INTAKE_CUBES = [
   { top: '#e0f2fe', left: '#7dd3fc', right: '#0284c7', delay: -3.6 },
 ]
 
-// Exact 3D portal occlusion clipPath aligned with 01 Struk's right-front wall (u = 2.9, v = 1.53..2.09)
+// Exact 3D portal + belt-deck occlusion clipPath (slices flush at 01 Struk wall & belt tail floor, zero opacity fade)
 export const PORTAL_L_BOT = iso(2.9, 2.09, BELT_H)
 export const PORTAL_L_TOP = iso(2.9, 2.09, BELT_H + 0.56)
 export const PORTAL_R_TOP = iso(2.9, 1.53, BELT_H + 0.56)
 export const PORTAL_R_BOT = iso(2.9, 1.53, BELT_H)
+export const TAIL_L_BOT = iso(6.67, 2.09, BELT_H)
+export const TAIL_R_BOT = iso(6.67, 1.53, BELT_H)
 
-// Grounded auxiliary isometric cube stacks (no endless bounce; separated cleanly from block walls)
+// Grounded auxiliary isometric satellite cubes with exact aifordevs.org mechanical floor-press cadence
 export const FLOOR_CUBES: FloorCube[] = [
-  // Mini bank-statement stacks cleanly behind 02 Mutasi (3 cubes, spaced cleanly)
-  { u: 0.4, v: -7.1, size: 0.54, h: 0.5, top: '#bae6fd', left: '#0284c7', right: '#075985' },
-  { u: 1.35, v: -7.1, size: 0.54, h: 0.85, top: '#7dd3fc', left: '#0369a1', right: '#0c4a6e' },
-  { u: 2.3, v: -7.1, size: 0.54, h: 0.42, top: '#e0f2fe', left: '#38bdf8', right: '#0284c7' },
+  // Mini bank-statement stacks cleanly behind 02 Mutasi (3 cubes, staggered press wave)
+  { u: 0.25, v: -7.35, size: 0.56, h: 0.58, top: '#bae6fd', left: '#0284c7', right: '#075985', pressDelay: '0.35s' },
+  { u: 1.22, v: -7.35, size: 0.56, h: 0.88, top: '#7dd3fc', left: '#0369a1', right: '#0c4a6e', pressDelay: '0.55s' },
+  { u: 2.2, v: -7.35, size: 0.56, h: 0.48, top: '#e0f2fe', left: '#38bdf8', right: '#0284c7', pressDelay: '0.75s' },
 
-  // Kitchen quota box stacks cleanly left-above 04 Kuota Dapur (2 separated stacks, zero corner overlap)
-  { u: 1.35, v: -10.35, size: 0.58, h: 0.66, top: '#86efac', left: '#16a34a', right: '#166534' },
-  { u: 2.35, v: -10.35, size: 0.58, h: 0.66, top: '#4ade80', left: '#15803d', right: '#14532d' },
+  // Kitchen quota box stacks cleanly left-above 04 Kuota Dapur (2 stacks, staggered press wave)
+  { u: 1.22, v: -10.35, size: 0.58, h: 0.7, top: '#86efac', left: '#16a34a', right: '#166534', pressDelay: '2.0s' },
+  { u: 2.22, v: -10.35, size: 0.58, h: 0.7, top: '#4ade80', left: '#15803d', right: '#14532d', pressDelay: '2.25s' },
 
-  // Outgoing decision cubes cleanly above 05 Keputusan (4 spaced cubes: 3 verified + 1 held review)
-  { u: 10.2, v: -11.4, size: 0.5, h: 0.48, top: '#475569', left: '#1e293b', right: '#0b1220' },
-  { u: 11.05, v: -11.4, size: 0.5, h: 0.48, top: '#38bdf8', left: '#0369a1', right: '#0c4a6e' },
-  { u: 11.9, v: -11.4, size: 0.5, h: 0.48, top: '#475569', left: '#1e293b', right: '#0b1220' },
-  { u: 12.75, v: -11.4, size: 0.5, h: 0.48, top: '#fcd34d', left: '#d97706', right: '#92400e' },
+  // Outgoing decision cubes cleanly above 05 Keputusan (4 spaced cubes, staggered press wave)
+  { u: 10.22, v: -11.45, size: 0.54, h: 0.56, top: '#475569', left: '#1e293b', right: '#0b1220', pressDelay: '3.4s' },
+  { u: 11.2, v: -11.45, size: 0.54, h: 0.56, top: '#38bdf8', left: '#0369a1', right: '#0c4a6e', pressDelay: '3.6s' },
+  { u: 12.18, v: -11.45, size: 0.54, h: 0.56, top: '#475569', left: '#1e293b', right: '#0b1220', pressDelay: '3.8s' },
+  { u: 13.16, v: -11.45, size: 0.54, h: 0.56, top: '#fcd34d', left: '#d97706', right: '#92400e', pressDelay: '4.0s' },
 ]
 
 // Painter's algorithm draw order: back (lowest u+v) -> front (highest u+v)

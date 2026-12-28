@@ -513,18 +513,10 @@
 
 @keyframes iso-token-slide {
   0% {
-    transform: translate(0, 0);
-    opacity: 0;
-  }
-  12% {
-    opacity: 1;
-  }
-  88% {
-    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
   100% {
-    transform: translate(var(--flow-dx), var(--flow-dy));
-    opacity: 0;
+    transform: translate3d(var(--flow-dx), var(--flow-dy), 0);
   }
 }
 
@@ -532,24 +524,21 @@
   animation: iso-token-slide 2.1s linear infinite;
 }
 
+/* Physical treadmill rise at tail roller -> solid march -> full swallow inside 01 Struk portal (zero opacity fade) */
 @keyframes iso-intake-march {
   0% {
-    transform: translate(0, 0);
-    opacity: 0;
+    transform: translate3d(0, 28px, 0);
   }
   10% {
-    opacity: 1;
-  }
-  90% {
-    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
   100% {
-    transform: translate(var(--intake-dx), var(--intake-dy));
-    opacity: 0;
+    transform: translate3d(var(--intake-dx), var(--intake-dy), 0);
   }
 }
 
 .iso-intake-cube {
+  will-change: transform;
   animation: iso-intake-march 4.5s linear infinite;
 }
 
@@ -564,7 +553,165 @@
 }
 
 .iso-matrix-cell {
-  animation: iso-cell-pulse 3.6s linear infinite;
+  animation: iso-cell-pulse 2.8s ease-in-out infinite;
+}
+
+@keyframes iso-led-chase {
+  0%,
+  100% {
+    opacity: 0.28;
+  }
+  28% {
+    opacity: 1;
+  }
+  58% {
+    opacity: 0.35;
+  }
+}
+
+.iso-led-chase {
+  animation: iso-led-chase 1.8s ease-in-out infinite;
+}
+
+@keyframes iso-risk-blink {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  35%,
+  55% {
+    opacity: 1;
+  }
+}
+
+.iso-risk-blink {
+  animation: iso-risk-blink 1.4s ease-in-out infinite;
+}
+
+@keyframes iso-scan-sweep {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(16.9px, 9.8px, 0);
+    opacity: 1;
+  }
+}
+
+.iso-scan-sweep {
+  animation: iso-scan-sweep 1.8s ease-in-out infinite;
+}
+
+@keyframes iso-belt-slat-march {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-14.4px, -8.32px, 0);
+  }
+}
+
+.iso-belt-slat-march {
+  animation: iso-belt-slat-march 0.42s linear infinite;
+}
+
+@keyframes iso-rail-march {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+
+.iso-rail-march {
+  animation: iso-rail-march 0.72s linear infinite;
+}
+
+@keyframes iso-drawer-glow {
+  0%,
+  100% {
+    opacity: 0.22;
+  }
+  50% {
+    opacity: 0.92;
+  }
+}
+
+.iso-drawer-glow {
+  animation: iso-drawer-glow 2.2s ease-in-out infinite;
+}
+
+@keyframes iso-vent-shimmer {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.iso-vent-shimmer {
+  animation: iso-vent-shimmer 2s ease-in-out infinite;
+}
+
+@keyframes iso-keycap-press {
+  0%,
+  65%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.78;
+  }
+  78% {
+    transform: translate3d(0, 2.2px, 0);
+    opacity: 1;
+  }
+}
+
+.iso-keycap-press {
+  animation: iso-keycap-press 2.6s ease-in-out infinite;
+}
+
+/* Exact aifordevs.org satellite mechanical floor-press & paired floor-tile pulse */
+@keyframes iso-floor-press {
+  0%,
+  16%,
+  100% {
+    transform: none;
+  }
+  3.5%,
+  8.5% {
+    transform: translateY(9px);
+  }
+}
+
+.iso-floor-press {
+  will-change: transform;
+  animation: iso-floor-press 5.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-delay: var(--t, 0s);
+}
+
+@keyframes iso-floor-pulse {
+  0% {
+    opacity: 0;
+  }
+  2%,
+  7% {
+    opacity: 0.85;
+  }
+  15%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.iso-floor-pulse {
+  opacity: 0;
+  animation: iso-floor-pulse 5.6s linear infinite;
+  animation-delay: var(--t, 0s);
 }
 
 @media (max-width: 1023px) {
@@ -601,9 +748,23 @@
 
   .iso-token-flow,
   .iso-intake-cube,
-  .iso-matrix-cell {
+  .iso-matrix-cell,
+  .iso-led-chase,
+  .iso-risk-blink,
+  .iso-scan-sweep,
+  .iso-belt-slat-march,
+  .iso-rail-march,
+  .iso-drawer-glow,
+  .iso-vent-shimmer,
+  .iso-keycap-press,
+  .iso-floor-press,
+  .iso-floor-pulse {
     animation: none;
     opacity: 0.9;
+  }
+
+  .iso-floor-pulse {
+    opacity: 0;
   }
 
   *,
