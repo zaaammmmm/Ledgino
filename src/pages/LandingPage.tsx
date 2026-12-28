@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import {
-  AlertTriangle,
-  CheckCircle2,
   FileWarning,
   ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { BrandMark } from '../components/BrandMark'
+import { AgentPrinciplesSection } from '../components/Landing/AgentPrinciplesSection'
+import { LedginoHero } from '../components/Landing/LedginoHero'
 import { ScenarioSimulator } from '../components/Landing/ScenarioSimulator'
 import { PublicHeader } from '../components/PublicHeader'
 import { AnimatedCounter } from '../components/ui/AnimatedCounter'
@@ -35,7 +35,6 @@ const FIELD_EVIDENCE = [
 ] as const
 
 export function LandingPage() {
-  const [heroMode, setHeroMode] = useState<'cocok' | 'selisih'>('selisih')
   const [holdRiskEnabled, setHoldRiskEnabled] = useState(true)
 
   const [problemRef, problemVisible] = useRevealOnScroll()
@@ -59,163 +58,11 @@ export function LandingPage() {
       <PublicHeader />
 
       <main className="flex-1">
-        {/* 1. Hero Terang Asimetris (#F7F7F5) + Tumpukan Kartu Buku Kas Gelap (#0F2233) */}
-        <section className="bg-canvas py-12 lg:py-16">
-          <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12">
-            <div className="space-y-6 lg:col-span-6">
-              <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-ink">
-                <span className="wayfarer-star size-3 bg-accent" aria-hidden="true" />
-                <span className="text-accent">00</span>
-                <span>Rekonsiliasi Mutasi &amp; Kuota PO Kuliner</span>
-              </div>
+        {/* 1. Architectural Isometric Hero (aifordevs.org layout + Scrolltide trace) */}
+        <LedginoHero />
 
-              <h1 className="text-[clamp(2rem,4.5vw,3.25rem)] font-bold leading-[1.08] tracking-[-0.03em] text-ink text-balance">
-                Cocokkan struk ke mutasi bank sebelum kuota dapur terpotong.
-              </h1>
-
-              <p className="max-w-[50ch] font-serif text-base sm:text-lg leading-relaxed text-ink-muted">
-                Ledgino membaca foto bukti bayar, memeriksa catatan mutasi, dan
-                menahan pesanan bermasalah agar pemilik usaha memutuskan alokasi
-                dengan tenang.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <Link
-                  to="/login"
-                  className="inline-flex min-h-11 items-center justify-center rounded-full bg-ink px-6 py-2.5 text-sm sm:text-base font-semibold text-white transition-all duration-200 hover:-translate-y-px hover:bg-ink-hover"
-                >
-                  Coba Akun Demo
-                </Link>
-                <Link
-                  to="/preview"
-                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-hairline bg-surface px-6 py-2.5 text-sm sm:text-base font-semibold text-ink transition-all duration-200 hover:-translate-y-px hover:bg-subtle"
-                >
-                  Lihat Tinjauan
-                </Link>
-              </div>
-            </div>
-
-            {/* Interactive dark stacked ledger cards (#0B1220 Night) */}
-            <div
-              data-surface="dark"
-              className="lg:col-span-6 space-y-4 rounded-[22px] bg-night p-5 sm:p-6 text-on-night"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div
-                  role="group"
-                  aria-label="Pilih contoh kartu pemeriksaan"
-                  className="inline-flex rounded-[10px] bg-white/10 p-1"
-                >
-                  <button
-                    type="button"
-                    aria-pressed={heroMode === 'selisih'}
-                    onClick={() => setHeroMode('selisih')}
-                    className={`min-h-11 rounded-[8px] px-3.5 py-1.5 text-sm font-semibold transition-colors duration-150 ${
-                      heroMode === 'selisih'
-                        ? 'bg-accent text-white'
-                        : 'text-white/80 hover:text-white'
-                    }`}
-                  >
-                    Selisih
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={heroMode === 'cocok'}
-                    onClick={() => setHeroMode('cocok')}
-                    className={`min-h-11 rounded-[8px] px-3.5 py-1.5 text-sm font-semibold transition-colors duration-150 ${
-                      heroMode === 'cocok'
-                        ? 'bg-accent text-white'
-                        : 'text-white/80 hover:text-white'
-                    }`}
-                  >
-                    Cocok
-                  </button>
-                </div>
-
-                <span className="rounded-[6px] bg-white/12 px-2.5 py-1 text-xs font-semibold text-white/85">
-                  [DATA SINTETIS DEMO]
-                </span>
-              </div>
-
-              {/* Stacked cards with smooth transform transition */}
-              <div className="relative min-h-[248px] pt-2">
-                {/* Back card: Cocok */}
-                <article
-                  aria-hidden={heroMode !== 'cocok'}
-                  className={`rounded-[14px] border p-5 transition-all duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                    heroMode === 'cocok'
-                      ? 'relative z-20 translate-y-0 scale-100 border-safe-border bg-surface text-ink opacity-100'
-                      : 'pointer-events-none absolute inset-x-3 top-0 z-10 -translate-y-1 scale-[0.96] border-white/15 bg-white/10 text-white/60 opacity-70'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-safe-border bg-safe-bg px-2.5 py-1 text-xs font-semibold text-safe">
-                      <CheckCircle2 className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                      Cocok Mutasi Bank
-                    </span>
-                    <span className="font-mono text-xs text-ink-muted">
-                      TRF-2027-OK12
-                    </span>
-                  </div>
-                  <div className="mt-4 grid grid-cols-2 gap-3 tabular-nums">
-                    <div>
-                      <p className="text-xs text-ink-muted">Klaim Struk</p>
-                      <p className="mt-0.5 text-xl font-bold text-ink">
-                        Rp 270.000
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-xs text-ink-muted">Mutasi Masuk</p>
-                      <p className="mt-0.5 text-xl font-bold text-safe">
-                        Rp 270.000
-                      </p>
-                    </div>
-                  </div>
-                  <p className="mt-4 border-t border-hairline pt-3 text-sm text-ink-muted">
-                    6 box Kebuli Ayam (SABTU_PAGI) siap masuk daftar setuju batch.
-                  </p>
-                </article>
-
-                {/* Front card: Selisih */}
-                <article
-                  aria-hidden={heroMode !== 'selisih'}
-                  className={`rounded-[14px] border p-5 transition-all duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                    heroMode === 'selisih'
-                      ? 'relative z-20 translate-y-0 scale-100 border-risk-border bg-surface text-ink opacity-100'
-                      : 'pointer-events-none absolute inset-x-3 top-0 z-10 -translate-y-1 scale-[0.96] border-white/15 bg-white/10 text-white/60 opacity-70'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-risk-border bg-risk-bg px-2.5 py-1 text-xs font-semibold text-risk">
-                      <AlertTriangle className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                      Perlu Verifikasi
-                    </span>
-                    <span className="font-mono text-xs text-ink-muted">
-                      TRF-2027-FAKE01
-                    </span>
-                  </div>
-                  <div className="mt-4 grid grid-cols-2 gap-3 tabular-nums">
-                    <div>
-                      <p className="text-xs text-ink-muted">Klaim Struk</p>
-                      <p className="mt-0.5 text-xl font-bold text-ink">
-                        Rp 350.000
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-xs text-ink-muted">Catatan Bank</p>
-                      <p className="mt-0.5 text-xl font-bold text-risk">
-                        Tidak ditemukan
-                      </p>
-                    </div>
-                  </div>
-                  <p className="mt-4 border-t border-hairline pt-3 text-sm text-ink-muted">
-                    8 box ditahan 1-per-1 agar kuota pelanggan sah tetap aman.
-                  </p>
-                </article>
-              </div>
-            </div>
-          </div>
-        </section>
+        {/* 1.5. Manifesto Aturan Kerja Agen (aifordevs.org big-text rhythm) */}
+        <AgentPrinciplesSection />
 
         {/* 2. Alur Masalah (#masalah, latar #FFFFFF) */}
         <section
