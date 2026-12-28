@@ -20,7 +20,12 @@ interface StageNode {
     top: string
     left: string
     right: string
+    topGrad: [string, string]
+    leftGrad: [string, string]
+    rightGrad: [string, string]
+    rimLight: string
     pad: string
+    padStroke: string
     inkTop: string
     inkSide: string
     cellFill: string
@@ -57,13 +62,18 @@ const STAGE_NODES: StageNode[] = [
     h: 1.5,
     palette: {
       top: '#ffffff',
-      left: '#e2e8f0',
-      right: '#cbd5e1',
-      pad: 'rgba(15, 23, 42, 0.05)',
+      left: '#dde5ee',
+      right: '#b8c6d6',
+      topGrad: ['#ffffff', '#eef3f8'],
+      leftGrad: ['#e6edf5', '#c5d1df'],
+      rightGrad: ['#becbd9', '#99aabe'],
+      rimLight: 'rgba(255, 255, 255, 0.92)',
+      pad: 'rgba(15, 23, 42, 0.045)',
+      padStroke: 'rgba(15, 23, 42, 0.1)',
       inkTop: '#0f172a',
       inkSide: '#334155',
       cellFill: '#94a3b8',
-      cellLit: '#0369a1',
+      cellLit: '#0284c7',
     },
     variant: 'receipt',
   },
@@ -83,8 +93,13 @@ const STAGE_NODES: StageNode[] = [
       top: '#38bdf8',
       left: '#0369a1',
       right: '#075985',
-      pad: 'rgba(3, 105, 161, 0.12)',
-      inkTop: '#0b1220',
+      topGrad: ['#67d1fb', '#1ba0df'],
+      leftGrad: ['#0b76b4', '#054c78'],
+      rightGrad: ['#075585', '#033556'],
+      rimLight: 'rgba(224, 242, 254, 0.72)',
+      pad: 'rgba(3, 105, 161, 0.09)',
+      padStroke: 'rgba(3, 105, 161, 0.18)',
+      inkTop: '#082032',
       inkSide: '#e0f2fe',
       cellFill: '#7dd3fc',
       cellLit: '#ffffff',
@@ -107,11 +122,16 @@ const STAGE_NODES: StageNode[] = [
       top: '#fcd34d',
       left: '#d97706',
       right: '#92400e',
-      pad: 'rgba(217, 119, 6, 0.13)',
-      inkTop: '#0f172a',
+      topGrad: ['#fde077', '#f0b62a'],
+      leftGrad: ['#de870e', '#a95b05'],
+      rightGrad: ['#a35607', '#713803'],
+      rimLight: 'rgba(255, 251, 235, 0.78)',
+      pad: 'rgba(217, 119, 6, 0.09)',
+      padStroke: 'rgba(217, 119, 6, 0.2)',
+      inkTop: '#1c1917',
       inkSide: '#fffbeb',
-      cellFill: '#fef3c7',
-      cellLit: '#b91c1c',
+      cellFill: '#fde68a',
+      cellLit: '#ef4444',
     },
     variant: 'gate',
   },
@@ -131,11 +151,16 @@ const STAGE_NODES: StageNode[] = [
       top: '#4ade80',
       left: '#15803d',
       right: '#166534',
-      pad: 'rgba(22, 101, 52, 0.12)',
+      topGrad: ['#5cd991', '#27b368'],
+      leftGrad: ['#1c8d4c', '#116031'],
+      rightGrad: ['#146b38', '#0a4422'],
+      rimLight: 'rgba(240, 253, 244, 0.68)',
+      pad: 'rgba(22, 101, 52, 0.09)',
+      padStroke: 'rgba(22, 101, 52, 0.18)',
       inkTop: '#052e16',
       inkSide: '#f0fdf4',
       cellFill: '#86efac',
-      cellLit: '#ffffff',
+      cellLit: '#dcfce7',
     },
     variant: 'quota',
   },
@@ -155,7 +180,12 @@ const STAGE_NODES: StageNode[] = [
       top: '#334155',
       left: '#1e293b',
       right: '#0b1220',
-      pad: 'rgba(15, 23, 42, 0.1)',
+      topGrad: ['#475569', '#253244'],
+      leftGrad: ['#233042', '#101826'],
+      rightGrad: ['#141d2c', '#060a12'],
+      rimLight: 'rgba(226, 232, 240, 0.35)',
+      pad: 'rgba(15, 23, 42, 0.08)',
+      padStroke: 'rgba(15, 23, 42, 0.16)',
       inkTop: '#f8fafc',
       inkSide: '#cbd5e1',
       cellFill: '#475569',
@@ -314,11 +344,16 @@ interface FloorCube {
   delay: number
 }
 
-// Intake feeder track entering 01 Struk right-front portal (u = 6.5 -> 1.8 at v = 1.81)
-const INTAKE_RAIL_PATH = `M ${iso(6.55, 1.81, 0.06).join(' ')} L ${iso(1.8, 1.81, 0.06).join(' ')}`
+// True 3D isometric intake treadmill slab feeding into 01 Struk (u: 1.8..6.75, v: 1.46..2.16, h: 0.14)
+const BELT_U0 = 1.8
+const BELT_U1 = 6.75
+const BELT_V0 = 1.46
+const BELT_V1 = 2.16
+const BELT_H = 0.14
+const BELT_SLAT_US = [3.15, 3.55, 3.95, 4.35, 4.75, 5.15, 5.55, 5.95, 6.35]
 
-// 5 staggered receipt cubes marching continuously along -u straight into 01 Struk
-const INTAKE_START_U = 6.35
+// 5 staggered receipt cubes riding on top of the 3D belt (z = BELT_H) straight into 01 Struk
+const INTAKE_START_U = 6.02
 const INTAKE_END_U = 2.35
 const INTAKE_V = 1.55
 const INTAKE_SIZE = 0.52
@@ -334,29 +369,28 @@ const INTAKE_CUBES = [
   { top: '#e0f2fe', left: '#7dd3fc', right: '#0284c7', delay: -3.6 },
 ]
 
-// Exact 3D portal occlusion clipPath aligned with 01 Struk's right-front wall (u = 2.9, v = 1.55..2.07)
-const PORTAL_L_BOT = iso(2.9, 2.09, 0)
-const PORTAL_L_TOP = iso(2.9, 2.09, 0.62)
-const PORTAL_R_TOP = iso(2.9, 1.53, 0.62)
-const PORTAL_R_BOT = iso(2.9, 1.53, 0)
+// Exact 3D portal occlusion clipPath aligned with 01 Struk's right-front wall (u = 2.9, v = 1.53..2.09)
+const PORTAL_L_BOT = iso(2.9, 2.09, BELT_H)
+const PORTAL_L_TOP = iso(2.9, 2.09, BELT_H + 0.56)
+const PORTAL_R_TOP = iso(2.9, 1.53, BELT_H + 0.56)
+const PORTAL_R_BOT = iso(2.9, 1.53, BELT_H)
 
-// Auxiliary isometric cube queues on the floor (ledger stacks, quota boxes, and decisions)
+// Grounded auxiliary isometric cube stacks (no endless bounce; separated cleanly from block walls)
 const FLOOR_CUBES: FloorCube[] = [
-  // Mini stacked receipt/statement batches behind 02 Mutasi (3 cubes)
-  { u: 0.7, v: -6.8, size: 0.56, h: 0.55, top: '#bae6fd', left: '#0284c7', right: '#075985', delay: 0.2 },
-  { u: 1.55, v: -6.8, size: 0.56, h: 0.95, top: '#7dd3fc', left: '#0369a1', right: '#0c4a6e', delay: 0.6 },
-  { u: 2.4, v: -6.8, size: 0.56, h: 0.45, top: '#e0f2fe', left: '#38bdf8', right: '#0284c7', delay: 1.0 },
+  // Mini bank-statement stacks cleanly behind 02 Mutasi (3 cubes, spaced cleanly)
+  { u: 0.4, v: -7.1, size: 0.54, h: 0.5, top: '#bae6fd', left: '#0284c7', right: '#075985', delay: 0 },
+  { u: 1.35, v: -7.1, size: 0.54, h: 0.85, top: '#7dd3fc', left: '#0369a1', right: '#0c4a6e', delay: 0 },
+  { u: 2.3, v: -7.1, size: 0.54, h: 0.42, top: '#e0f2fe', left: '#38bdf8', right: '#0284c7', delay: 0 },
 
-  // Kitchen quota box queue beside 04 Kuota Dapur (3 emerald cubes)
-  { u: 1.7, v: -10.1, size: 0.6, h: 0.7, top: '#86efac', left: '#16a34a', right: '#166534', delay: 0.15 },
-  { u: 2.6, v: -10.1, size: 0.6, h: 0.7, top: '#4ade80', left: '#15803d', right: '#14532d', delay: 0.55 },
-  { u: 3.5, v: -10.1, size: 0.6, h: 0.7, top: '#86efac', left: '#16a34a', right: '#166534', delay: 0.95 },
+  // Kitchen quota box stacks cleanly left-above 04 Kuota Dapur (2 separated stacks, zero corner overlap)
+  { u: 1.35, v: -10.35, size: 0.58, h: 0.66, top: '#86efac', left: '#16a34a', right: '#166534', delay: 0 },
+  { u: 2.35, v: -10.35, size: 0.58, h: 0.66, top: '#4ade80', left: '#15803d', right: '#14532d', delay: 0 },
 
-  // Outgoing decision cubes above 05 Keputusan (4 cubes: 3 verified + 1 held review)
-  { u: 10.2, v: -11.3, size: 0.52, h: 0.52, top: '#475569', left: '#1e293b', right: '#0b1220', delay: 0.25 },
-  { u: 11.05, v: -11.3, size: 0.52, h: 0.52, top: '#38bdf8', left: '#0369a1', right: '#0c4a6e', delay: 0.6 },
-  { u: 11.9, v: -11.3, size: 0.52, h: 0.52, top: '#475569', left: '#1e293b', right: '#0b1220', delay: 0.95 },
-  { u: 12.75, v: -11.3, size: 0.52, h: 0.52, top: '#fcd34d', left: '#d97706', right: '#92400e', delay: 1.3 },
+  // Outgoing decision cubes cleanly above 05 Keputusan (4 spaced cubes: 3 verified + 1 held review)
+  { u: 10.2, v: -11.4, size: 0.5, h: 0.48, top: '#475569', left: '#1e293b', right: '#0b1220', delay: 0 },
+  { u: 11.05, v: -11.4, size: 0.5, h: 0.48, top: '#38bdf8', left: '#0369a1', right: '#0c4a6e', delay: 0 },
+  { u: 11.9, v: -11.4, size: 0.5, h: 0.48, top: '#475569', left: '#1e293b', right: '#0b1220', delay: 0 },
+  { u: 12.75, v: -11.4, size: 0.5, h: 0.48, top: '#fcd34d', left: '#d97706', right: '#92400e', delay: 0 },
 ]
 
 // Painter's algorithm draw order: back (lowest u+v) -> front (highest u+v)
@@ -388,11 +422,10 @@ export function LedginoHero() {
   const [isPaused, setIsPaused] = useState(false)
   const [isCardHovered, setIsCardHovered] = useState(false)
   const [hoveredStage, setHoveredStage] = useState<number | null>(null)
-  const [scrollStage, setScrollStage] = useState(0)
+  const [scrollStage, setScrollStage] = useState<number | null>(null)
 
   const sectionRef = useRef<HTMLElement | null>(null)
   const sceneWrapRef = useRef<HTMLDivElement | null>(null)
-  const readoutRef = useRef<HTMLSpanElement | null>(null)
   const traceRefs = useRef<Array<SVGPathElement | null>>([])
 
   const tickerPaused = isPaused || isCardHovered
@@ -414,7 +447,7 @@ export function LedginoHero() {
     const el = sectionRef.current
     if (!el) return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    let lastDiscrete = -1
+    let lastDiscrete: number | null = null
 
     return driveSection(el, (p) => {
       const legs = traceRefs.current
@@ -430,11 +463,11 @@ export function LedginoHero() {
         sceneWrapRef.current.style.transform = `translate3d(0, ${(-p * 18).toFixed(2)}px, 0)`
       }
 
-      const stageIdx = clamp(Math.floor(range(p, 0.02, 0.9) * STAGE_NODES.length), 0, STAGE_NODES.length - 1)
-      if (readoutRef.current) {
-        const pct = Math.round(p * 100)
-        readoutRef.current.textContent = `TRACE ${String(stageIdx + 1).padStart(2, '0')}/05 · ${String(pct).padStart(3, '0')}%`
-      }
+      // Keep all 5 stations grounded at scrollY = 0; activate stage highlight only once scrolling starts
+      const stageIdx =
+        p > 0.04
+          ? clamp(Math.floor(range(p, 0.04, 0.9) * STAGE_NODES.length), 0, STAGE_NODES.length - 1)
+          : null
 
       if (stageIdx !== lastDiscrete) {
         lastDiscrete = stageIdx
@@ -461,21 +494,6 @@ export function LedginoHero() {
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         {/* 1. Full-width 2-line architectural display headline (aifordevs.org rhythm) */}
         <div className="pb-5 lg:pb-7">
-          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-            <p className="inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-ink-muted">
-              <span className="wayfarer-star size-2.5 bg-accent" aria-hidden="true" />
-              <span className="text-accent">00</span>
-              <span>Rekonsiliasi Mutasi &amp; Kuota PO Kuliner</span>
-            </p>
-            <span
-              ref={readoutRef}
-              aria-hidden="true"
-              className="hidden font-mono text-[11px] uppercase tracking-[0.12em] text-ink-muted tabular-nums sm:inline-block"
-            >
-              TRACE 01/05 · 000%
-            </span>
-          </div>
-
           <h1
             id="hero-title"
             className="font-display text-[clamp(2.35rem,5.8vw,4.9rem)] font-medium leading-[1.0] tracking-[-0.035em] text-ink"
@@ -507,6 +525,68 @@ export function LedginoHero() {
                 className="ledgino-iso-svg block h-auto w-full select-none lg:h-full lg:min-h-[540px] lg:object-cover"
               >
                 <defs>
+                  {/* Studio radial floor lighting */}
+                  <radialGradient id="iso-stage-bg" cx="62%" cy="46%" r="58%">
+                    <stop offset="0%" stopColor="#f6f9fc" />
+                    <stop offset="68%" stopColor="#edf2f7" />
+                    <stop offset="100%" stopColor="#e3eaf2" />
+                  </radialGradient>
+
+                  {/* Soft physical drop shadow for 3D blocks */}
+                  <filter
+                    id="iso-soft-shadow"
+                    x="-25%"
+                    y="-25%"
+                    width="150%"
+                    height="160%"
+                  >
+                    <feGaussianBlur in="SourceAlpha" stdDeviation="6.5" />
+                    <feOffset dx="5" dy="9" result="offsetblur" />
+                    <feComponentTransfer>
+                      <feFuncA type="linear" slope="0.18" />
+                    </feComponentTransfer>
+                    <feMerge>
+                      <feMergeNode />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+
+                  {/* Per-station 3-face directional studio lighting gradients */}
+                  {STAGE_NODES.map((node) => (
+                    <g key={`grads-${node.id}`}>
+                      <linearGradient
+                        id={`grad-top-${node.id}`}
+                        x1="0%"
+                        y1="0%"
+                        x2="100%"
+                        y2="100%"
+                      >
+                        <stop offset="0%" stopColor={node.palette.topGrad[0]} />
+                        <stop offset="100%" stopColor={node.palette.topGrad[1]} />
+                      </linearGradient>
+                      <linearGradient
+                        id={`grad-left-${node.id}`}
+                        x1="0%"
+                        y1="0%"
+                        x2="0%"
+                        y2="100%"
+                      >
+                        <stop offset="0%" stopColor={node.palette.leftGrad[0]} />
+                        <stop offset="100%" stopColor={node.palette.leftGrad[1]} />
+                      </linearGradient>
+                      <linearGradient
+                        id={`grad-right-${node.id}`}
+                        x1="0%"
+                        y1="0%"
+                        x2="0%"
+                        y2="100%"
+                      >
+                        <stop offset="0%" stopColor={node.palette.rightGrad[0]} />
+                        <stop offset="100%" stopColor={node.palette.rightGrad[1]} />
+                      </linearGradient>
+                    </g>
+                  ))}
+
                   {/* Clips incoming receipt cubes flush at 01 Struk's right-front portal */}
                   <clipPath id="struk-intake-clip">
                     <polygon
@@ -522,10 +602,13 @@ export function LedginoHero() {
                   </clipPath>
                 </defs>
 
+                {/* Studio lit floor canvas */}
+                <rect width="1400" height="580" fill="url(#iso-stage-bg)" />
+
                 {/* Isometric diamond floor grid */}
                 <g
                   aria-hidden="true"
-                  stroke="rgba(15, 23, 42, 0.08)"
+                  stroke="rgba(15, 23, 42, 0.065)"
                   strokeWidth="1"
                 >
                   {FLOOR_GRID.map((line, i) => (
@@ -539,7 +622,7 @@ export function LedginoHero() {
                   ))}
                 </g>
 
-                {/* Tinted color floor pads beneath each block */}
+                {/* Recessed architectural floor pads beneath each station */}
                 <g aria-hidden="true">
                   {STAGE_NODES.map((node) => {
                     const padPts = [
@@ -553,12 +636,14 @@ export function LedginoHero() {
                         key={`pad-${node.id}`}
                         points={poly(padPts)}
                         fill={node.palette.pad}
+                        stroke={node.palette.padStroke}
+                        strokeWidth="1"
                       />
                     )
                   })}
                 </g>
 
-                {/* Auxiliary isometric cube clusters on the floor (receipt queues, ledger stacks, quota boxes) */}
+                {/* Grounded auxiliary isometric cube stacks on the floor */}
                 <g aria-hidden="true">
                   {FLOOR_CUBES.map((cube, idx) => {
                     const t0 = iso(cube.u, cube.v, cube.h)
@@ -569,76 +654,167 @@ export function LedginoHero() {
                     const b2 = iso(cube.u + cube.size, cube.v + cube.size, 0)
                     const b3 = iso(cube.u, cube.v + cube.size, 0)
                     return (
-                      <g
-                        key={`floor-cube-${idx}`}
-                        className="iso-floor-cube"
-                        style={{ animationDelay: `${cube.delay}s` }}
-                      >
+                      <g key={`floor-cube-${idx}`}>
+                        {/* Soft offset cast shadow */}
                         <polygon
                           points={poly([
-                            iso(cube.u + 0.08, cube.v + 0.08, 0),
-                            iso(cube.u + cube.size + 0.08, cube.v + 0.08, 0),
-                            iso(cube.u + cube.size + 0.08, cube.v + cube.size + 0.08, 0),
-                            iso(cube.u + 0.08, cube.v + cube.size + 0.08, 0),
+                            iso(cube.u + 0.12, cube.v + 0.12, 0),
+                            iso(cube.u + cube.size + 0.12, cube.v + 0.12, 0),
+                            iso(cube.u + cube.size + 0.12, cube.v + cube.size + 0.12, 0),
+                            iso(cube.u + 0.12, cube.v + cube.size + 0.12, 0),
                           ])}
-                          fill="rgba(15, 23, 42, 0.1)"
+                          fill="rgba(15, 23, 42, 0.13)"
                         />
-                        <polygon points={poly([t0, t1, t2, t3])} fill={cube.top} />
-                        <polygon points={poly([t3, t2, b2, b3])} fill={cube.left} />
-                        <polygon points={poly([t2, t1, b1, b2])} fill={cube.right} />
+                        <polygon
+                          points={poly([t0, t1, t2, t3])}
+                          fill={cube.top}
+                        />
+                        <polygon
+                          points={poly([t3, t2, b2, b3])}
+                          fill={cube.left}
+                        />
+                        <polygon
+                          points={poly([t2, t1, b1, b2])}
+                          fill={cube.right}
+                        />
+                        {/* Specular edge bevel */}
+                        <polyline
+                          points={poly([t3, t2, t1])}
+                          fill="none"
+                          stroke="rgba(255, 255, 255, 0.55)"
+                          strokeWidth="0.8"
+                        />
+                        <line
+                          x1={t2[0]}
+                          y1={t2[1]}
+                          x2={b2[0]}
+                          y2={b2[1]}
+                          stroke="rgba(255, 255, 255, 0.22)"
+                          strokeWidth="0.7"
+                        />
                       </g>
                     )
                   })}
                 </g>
 
-                {/* Continuous unbroken conveyor rail running beneath all 5 blocks + 12 traveling receipt cubes */}
+                {/* Continuous 3D recessed conveyor belt running beneath all 5 blocks + 12 traveling cubes */}
                 <g aria-hidden="true">
-                  {/* Intake feeder lane running into 01 Struk */}
-                  <path
-                    d={INTAKE_RAIL_PATH}
-                    fill="none"
-                    stroke="#0b1220"
-                    strokeWidth="22"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d={INTAKE_RAIL_PATH}
-                    fill="none"
-                    stroke="#1e293b"
-                    strokeWidth="16"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d={INTAKE_RAIL_PATH}
-                    fill="none"
-                    stroke="rgba(255,255,255,0.2)"
-                    strokeWidth="1.8"
-                    strokeDasharray="6 8"
-                  />
+                  {/* Soft floor drop shadow under main conveyor track */}
+                  <g transform="translate(3, 5)" opacity="0.15">
+                    <path
+                      d={RAIL_FULL_PATH}
+                      fill="none"
+                      stroke="#0b1220"
+                      strokeWidth="26"
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                    />
+                  </g>
 
-                  {/* Unified dark rail bed + centerline (never disconnects when blocks lift) */}
+                  {/* True 3D isometric intake treadmill slab (exact 30° geometry, zero crooked butt-cap) */}
+                  <g>
+                    {/* Treadmill floor shadow */}
+                    <polygon
+                      points={poly([
+                        iso(BELT_U0 + 0.08, BELT_V0 + 0.08, 0),
+                        iso(BELT_U1 + 0.1, BELT_V0 + 0.08, 0),
+                        iso(BELT_U1 + 0.1, BELT_V1 + 0.1, 0),
+                        iso(BELT_U0 + 0.08, BELT_V1 + 0.1, 0),
+                      ])}
+                      fill="rgba(15, 23, 42, 0.15)"
+                    />
+                    {/* Left steel side frame */}
+                    <polygon
+                      points={poly([
+                        iso(BELT_U0, BELT_V1, BELT_H),
+                        iso(BELT_U1, BELT_V1, BELT_H),
+                        iso(BELT_U1, BELT_V1, 0),
+                        iso(BELT_U0, BELT_V1, 0),
+                      ])}
+                      fill="#334155"
+                    />
+                    {/* Tail-end 3D roller housing face */}
+                    <polygon
+                      points={poly([
+                        iso(BELT_U1, BELT_V1, BELT_H),
+                        iso(BELT_U1, BELT_V0, BELT_H),
+                        iso(BELT_U1, BELT_V0, 0),
+                        iso(BELT_U1, BELT_V1, 0),
+                      ])}
+                      fill="#1e293b"
+                    />
+                    {/* Top metallic deck flange */}
+                    <polygon
+                      points={poly([
+                        iso(BELT_U0, BELT_V0, BELT_H),
+                        iso(BELT_U1, BELT_V0, BELT_H),
+                        iso(BELT_U1, BELT_V1, BELT_H),
+                        iso(BELT_U0, BELT_V1, BELT_H),
+                      ])}
+                      fill="#475569"
+                    />
+                    {/* Inset dark rubber belt surface */}
+                    <polygon
+                      points={poly([
+                        iso(BELT_U0, BELT_V0 + 0.07, BELT_H),
+                        iso(BELT_U1 - 0.08, BELT_V0 + 0.07, BELT_H),
+                        iso(BELT_U1 - 0.08, BELT_V1 - 0.07, BELT_H),
+                        iso(BELT_U0, BELT_V1 - 0.07, BELT_H),
+                      ])}
+                      fill="#0f172a"
+                    />
+                    {/* Crisp isometric belt slats */}
+                    {BELT_SLAT_US.map((uPos) => {
+                      const sA = iso(uPos, BELT_V0 + 0.1, BELT_H)
+                      const sB = iso(uPos, BELT_V1 - 0.1, BELT_H)
+                      return (
+                        <line
+                          key={uPos}
+                          x1={sA[0]}
+                          y1={sA[1]}
+                          x2={sB[0]}
+                          y2={sB[1]}
+                          stroke="rgba(148, 163, 184, 0.25)"
+                          strokeWidth="1.2"
+                        />
+                      )
+                    })}
+                    {/* Specular front-tail ridge */}
+                    <polyline
+                      points={poly([
+                        iso(BELT_U0, BELT_V1, BELT_H),
+                        iso(BELT_U1, BELT_V1, BELT_H),
+                        iso(BELT_U1, BELT_V0, BELT_H),
+                      ])}
+                      fill="none"
+                      stroke="rgba(226, 232, 240, 0.4)"
+                      strokeWidth="0.9"
+                    />
+                  </g>
+
+                  {/* Unified main rail bed: metallic guardrails + rubber belt + roller slats */}
                   <path
                     d={RAIL_FULL_PATH}
                     fill="none"
-                    stroke="#0b1220"
-                    strokeWidth="22"
+                    stroke="#475569"
+                    strokeWidth="24"
                     strokeLinejoin="round"
                     strokeLinecap="round"
                   />
                   <path
                     d={RAIL_FULL_PATH}
                     fill="none"
-                    stroke="#1e293b"
-                    strokeWidth="16"
+                    stroke="#0f172a"
+                    strokeWidth="18"
                     strokeLinejoin="round"
                     strokeLinecap="round"
                   />
                   <path
                     d={RAIL_FULL_PATH}
                     fill="none"
-                    stroke="rgba(255,255,255,0.2)"
-                    strokeWidth="1.8"
-                    strokeDasharray="6 8"
+                    stroke="rgba(148, 163, 184, 0.26)"
+                    strokeWidth="14"
+                    strokeDasharray="2 7"
                     strokeLinejoin="round"
                   />
 
@@ -678,6 +854,11 @@ export function LedginoHero() {
                               } as CSSProperties
                             }
                           >
+                            {/* Contact shadow on belt */}
+                            <polygon
+                              points={`${fx},${fy + 1} ${fx + 10.5},${fy + 6.5} ${fx},${fy + 11.5} ${fx - 10.5},${fy + 6.5}`}
+                              fill="rgba(2, 6, 23, 0.38)"
+                            />
                             <polygon
                               points={`${fx},${fy - 11} ${fx + 9.5},${fy - 5.5} ${fx},${fy} ${fx - 9.5},${fy - 5.5}`}
                               fill={seg.cubeTop}
@@ -689,6 +870,12 @@ export function LedginoHero() {
                             <polygon
                               points={`${fx},${fy} ${fx + 9.5},${fy - 5.5} ${fx + 9.5},${fy + 2.5} ${fx},${fy + 8}`}
                               fill={seg.cubeRight}
+                            />
+                            <polyline
+                              points={`${fx - 9.5},${fy - 5.5} ${fx},${fy} ${fx + 9.5},${fy - 5.5}`}
+                              fill="none"
+                              stroke="rgba(255,255,255,0.55)"
+                              strokeWidth="0.7"
                             />
                           </g>
                         ))}
@@ -741,70 +928,185 @@ export function LedginoHero() {
                         }
                       }}
                     >
-                      {/* Ground shadow */}
+                      {/* Layered floor shadow: diffused cast shadow + tight ambient occlusion footprint */}
                       <polygon
                         points={poly([
-                          iso(node.u0 + 0.15, node.v0 + 0.15, 0),
-                          iso(node.u1 + 0.15, node.v0 + 0.15, 0),
-                          iso(node.u1 + 0.15, node.v1 + 0.15, 0),
-                          iso(node.u0 + 0.15, node.v1 + 0.15, 0),
+                          iso(node.u0 + 0.18, node.v0 + 0.18, 0),
+                          iso(node.u1 + 0.28, node.v0 + 0.18, 0),
+                          iso(node.u1 + 0.28, node.v1 + 0.28, 0),
+                          iso(node.u0 + 0.18, node.v1 + 0.28, 0),
                         ])}
-                        fill="rgba(15, 23, 42, 0.14)"
+                        fill="rgba(15, 23, 42, 0.16)"
+                        filter="url(#iso-soft-shadow)"
+                      />
+                      <polygon
+                        points={poly([
+                          iso(node.u0 + 0.04, node.v0 + 0.04, 0),
+                          iso(node.u1 + 0.06, node.v0 + 0.04, 0),
+                          iso(node.u1 + 0.06, node.v1 + 0.06, 0),
+                          iso(node.u0 + 0.04, node.v1 + 0.06, 0),
+                        ])}
+                        fill="rgba(15, 23, 42, 0.22)"
                       />
 
                       <g className="iso-block-lift">
-                        {/* Top face */}
+                        {/* Top face (directional studio gradient) */}
                         <polygon
                           points={poly([t0, t1, t2, t3])}
-                          fill={node.palette.top}
+                          fill={`url(#grad-top-${node.id})`}
                           stroke={isActive ? '#0369a1' : 'rgba(15,23,42,0.12)'}
-                          strokeWidth={isActive ? '2' : '1'}
+                          strokeWidth={isActive ? '1.8' : '0.8'}
                         />
-                        {/* Left-front face (facing +v) */}
+                        {/* Left-front face (key light + bottom ambient occlusion) */}
                         <polygon
                           points={poly([t3, t2, b2, b3])}
-                          fill={node.palette.left}
+                          fill={`url(#grad-left-${node.id})`}
                         />
-                        {/* Right-front face (facing +u) */}
+                        {/* Right-front face (deeper shadow + floor bounce) */}
                         <polygon
                           points={poly([t2, t1, b1, b2])}
-                          fill={node.palette.right}
+                          fill={`url(#grad-right-${node.id})`}
                         />
 
-                        {/* Right-front face intake portal opening on 01 Struk */}
-                        {node.variant === 'receipt' && (
-                          <polygon
-                            aria-hidden="true"
-                            points={poly([
-                              PORTAL_L_BOT,
-                              PORTAL_L_TOP,
-                              PORTAL_R_TOP,
-                              PORTAL_R_BOT,
-                            ])}
-                            fill="#0b1220"
+                        {/* Machined specular bevel highlights & bottom occlusion edge */}
+                        <g aria-hidden="true" fill="none">
+                          <polyline
+                            points={poly([t3, t2, t1])}
+                            stroke={node.palette.rimLight}
+                            strokeWidth="1.25"
+                            strokeLinejoin="round"
                           />
+                          <line
+                            x1={t2[0]}
+                            y1={t2[1]}
+                            x2={b2[0]}
+                            y2={b2[1]}
+                            stroke={node.palette.rimLight}
+                            strokeOpacity="0.4"
+                            strokeWidth="1"
+                          />
+                          <polyline
+                            points={poly([b3, b2, b1])}
+                            stroke="rgba(2, 6, 23, 0.26)"
+                            strokeWidth="1"
+                          />
+                        </g>
+
+                        {/* 01 Struk hardware: optical scanner slit cleanly clear of title + machined portal hood */}
+                        {node.variant === 'receipt' && (
+                          <g aria-hidden="true">
+                            <polygon
+                              points={poly([
+                                iso(node.u1 - 0.85, node.v0 + 0.3, node.h),
+                                iso(node.u1 - 0.32, node.v0 + 0.3, node.h),
+                                iso(node.u1 - 0.32, node.v1 - 0.3, node.h),
+                                iso(node.u1 - 0.85, node.v1 - 0.3, node.h),
+                              ])}
+                              fill="#0f172a"
+                              fillOpacity="0.07"
+                              stroke="rgba(15, 23, 42, 0.14)"
+                              strokeWidth="0.85"
+                            />
+                            <line
+                              x1={iso(node.u1 - 0.58, node.v0 + 0.42, node.h)[0]}
+                              y1={iso(node.u1 - 0.58, node.v0 + 0.42, node.h)[1]}
+                              x2={iso(node.u1 - 0.58, node.v1 - 0.42, node.h)[0]}
+                              y2={iso(node.u1 - 0.58, node.v1 - 0.42, node.h)[1]}
+                              stroke="#0284c7"
+                              strokeOpacity="0.65"
+                              strokeWidth="1.5"
+                              strokeLinecap="round"
+                            />
+                            <polygon
+                              points={poly([
+                                iso(2.9, 2.15, BELT_H),
+                                iso(2.9, 2.15, BELT_H + 0.64),
+                                iso(2.9, 1.47, BELT_H + 0.64),
+                                iso(2.9, 1.47, BELT_H),
+                              ])}
+                              fill="#475569"
+                            />
+                            <polygon
+                              points={poly([
+                                PORTAL_L_BOT,
+                                PORTAL_L_TOP,
+                                PORTAL_R_TOP,
+                                PORTAL_R_BOT,
+                              ])}
+                              fill="#060a12"
+                            />
+                            <polyline
+                              points={poly([PORTAL_L_TOP, PORTAL_R_TOP])}
+                              fill="none"
+                              stroke="#94a3b8"
+                              strokeWidth="1.1"
+                            />
+                          </g>
                         )}
 
-                        {/* Stacked slab seams for 02 Mutasi (3 bank statement layers) */}
+                        {/* 02 Mutasi hardware: 3D recessed drawer grooves */}
                         {node.variant === 'ledger' && (
-                          <g
-                            stroke="rgba(11, 18, 32, 0.25)"
-                            strokeWidth="1.2"
-                            aria-hidden="true"
-                          >
-                            {[0.8, 1.6].map((zLayer) => {
+                          <g aria-hidden="true" fill="none">
+                            {[0.74, 1.48].map((zLayer) => {
                               const l0 = iso(node.u0, node.v1, zLayer)
                               const l1 = iso(node.u1, node.v1, zLayer)
                               const l2 = iso(node.u1, node.v0, zLayer)
+                              const hl0 = iso(node.u0, node.v1, zLayer - 0.04)
+                              const hl1 = iso(node.u1, node.v1, zLayer - 0.04)
+                              const hl2 = iso(node.u1, node.v0, zLayer - 0.04)
                               return (
-                                <polyline
-                                  key={zLayer}
-                                  points={poly([l0, l1, l2])}
-                                  fill="none"
+                                <g key={zLayer}>
+                                  <polyline
+                                    points={poly([l0, l1, l2])}
+                                    stroke="rgba(3, 25, 46, 0.52)"
+                                    strokeWidth="1.7"
+                                  />
+                                  <polyline
+                                    points={poly([hl0, hl1, hl2])}
+                                    stroke="rgba(186, 230, 253, 0.36)"
+                                    strokeWidth="0.85"
+                                  />
+                                </g>
+                              )
+                            })}
+                          </g>
+                        )}
+
+                        {/* 04 Kuota Dapur hardware: back-corner vent louvers cleanly clear of title */}
+                        {node.variant === 'quota' && (
+                          <g aria-hidden="true">
+                            {[0, 1, 2, 3].map((vIdx) => {
+                              const pA = iso(node.u1 - 1.35 + vIdx * 0.24, node.v0 + 0.55, node.h)
+                              const pB = iso(node.u1 - 1.35 + vIdx * 0.24, node.v0 + 1.35, node.h)
+                              return (
+                                <line
+                                  key={vIdx}
+                                  x1={pA[0]}
+                                  y1={pA[1]}
+                                  x2={pB[0]}
+                                  y2={pB[1]}
+                                  stroke="rgba(5, 46, 22, 0.24)"
+                                  strokeWidth="1.6"
+                                  strokeLinecap="round"
                                 />
                               )
                             })}
                           </g>
+                        )}
+
+                        {/* 05 Keputusan hardware: confirmation status keycap cleanly clear of title */}
+                        {node.variant === 'decision' && (
+                          <polygon
+                            aria-hidden="true"
+                            points={poly([
+                              iso(node.u1 - 0.9, node.v1 - 0.72, node.h),
+                              iso(node.u1 - 0.42, node.v1 - 0.72, node.h),
+                              iso(node.u1 - 0.42, node.v1 - 0.42, node.h),
+                              iso(node.u1 - 0.9, node.v1 - 0.42, node.h),
+                            ])}
+                            fill="#38bdf8"
+                            fillOpacity="0.85"
+                          />
                         )}
 
                         {/* Top-face isometric title */}
@@ -836,7 +1138,7 @@ export function LedginoHero() {
                           </text>
                         </g>
 
-                        {/* Left-front face technical mono labels */}
+                        {/* Left-front face labels (for 02 Mutasi, centered individually inside each drawer tier) */}
                         <g
                           transform={`matrix(0.866, 0.5, 0, 1, ${leftFaceOrigin[0]}, ${leftFaceOrigin[1]})`}
                         >
@@ -844,7 +1146,11 @@ export function LedginoHero() {
                             <text
                               key={line}
                               x="0"
-                              y={12 + lineIdx * 15}
+                              y={
+                                node.variant === 'ledger'
+                                  ? 8 + lineIdx * 24
+                                  : 12 + lineIdx * 15
+                              }
                               fill={node.palette.inkSide}
                               fontFamily="var(--font-code)"
                               fontSize="9.5"
@@ -862,36 +1168,77 @@ export function LedginoHero() {
                           aria-hidden="true"
                         >
                           {node.variant === 'quota' ? (
-                            // 6 x 3 = 18 box kitchen quota matrix with pulsing allocation cells
-                            Array.from({ length: 18 }).map((_, cellIdx) => {
-                              const col = cellIdx % 6
-                              const row = Math.floor(cellIdx / 6)
-                              return (
+                            // Recessed dark OLED bezel + 6x3 (18 box) glowing kitchen quota matrix
+                            <>
+                              <rect
+                                x="1"
+                                y="5"
+                                width="107"
+                                height="58"
+                                rx="3"
+                                fill="rgba(5, 28, 14, 0.62)"
+                                stroke="rgba(187, 247, 208, 0.26)"
+                                strokeWidth="1"
+                              />
+                              {Array.from({ length: 18 }).map((_, cellIdx) => {
+                                const col = cellIdx % 6
+                                const row = Math.floor(cellIdx / 6)
+                                return (
+                                  <rect
+                                    key={cellIdx}
+                                    x={6 + col * 17}
+                                    y={10 + row * 18}
+                                    width="12"
+                                    height="12"
+                                    rx="1.5"
+                                    fill={
+                                      cellIdx === 17
+                                        ? 'rgba(255,255,255,0.16)'
+                                        : node.palette.cellLit
+                                    }
+                                    className={
+                                      cellIdx < 17 ? 'iso-matrix-cell' : undefined
+                                    }
+                                    style={
+                                      cellIdx < 17
+                                        ? { animationDelay: `${(cellIdx % 6) * 0.45}s` }
+                                        : undefined
+                                    }
+                                  />
+                                )
+                              })}
+                            </>
+                          ) : node.variant === 'ledger' ? (
+                            // Seated cleanly inside 02 Mutasi's middle drawer (zero seam intersection)
+                            <>
+                              <rect
+                                x="4"
+                                y="22"
+                                width="61"
+                                height="14"
+                                rx="2"
+                                fill="rgba(2, 6, 23, 0.36)"
+                                stroke="rgba(186, 230, 253, 0.2)"
+                                strokeWidth="0.8"
+                              />
+                              {[0, 1, 2, 3].map((col) => (
                                 <rect
-                                  key={cellIdx}
-                                  x={6 + col * 17}
-                                  y={10 + row * 18}
-                                  width="12"
-                                  height="12"
-                                  rx="1.5"
+                                  key={col}
+                                  x={8 + col * 14}
+                                  y={26}
+                                  width="10"
+                                  height="6"
+                                  rx="1"
                                   fill={
-                                    cellIdx === 17
-                                      ? 'rgba(255,255,255,0.22)'
-                                      : node.palette.cellLit
-                                  }
-                                  className={
-                                    cellIdx < 17 ? 'iso-matrix-cell' : undefined
-                                  }
-                                  style={
-                                    cellIdx < 17
-                                      ? { animationDelay: `${(cellIdx % 6) * 0.45}s` }
-                                      : undefined
+                                    col < 3
+                                      ? node.palette.cellLit
+                                      : node.palette.cellFill
                                   }
                                 />
-                              )
-                            })
+                              ))}
+                            </>
                           ) : node.variant === 'receipt' ? (
-                            // 3 compact OCR status LEDs in the clear upper-right wall, away from the intake portal
+                            // 3 static OCR status indicators in the clear upper-right wall
                             [0, 1, 2].map((ledIdx) => (
                               <rect
                                 key={ledIdx}
@@ -905,33 +1252,41 @@ export function LedginoHero() {
                                     ? node.palette.cellLit
                                     : node.palette.cellFill
                                 }
-                                className="iso-matrix-cell"
-                                style={{ animationDelay: `${ledIdx * 0.45}s` }}
                               />
                             ))
                           ) : (
-                            // Compact 4x2 telemetry matrix on other station blocks
-                            Array.from({ length: 8 }).map((_, cellIdx) => {
-                              const col = cellIdx % 4
-                              const row = Math.floor(cellIdx / 4)
-                              return (
-                                <rect
-                                  key={cellIdx}
-                                  x={6 + col * 15}
-                                  y={10 + row * 12}
-                                  width="10"
-                                  height="7"
-                                  rx="1"
-                                  fill={
-                                    cellIdx % 3 === 0
-                                      ? node.palette.cellLit
-                                      : node.palette.cellFill
-                                  }
-                                  className="iso-matrix-cell"
-                                  style={{ animationDelay: `${cellIdx * 0.35}s` }}
-                                />
-                              )
-                            })
+                            // Recessed indicator bay (calm static indicators; avoids noisy loops per R-19)
+                            <>
+                              <rect
+                                x="2"
+                                y="6"
+                                width="63"
+                                height="27"
+                                rx="2"
+                                fill="rgba(2, 6, 23, 0.34)"
+                                stroke="rgba(255, 255, 255, 0.14)"
+                                strokeWidth="0.8"
+                              />
+                              {Array.from({ length: 8 }).map((_, cellIdx) => {
+                                const col = cellIdx % 4
+                                const row = Math.floor(cellIdx / 4)
+                                return (
+                                  <rect
+                                    key={cellIdx}
+                                    x={6 + col * 15}
+                                    y={10 + row * 12}
+                                    width="10"
+                                    height="7"
+                                    rx="1"
+                                    fill={
+                                      cellIdx % 3 === 0
+                                        ? node.palette.cellLit
+                                        : node.palette.cellFill
+                                    }
+                                  />
+                                )
+                              })}
+                            </>
                           )}
                         </g>
                       </g>
@@ -939,16 +1294,16 @@ export function LedginoHero() {
                   )
                 })}
 
-                {/* Live incoming receipt queue marching into 01 Struk's intake portal */}
+                {/* Live incoming receipt queue marching on top of the 3D belt into 01 Struk's portal */}
                 <g aria-hidden="true" clipPath="url(#struk-intake-clip)">
                   {INTAKE_CUBES.map((cube, idx) => {
-                    const t0 = iso(INTAKE_START_U, INTAKE_V, INTAKE_H)
-                    const t1 = iso(INTAKE_START_U + INTAKE_SIZE, INTAKE_V, INTAKE_H)
-                    const t2 = iso(INTAKE_START_U + INTAKE_SIZE, INTAKE_V + INTAKE_SIZE, INTAKE_H)
-                    const t3 = iso(INTAKE_START_U, INTAKE_V + INTAKE_SIZE, INTAKE_H)
-                    const b1 = iso(INTAKE_START_U + INTAKE_SIZE, INTAKE_V, 0)
-                    const b2 = iso(INTAKE_START_U + INTAKE_SIZE, INTAKE_V + INTAKE_SIZE, 0)
-                    const b3 = iso(INTAKE_START_U, INTAKE_V + INTAKE_SIZE, 0)
+                    const t0 = iso(INTAKE_START_U, INTAKE_V, BELT_H + INTAKE_H)
+                    const t1 = iso(INTAKE_START_U + INTAKE_SIZE, INTAKE_V, BELT_H + INTAKE_H)
+                    const t2 = iso(INTAKE_START_U + INTAKE_SIZE, INTAKE_V + INTAKE_SIZE, BELT_H + INTAKE_H)
+                    const t3 = iso(INTAKE_START_U, INTAKE_V + INTAKE_SIZE, BELT_H + INTAKE_H)
+                    const b1 = iso(INTAKE_START_U + INTAKE_SIZE, INTAKE_V, BELT_H)
+                    const b2 = iso(INTAKE_START_U + INTAKE_SIZE, INTAKE_V + INTAKE_SIZE, BELT_H)
+                    const b3 = iso(INTAKE_START_U, INTAKE_V + INTAKE_SIZE, BELT_H)
                     return (
                       <g
                         key={`intake-cube-${idx}`}
@@ -961,9 +1316,24 @@ export function LedginoHero() {
                           } as CSSProperties
                         }
                       >
+                        <polygon
+                          points={poly([
+                            iso(INTAKE_START_U + 0.03, INTAKE_V + 0.03, BELT_H),
+                            iso(INTAKE_START_U + INTAKE_SIZE + 0.03, INTAKE_V + 0.03, BELT_H),
+                            iso(INTAKE_START_U + INTAKE_SIZE + 0.03, INTAKE_V + INTAKE_SIZE + 0.03, BELT_H),
+                            iso(INTAKE_START_U + 0.03, INTAKE_V + INTAKE_SIZE + 0.03, BELT_H),
+                          ])}
+                          fill="rgba(2, 6, 23, 0.28)"
+                        />
                         <polygon points={poly([t0, t1, t2, t3])} fill={cube.top} />
                         <polygon points={poly([t3, t2, b2, b3])} fill={cube.left} />
                         <polygon points={poly([t2, t1, b1, b2])} fill={cube.right} />
+                        <polyline
+                          points={poly([t3, t2, t1])}
+                          fill="none"
+                          stroke="rgba(255, 255, 255, 0.65)"
+                          strokeWidth="0.8"
+                        />
                       </g>
                     )
                   })}

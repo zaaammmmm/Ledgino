@@ -154,10 +154,6 @@ export function ScenarioSimulator() {
     C: null,
   })
   const scenario = SCENARIOS[selected]
-  const fillPercent = Math.min(
-    100,
-    Math.round((scenario.quotaAllocated / scenario.quotaTotal) * 100),
-  )
   const remainingBoxes = Math.max(
     0,
     scenario.quotaTotal - scenario.quotaAllocated,
@@ -187,11 +183,12 @@ export function ScenarioSimulator() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="border border-hairline bg-surface">
+      {/* Sharp 3-column architectural tab strip */}
       <div
         role="tablist"
         aria-label="Pilih skenario contoh rekonsiliasi"
-        className="inline-flex flex-wrap gap-2 rounded-[14px] border border-hairline bg-surface p-1.5"
+        className="grid grid-cols-1 divide-y divide-hairline border-b border-hairline sm:grid-cols-3 sm:divide-y-0 sm:divide-x"
       >
         {SCENARIO_ORDER.map((id, index) => {
           const item = SCENARIOS[id]
@@ -210,13 +207,23 @@ export function ScenarioSimulator() {
               id={`scenario-tab-${id}`}
               onClick={() => setSelected(id)}
               onKeyDown={(e) => handleTabKeyDown(e, index)}
-              className={`min-h-11 rounded-[10px] px-4 py-2 text-sm font-semibold transition-colors duration-150 ${
+              className={`flex min-h-12 items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors duration-150 ${
                 isActive
-                  ? 'bg-accent text-white'
-                  : 'text-ink-muted hover:bg-subtle hover:text-ink'
+                  ? 'bg-ink text-white'
+                  : 'bg-canvas/60 text-ink hover:bg-subtle'
               }`}
             >
-              {item.tabLabel}
+              <span className="font-display text-sm font-semibold tracking-[-0.01em]">
+                {item.tabLabel}
+              </span>
+
+              <span
+                className={`font-mono text-[10px] uppercase tracking-[0.08em] ${
+                  isActive ? 'text-white/75' : 'text-ink-muted'
+                }`}
+              >
+                {item.quotaAllocated}/{item.quotaTotal} BOX
+              </span>
             </button>
           )
         })}
@@ -227,39 +234,56 @@ export function ScenarioSimulator() {
         role="tabpanel"
         id={`scenario-panel-${scenario.id}`}
         aria-labelledby={`scenario-tab-${scenario.id}`}
-        className="animate-tab-swap overflow-hidden rounded-[14px] border border-hairline bg-surface"
+        className="animate-tab-swap"
       >
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline px-6 py-5">
+        {/* Scenario title header */}
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline px-6 py-5">
           <div className="space-y-1">
-            <h3 className="text-lg font-semibold text-ink">{scenario.title}</h3>
+            <h3 className="font-display text-lg font-semibold tracking-[-0.015em] text-ink">
+              {scenario.title}
+            </h3>
             <p className="text-sm text-ink-muted">{scenario.initialCondition}</p>
           </div>
-          <span className="rounded-[6px] border border-hairline bg-subtle px-2.5 py-1 text-xs font-semibold text-ink">
+          <span className="border border-hairline bg-canvas px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-ink">
             {scenario.slotTag}
           </span>
         </div>
 
-        {/* Quota bar visual */}
-        <div className="border-b border-hairline bg-canvas px-6 py-5 space-y-3">
+        {/* Segmented per-box kitchen quota strip */}
+        <div className="space-y-3.5 border-b border-hairline bg-canvas px-6 py-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2 tabular-nums">
             <p className="text-sm font-semibold text-ink">
               Kapasitas Kuota Dapur:{' '}
               <AnimatedCounter value={scenario.quotaAllocated} /> /{' '}
               {scenario.quotaTotal} box teralokasi
             </p>
-            <p className="text-xs font-semibold text-ink-muted">
+            <p className="font-mono text-xs uppercase tracking-[0.04em] text-ink-muted">
               Permintaan awal {scenario.quotaRequested} box · Sisa{' '}
-              <AnimatedCounter value={remainingBoxes} className="text-safe" />{' '}
+              <AnimatedCounter value={remainingBoxes} className="font-semibold text-safe" />{' '}
               box
             </p>
           </div>
-          <div className="h-3 w-full overflow-hidden rounded-full bg-subtle">
-            <div
-              className="h-full rounded-full bg-accent transition-[width] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-              style={{ width: `${fillPercent}%` }}
-            />
+
+          <div
+            aria-hidden="true"
+            className="grid gap-1"
+            style={{
+              gridTemplateColumns: `repeat(${scenario.quotaTotal}, minmax(0, 1fr))`,
+            }}
+          >
+            {Array.from({ length: scenario.quotaTotal }).map((_, idx) => (
+              <div
+                key={idx}
+                className={`h-4 border transition-colors duration-300 ${
+                  idx < scenario.quotaAllocated
+                    ? 'border-accent bg-accent'
+                    : 'border-hairline bg-surface'
+                }`}
+              />
+            ))}
           </div>
-          <div className="flex items-start gap-2 rounded-[10px] border border-info-border bg-info-bg px-3.5 py-2.5 text-sm text-info">
+
+          <div className="flex items-start gap-2.5 border border-info-border bg-info-bg px-3.5 py-2.5 text-sm text-info">
             <RefreshCw
               className="mt-0.5 size-4 shrink-0"
               strokeWidth={1.75}
@@ -271,47 +295,47 @@ export function ScenarioSimulator() {
 
         {/* Side-by-side receipt sample & HITL outcomes */}
         <div className="grid grid-cols-1 divide-y divide-hairline lg:grid-cols-12 lg:divide-y-0 lg:divide-x">
-          <div className="p-6 lg:col-span-6 space-y-3">
+          <div className="space-y-3.5 p-6 lg:col-span-6">
             <div className="flex items-center justify-between gap-2">
-              <h4 className="text-sm font-semibold text-ink">
+              <h4 className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-ink">
                 Cuplikan Pencocokan Struk vs Bank
               </h4>
-              <span className="rounded-[6px] bg-subtle px-2 py-0.5 text-xs font-semibold text-ink-muted">
-                [DATA SINTETIS DEMO]
+              <span className="border border-hairline bg-canvas px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                DATA SINTETIS
               </span>
             </div>
 
-            <dl className="space-y-2.5 rounded-[10px] border border-hairline bg-canvas p-4 text-sm">
-              <div className="flex items-baseline justify-between gap-2">
+            <dl className="divide-y divide-hairline border border-hairline bg-canvas text-sm">
+              <div className="flex items-baseline justify-between gap-3 px-4 py-2.5">
                 <dt className="text-ink-muted">Pengirim</dt>
-                <dd className="font-semibold text-ink text-right">
+                <dd className="text-right font-semibold text-ink">
                   {scenario.receiptSample.sender}
                 </dd>
               </div>
-              <div className="flex items-baseline justify-between gap-2">
+              <div className="flex items-baseline justify-between gap-3 px-4 py-2.5">
                 <dt className="text-ink-muted">Nomor</dt>
                 <dd className="font-mono text-xs text-ink">
                   {scenario.receiptSample.phoneMasked}
                 </dd>
               </div>
-              <div className="flex items-baseline justify-between gap-2">
+              <div className="flex items-baseline justify-between gap-3 px-4 py-2.5">
                 <dt className="text-ink-muted">Klaim Struk</dt>
-                <dd className="font-semibold tabular-nums text-ink">
+                <dd className="font-semibold text-ink tabular-nums">
                   {scenario.receiptSample.claimedAmount}
                 </dd>
               </div>
-              <div className="flex items-baseline justify-between gap-2">
+              <div className="flex items-baseline justify-between gap-3 px-4 py-2.5">
                 <dt className="text-ink-muted">Kode Referensi</dt>
                 <dd className="font-mono text-xs text-ink">
                   {scenario.receiptSample.refCode}
                 </dd>
               </div>
-              <div className="border-t border-hairline pt-2.5">
-                <dt className="text-xs font-semibold text-ink-muted">
+              <div className="bg-surface px-4 py-3">
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
                   Hasil Pencocokan Bank
                 </dt>
                 <dd
-                  className={`mt-1 text-xs font-semibold ${
+                  className={`mt-1 font-mono text-xs font-semibold ${
                     scenario.receiptSample.statusTone === 'risk'
                       ? 'text-risk'
                       : scenario.receiptSample.statusTone === 'info'
@@ -325,15 +349,15 @@ export function ScenarioSimulator() {
             </dl>
           </div>
 
-          <div className="p-6 lg:col-span-6 space-y-3">
-            <h4 className="text-sm font-semibold text-ink">
+          <div className="space-y-3.5 p-6 lg:col-span-6">
+            <h4 className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-ink">
               Keputusan Siap Disetujui Pemilik
             </h4>
             <div className="space-y-3">
               {scenario.outcomes.map((outcome) => (
                 <div
                   key={outcome.badge}
-                  className={`rounded-[10px] border p-4 text-sm ${
+                  className={`border p-4 text-sm ${
                     outcome.tier === 'HIGH'
                       ? 'border-risk-border bg-risk-bg text-risk'
                       : outcome.tier === 'MEDIUM'
@@ -341,7 +365,7 @@ export function ScenarioSimulator() {
                         : 'border-safe-border bg-safe-bg text-safe'
                   }`}
                 >
-                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                  <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em]">
                     {outcome.tier === 'HIGH' ? (
                       <AlertTriangle
                         className="size-4 shrink-0"

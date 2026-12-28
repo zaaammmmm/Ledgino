@@ -474,6 +474,33 @@
   animation-play-state: paused;
 }
 
+/* ProblemSection stacked isometric slabs (scroll-driven via GSAP ScrollTrigger) */
+.problem-slab-move {
+  will-change: transform;
+  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.problem-slab[data-active="true"] .problem-slab-move {
+  transform: translateX(22px);
+}
+
+.problem-slab[data-mobile="true"][data-active="true"] .problem-slab-move {
+  transform: translateX(12px);
+}
+
+.problem-bit {
+  transform: translateY(4px);
+  opacity: 0.72;
+  transition:
+    transform 460ms cubic-bezier(0.34, 1.4, 0.64, 1),
+    opacity 320ms ease-out;
+}
+
+.problem-slab[data-active="true"] .problem-bit {
+  transform: translateY(-2px);
+  opacity: 1;
+}
+
 .iso-block-lift {
   transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -481,7 +508,7 @@
 .iso-block:hover .iso-block-lift,
 .iso-block:focus-visible .iso-block-lift,
 .iso-block[data-active="true"] .iso-block-lift {
-  transform: translateY(-9px);
+  transform: translateY(-6px);
 }
 
 @keyframes iso-token-slide {
@@ -524,21 +551,6 @@
 
 .iso-intake-cube {
   animation: iso-intake-march 4.5s linear infinite;
-}
-
-@keyframes iso-cube-hop {
-  0%,
-  72%,
-  100% {
-    transform: translateY(0);
-  }
-  82% {
-    transform: translateY(-4px);
-  }
-}
-
-.iso-floor-cube {
-  animation: iso-cube-hop 4.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 @keyframes iso-cell-pulse {
@@ -589,7 +601,6 @@
 
   .iso-token-flow,
   .iso-intake-cube,
-  .iso-floor-cube,
   .iso-matrix-cell {
     animation: none;
     opacity: 0.9;

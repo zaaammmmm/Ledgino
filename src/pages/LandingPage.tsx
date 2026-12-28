@@ -1,46 +1,14 @@
-import { useEffect, useState } from 'react'
-import {
-  FileWarning,
-  ShieldCheck,
-  SlidersHorizontal,
-} from 'lucide-react'
+import { useEffect } from 'react'
+import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { BrandMark } from '../components/BrandMark'
 import { AgentPrinciplesSection } from '../components/Landing/AgentPrinciplesSection'
 import { LedginoHero } from '../components/Landing/LedginoHero'
+import { ProblemSection } from '../components/Landing/ProblemSection'
 import { ScenarioSimulator } from '../components/Landing/ScenarioSimulator'
+import { VerificationGateSection } from '../components/Landing/VerificationGateSection'
 import { PublicHeader } from '../components/PublicHeader'
-import { AnimatedCounter } from '../components/ui/AnimatedCounter'
-import { useRevealOnScroll } from '../components/ui/useRevealOnScroll'
-
-const FIELD_EVIDENCE = [
-  {
-    source: 'OJK & IASC (iasc.ojk.go.id)',
-    metric: '~800 ribu laporan',
-    detail:
-      'Laporan penipuan transaksi keuangan di Indonesia mendekati 800.000 kasus dengan kerugian melampaui Rp9,1 triliun.',
-  },
-  {
-    source: 'Bank Indonesia & ASPI (2024-2025)',
-    metric: 'Peringatan resmi',
-    detail:
-      'Imbauan kewaspadaan terhadap tangkapan layar bukti transfer editan yang menyasar pedagang kuliner saat antrean padat.',
-  },
-  {
-    source: 'Kasus PO Kuliner UMKM (2024-2025)',
-    metric: 'Kerugian ganda',
-    detail:
-      'Bahan segar terlanjur dimasak untuk pesanan fiktif sekaligus menutup slot kuota pelanggan asli.',
-  },
-] as const
 
 export function LandingPage() {
-  const [holdRiskEnabled, setHoldRiskEnabled] = useState(true)
-
-  const [problemRef, problemVisible] = useRevealOnScroll()
-  const [workbenchRef, workbenchVisible] = useRevealOnScroll()
-  const [gateRef, gateVisible] = useRevealOnScroll()
-
   useEffect(() => {
     document.title = 'Ledgino | Buku Kas Rekonsiliasi & Kuota Pre-Order Kuliner'
     return () => {
@@ -48,152 +16,42 @@ export function LandingPage() {
     }
   }, [])
 
-  const totalQuota = 18
-  const validAllocated = holdRiskEnabled ? 17 : 10
-  const wastedQuota = holdRiskEnabled ? 0 : 8
-  const remainingQuota = totalQuota - validAllocated - wastedQuota
-
   return (
-    <div className="min-h-dvh bg-canvas text-ink flex flex-col">
+    <div className="flex min-h-dvh flex-col bg-surface text-ink">
       <PublicHeader />
 
       <main className="flex-1">
-        {/* 1. Architectural Isometric Hero (aifordevs.org layout + Scrolltide trace) */}
+        {/* 1. Architectural Isometric Hero */}
         <LedginoHero />
 
-        {/* 1.5. Manifesto Aturan Kerja Agen (aifordevs.org big-text rhythm) */}
+        {/* 2. Manifesto Aturan Kerja Agen */}
         <AgentPrinciplesSection />
 
-        {/* 2. Alur Masalah (#masalah, latar #FFFFFF) */}
-        <section
-          id="masalah"
-          ref={problemRef}
-          data-visible={problemVisible}
-          aria-labelledby="problem-heading"
-          className="reveal-section border-y border-hairline bg-surface py-12 lg:py-16"
-        >
-          <div className="mx-auto max-w-6xl space-y-10 px-4 sm:px-6">
-            <div className="max-w-2xl space-y-2">
-              <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-ink">
-                <span className="wayfarer-star size-3 bg-accent" aria-hidden="true" />
-                <span className="text-accent">01</span>
-                <span>Masalah</span>
-              </p>
-              <h2
-                id="problem-heading"
-                className="text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-ink"
-              >
-                Mengapa kuota pre-order sering bocor di jam sibuk.
-              </h2>
-              <p className="font-serif text-base text-ink-muted">
-                Mencatat pesanan dari urutan chat tanpa mencocokkan mutasi bank
-                membuat bukti transfer editan menghabiskan kapasitas dapur.
-              </p>
-            </div>
+        {/* 3. Alur Masalah (#masalah) */}
+        <ProblemSection />
 
-            {/* 3 horizontal nodes connected by animated SVG path */}
-            <div className="relative">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 900 32"
-                className="pointer-events-none hidden md:block absolute top-11 left-0 w-full h-8"
-                preserveAspectRatio="none"
-              >
-                <path
-                  d="M 140 16 L 760 16"
-                  fill="none"
-                  stroke="var(--accent)"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  className="svg-draw-line"
-                />
-              </svg>
-
-              <ol className="relative grid grid-cols-1 gap-4 md:grid-cols-3">
-                {[
-                  {
-                    step: '01',
-                    title: 'Struk Masuk',
-                    desc: 'Puluhan foto bukti transfer datang bersamaan menjelang tutup PO.',
-                    tone: 'border-hairline bg-canvas text-ink',
-                  },
-                  {
-                    step: '02',
-                    title: 'Kuota Terpotong',
-                    desc: 'Struk tidak cocok terlanjur dicatat sebagai pesanan masuk.',
-                    tone: 'border-wait-border bg-wait-bg text-wait',
-                  },
-                  {
-                    step: '03',
-                    title: 'Slot Pelanggan Asli Hilang',
-                    desc: 'Bahan terlanjur dimasak sementara pembeli sah ditolak.',
-                    tone: 'border-risk-border bg-risk-bg text-risk',
-                  },
-                ].map((node) => (
-                  <li
-                    key={node.step}
-                    className="rounded-[14px] border border-hairline bg-surface p-5 space-y-2.5"
-                  >
-                    <span
-                      className={`inline-flex items-center rounded-[6px] border px-2.5 py-0.5 font-mono text-xs font-semibold ${node.tone}`}
-                    >
-                      Tahap {node.step}
-                    </span>
-                    <h3 className="text-lg font-semibold text-ink">
-                      {node.title}
-                    </h3>
-                    <p className="text-sm leading-relaxed text-ink-muted">
-                      {node.desc}
-                    </p>
-                  </li>
-                ))}
-              </ol>
-            </div>
-
-            {/* 3 verified factual PRD references */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              {FIELD_EVIDENCE.map((item) => (
-                <article
-                  key={item.source}
-                  className="rounded-[14px] border border-hairline bg-canvas p-5 space-y-2"
-                >
-                  <p className="text-xs font-semibold text-ink-muted">
-                    {item.source}
-                  </p>
-                  <p className="font-display text-xl font-bold tabular-nums text-risk">
-                    {item.metric}
-                  </p>
-                  <p className="text-sm leading-relaxed text-ink-muted">
-                    {item.detail}
-                  </p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* 3. Workbench Skenario Interaktif (#cara-kerja, latar #F7F7F5) */}
+        {/* 4. Workbench Skenario Interaktif (#cara-kerja) */}
         <section
           id="cara-kerja"
-          ref={workbenchRef}
-          data-visible={workbenchVisible}
           aria-labelledby="workbench-heading"
-          className="reveal-section bg-canvas py-12 lg:py-16"
+          className="border-t border-hairline bg-surface py-16 lg:py-24"
         >
-          <div className="mx-auto max-w-6xl space-y-6 px-4 sm:px-6">
-            <div className="max-w-2xl space-y-2">
-              <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-ink">
-                <span className="wayfarer-star size-3 bg-accent" aria-hidden="true" />
-                <span className="text-accent">02</span>
+          <div className="mx-auto max-w-[1440px] space-y-8 px-4 sm:px-6 lg:px-8">
+            <div className="max-w-2xl space-y-3">
+              <p className="inline-flex items-center gap-2 bg-ink px-2.5 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-white">
+                <span
+                  aria-hidden="true"
+                  className="inline-block size-1.5 shrink-0 bg-[#38bdf8]"
+                />
                 <span>Cara Kerja</span>
               </p>
               <h2
                 id="workbench-heading"
-                className="text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-ink"
+                className="font-display text-[clamp(1.75rem,3.2vw,2.65rem)] font-medium leading-[1.1] tracking-[-0.03em] text-ink"
               >
                 Lihat cara Ledgino menyaring tiga skenario nyata.
               </h2>
-              <p className="font-serif text-base text-ink-muted">
+              <p className="text-base leading-relaxed text-ink-muted">
                 Pilih tab skenario untuk melihat perubahan sisa kuota, hasil
                 pencocokan bank, dan keputusan yang disiapkan untuk pemilik.
               </p>
@@ -203,169 +61,81 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* 4. Gerbang Keputusan (#alur-verifikasi, latar #FFFFFF) */}
-        <section
-          id="alur-verifikasi"
-          ref={gateRef}
-          data-visible={gateVisible}
-          aria-labelledby="gate-heading"
-          className="reveal-section border-t border-hairline bg-surface py-12 lg:py-16"
-        >
-          <div className="mx-auto max-w-6xl space-y-8 px-4 sm:px-6">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div className="max-w-2xl space-y-2">
-                <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-ink">
-                  <span className="wayfarer-star size-3 bg-accent" aria-hidden="true" />
-                  <span className="text-accent">03</span>
-                  <span>Alur Verifikasi</span>
-                </p>
-                <h2
-                  id="gate-heading"
-                  className="text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-ink"
-                >
-                  Keputusan akhir selalu berada di tangan pemilik.
-                </h2>
-                <p className="font-serif text-base text-ink-muted">
-                  Aksi berisiko dipisahkan secara jelas agar Anda dapat meninjau
-                  selisih satu per satu dan menyetujui pesanan valid secara cepat.
-                </p>
-              </div>
-
-              {/* Small impact toggle showing direct effect on remaining quota */}
-              <div
-                role="group"
-                aria-label="Simulasi dampak gerbang risiko terhadap sisa kuota"
-                className="inline-flex items-center gap-1 rounded-[10px] border border-hairline bg-canvas p-1"
-              >
-                <button
-                  type="button"
-                  aria-pressed={holdRiskEnabled}
-                  onClick={() => setHoldRiskEnabled(true)}
-                  className={`min-h-11 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    holdRiskEnabled
-                      ? 'bg-accent text-white'
-                      : 'text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  Tahan 8 Box Bermasalah
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={!holdRiskEnabled}
-                  onClick={() => setHoldRiskEnabled(false)}
-                  className={`min-h-11 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    !holdRiskEnabled
-                      ? 'bg-risk text-white'
-                      : 'text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  Tanpa Gerbang Risiko
-                </button>
-              </div>
-            </div>
-
-            {/* Live quota impact strip */}
-            <div className="rounded-[14px] border border-hairline bg-canvas p-5 space-y-3 tabular-nums">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span className="font-semibold text-ink">
-                  Dampak ke Kuota Kloter Pagi ({totalQuota} box)
-                </span>
-                <span className="font-semibold text-ink">
-                  Pelanggan Sah:{' '}
-                  <AnimatedCounter
-                    value={validAllocated}
-                    className="text-safe"
-                  />{' '}
-                  box · Terbuang:{' '}
-                  <AnimatedCounter value={wastedQuota} className="text-risk" />{' '}
-                  box · Sisa:{' '}
-                  <AnimatedCounter value={remainingQuota} /> box
-                </span>
-              </div>
-              <div className="flex h-3 w-full overflow-hidden rounded-full bg-subtle">
-                <div
-                  className="h-full bg-safe transition-[width] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-                  style={{ width: `${(validAllocated / totalQuota) * 100}%` }}
-                />
-                <div
-                  className="h-full bg-risk transition-[width] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-                  style={{ width: `${(wastedQuota / totalQuota) * 100}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <article className="rounded-[14px] border border-risk-border bg-risk-bg p-6 space-y-3">
-                <span className="inline-flex items-center gap-1.5 rounded-[6px] bg-risk px-2.5 py-1 text-xs font-semibold text-white">
-                  <FileWarning className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                  Risiko Tinggi · Wajib 1-per-1
-                </span>
-                <h3 className="text-lg font-semibold text-ink">
-                  Penahanan Verifikasi &amp; Bundel PDF IASC
-                </h3>
-                <p className="text-sm leading-relaxed text-ink-muted">
-                  Menampilkan perbandingan berdampingan antara klaim struk dan
-                  catatan bank tanpa tombol setuju massal dan tanpa vonis
-                  otomatis.
-                </p>
-              </article>
-
-              <article className="rounded-[14px] border border-hairline bg-surface p-6 space-y-3">
-                <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-safe-border bg-safe-bg px-2.5 py-1 text-xs font-semibold text-safe">
-                  <ShieldCheck className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                  Risiko Sedang · Persetujuan Batch
-                </span>
-                <h3 className="text-lg font-semibold text-ink">
-                  Alokasi Valid &amp; Koreksi Porsi Dapur
-                </h3>
-                <p className="text-sm leading-relaxed text-ink-muted">
-                  Pemilik dapat mengubah jumlah box dengan kontrol tambah/kurang,
-                  menambah catatan dapur, dan menyetujui beberapa pesanan sah
-                  sekaligus.
-                </p>
-                <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent">
-                  <SlidersHorizontal className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  Terkunci aman dengan transaksi basis data SQLx FOR UPDATE
-                </p>
-              </article>
-            </div>
-          </div>
-        </section>
+        {/* 5. Gerbang Keputusan (#alur-verifikasi) */}
+        <VerificationGateSection />
       </main>
 
-      {/* 5. Footer Ringkas Gelap (#0B1220 Night) */}
+      {/* 6. Architectural Dark Footer (aligned to 1440px grid & PublicHeader emblem) */}
       <footer
         data-surface="dark"
-        className="bg-night text-on-night"
+        className="border-t border-white/10 bg-night text-on-night"
       >
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-4 py-8 sm:px-6">
-          <div className="space-y-1.5">
-            <BrandMark tone="dark" size="sm" />
-            <p className="text-xs text-white/75">
-              [DATA SINTETIS DEMO] · Tech League 2026 · Buku Kas Rekonsiliasi PO Kuliner
-            </p>
+        <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-6 border-b border-white/10 pb-8">
+            <div className="space-y-2">
+              <Link
+                to="/"
+                className="inline-flex items-center gap-2.5 no-underline"
+              >
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-[26px] w-[32px] shrink-0 items-center justify-center gap-1 border border-white/15 bg-white/10 px-1.5"
+                >
+                  <span className="wayfarer-star size-3 bg-white" />
+                  <span className="h-3.5 w-1 bg-[#38bdf8]" />
+                </span>
+                <span className="font-display text-[17px] font-medium tracking-[-0.02em] text-white">
+                  Ledgino
+                </span>
+              </Link>
+              <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-white/65">
+                DATA SINTETIS DEMO · TECH LEAGUE 2026 · BUKU KAS REKONSILIASI PO
+                KULINER
+              </p>
+            </div>
+
+            <nav
+              aria-label="Navigasi Footer"
+              className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-medium text-white/80"
+            >
+              <a
+                href="#masalah"
+                className="inline-flex min-h-11 items-center transition-colors hover:text-white"
+              >
+                Masalah
+              </a>
+              <a
+                href="#cara-kerja"
+                className="inline-flex min-h-11 items-center transition-colors hover:text-white"
+              >
+                Cara Kerja
+              </a>
+              <a
+                href="#alur-verifikasi"
+                className="inline-flex min-h-11 items-center transition-colors hover:text-white"
+              >
+                Alur Verifikasi
+              </a>
+              <Link
+                to="/preview"
+                className="inline-flex min-h-11 items-center transition-colors hover:text-white"
+              >
+                Tinjauan
+              </Link>
+              <Link
+                to="/login"
+                className="inline-flex min-h-11 items-center gap-2 border border-white/20 bg-white/10 px-4 text-sm font-medium text-white transition-colors hover:bg-[#38bdf8] hover:text-ink"
+              >
+                <span>Masuk Demo</span>
+                <ArrowRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
+              </Link>
+            </nav>
           </div>
 
-          <nav
-            aria-label="Navigasi Footer"
-            className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-white/85"
-          >
-            <a href="#masalah" className="min-h-11 inline-flex items-center hover:text-white">
-              Masalah
-            </a>
-            <a href="#cara-kerja" className="min-h-11 inline-flex items-center hover:text-white">
-              Cara Kerja
-            </a>
-            <a href="#alur-verifikasi" className="min-h-11 inline-flex items-center hover:text-white">
-              Alur Verifikasi
-            </a>
-            <Link to="/preview" className="min-h-11 inline-flex items-center hover:text-white">
-              Tinjauan
-            </Link>
-            <Link to="/login" className="min-h-11 inline-flex items-center text-accent-soft hover:text-white">
-              Masuk Demo
-            </Link>
-          </nav>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-5 font-mono text-[10px] uppercase tracking-[0.1em] text-white/50">
+            <span>SELURUH CONTOH TRANSAKSI BERSIFAT SINTETIS</span>
+            <span>KEPUTUSAN AKHIR SELALU DI TANGAN PEMILIK</span>
+          </div>
         </div>
       </footer>
     </div>
