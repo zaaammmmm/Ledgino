@@ -44,10 +44,10 @@ export function OutputTabsPanel({
   )
 
   const tabs: Array<{ id: OutputTabId; label: string; count: number }> = [
-    { id: 'tickets', label: 'Tiket Dapur', count: tickets.length },
-    { id: 'outbox', label: 'Outbox', count: auditLogs.length },
-    { id: 'iasc', label: 'PDF IASC', count: iascReadyCount },
-    { id: 'audit', label: 'Audit Log', count: auditLogs.length },
+    { id: 'tickets', label: 'Tiket Masak', count: tickets.length },
+    { id: 'outbox', label: 'Pesan Terkirim', count: auditLogs.length },
+    { id: 'iasc', label: 'Bukti PDF', count: iascReadyCount },
+    { id: 'audit', label: 'Riwayat', count: auditLogs.length },
   ]
 
   function handleTabKeyDown(
@@ -75,65 +75,57 @@ export function OutputTabsPanel({
 
   return (
     <section
-      aria-labelledby="output-tabs-heading"
-      className="rounded-[22px] border border-navy/14 bg-surface p-4 sm:p-5 space-y-4"
+      aria-label="Tab Luaran Operasional"
+      className="rounded-[14px] border border-hairline bg-surface p-5 sm:p-6 space-y-5"
     >
-      <header className="space-y-3 border-b border-navy/12 pb-3">
-        <h2
-          id="output-tabs-heading"
-          className="text-base font-bold text-navy"
-        >
-          Luaran Operasional &amp; Audit
-        </h2>
-
-        <div
-          role="tablist"
-          aria-label="Tab Luaran Operasional"
-          className="flex flex-wrap gap-1.5"
-        >
-          {tabs.map((tab, index) => {
-            const isActive = activeTab === tab.id
-            return (
-              <button
-                key={tab.id}
-                ref={(el) => {
-                  tabRefs.current[tab.id] = el
-                }}
-                type="button"
-                role="tab"
-                tabIndex={isActive ? 0 : -1}
-                aria-selected={isActive}
-                aria-controls={`output-tabpanel-${tab.id}`}
-                id={`output-tab-${tab.id}`}
-                onClick={() => setActiveTab(tab.id)}
-                onKeyDown={(e) => handleTabKeyDown(e, index)}
-                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-colors ${
+      <div
+        role="tablist"
+        aria-label="Kategori Laporan"
+        className="flex flex-wrap gap-2 border-b border-hairline pb-4"
+      >
+        {tabs.map((tab, index) => {
+          const isActive = activeTab === tab.id
+          return (
+            <button
+              key={tab.id}
+              ref={(el) => {
+                tabRefs.current[tab.id] = el
+              }}
+              type="button"
+              role="tab"
+              tabIndex={isActive ? 0 : -1}
+              aria-selected={isActive}
+              aria-controls={`output-tabpanel-${tab.id}`}
+              id={`output-tab-${tab.id}`}
+              onClick={() => setActiveTab(tab.id)}
+              onKeyDown={(e) => handleTabKeyDown(e, index)}
+              className={`inline-flex min-h-11 items-center gap-2 rounded-[10px] border px-4 py-2 text-sm font-semibold transition-colors duration-150 ${
+                isActive
+                  ? 'border-accent bg-accent text-white'
+                  : 'border-hairline bg-canvas text-ink-muted hover:bg-subtle hover:text-ink'
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span
+                className={`rounded-full px-2 py-0.5 font-mono text-xs tabular-nums ${
                   isActive
-                    ? 'bg-navy text-white'
-                    : 'border border-navy/18 bg-canvas text-navy hover:bg-sky-tint'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-surface text-ink-muted'
                 }`}
               >
-                <span>{tab.label}</span>
-                <span
-                  className={`rounded px-1.5 py-0.5 font-mono text-[11px] tabular-nums ${
-                    isActive
-                      ? 'bg-white/20 text-cream'
-                      : 'bg-surface text-navy-muted'
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      </header>
+                {tab.count}
+              </span>
+            </button>
+          )
+        })}
+      </div>
 
       <div
+        key={activeTab}
         role="tabpanel"
         id={`output-tabpanel-${activeTab}`}
         aria-labelledby={`output-tab-${activeTab}`}
-        className="max-h-[48dvh] overflow-y-auto overscroll-contain pr-1 [scrollbar-gutter:stable]"
+        className="animate-page-enter"
       >
         {activeTab === 'tickets' && <KitchenTicketsTab tickets={tickets} />}
         {activeTab === 'outbox' && (

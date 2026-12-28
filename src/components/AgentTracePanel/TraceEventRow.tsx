@@ -11,43 +11,43 @@ const EVENT_META: Record<
 > = {
   RUN_STARTED: {
     label: 'MULAI',
-    badgeClass: 'bg-navy text-white',
-    rowClass: 'bg-white text-navy',
+    badgeClass: 'bg-ink text-white',
+    rowClass: 'border-hairline bg-surface text-ink',
   },
   THINKING: {
     label: 'PENALARAN',
-    badgeClass: 'bg-cream text-navy',
-    rowClass: 'bg-white text-navy',
+    badgeClass: 'border border-wait-border bg-wait-bg text-wait',
+    rowClass: 'border-hairline bg-surface text-ink',
   },
   REPLAN: {
     label: 'RE-PLAN ADAPTIF',
-    badgeClass: 'bg-navy text-cream',
-    rowClass: 'bg-sky-tint text-navy',
+    badgeClass: 'border border-info-border bg-info-bg text-info',
+    rowClass: 'border-info-border bg-info-bg/70 text-ink',
   },
   TOOL_CALL: {
     label: 'TOOL CALL',
-    badgeClass: 'bg-sky-tint text-navy',
-    rowClass: 'bg-white text-navy',
+    badgeClass: 'border border-info-border bg-info-bg text-info',
+    rowClass: 'border-hairline bg-surface text-ink',
   },
   TOOL_RESULT: {
     label: 'HASIL TOOL',
-    badgeClass: 'bg-valid text-white',
-    rowClass: 'bg-white text-navy',
+    badgeClass: 'border border-safe-border bg-safe-bg text-safe',
+    rowClass: 'border-hairline bg-surface text-ink',
   },
   PROPOSAL_QUEUED: {
     label: 'USULAN HITL',
-    badgeClass: 'bg-valid text-white',
-    rowClass: 'bg-cream/55 text-navy',
+    badgeClass: 'border border-safe-border bg-safe-bg text-safe',
+    rowClass: 'border-safe-border/70 bg-safe-bg/50 text-ink',
   },
   RUN_FINISHED: {
     label: 'SELESAI',
-    badgeClass: 'bg-valid text-white',
-    rowClass: 'bg-white text-navy',
+    badgeClass: 'bg-safe text-white',
+    rowClass: 'border-hairline bg-surface text-ink',
   },
   RUN_FAILED: {
     label: 'GAGAL',
-    badgeClass: 'bg-maroon text-white',
-    rowClass: 'bg-danger-tint text-maroon',
+    badgeClass: 'bg-risk text-white',
+    rowClass: 'border-risk-border bg-risk-bg text-risk',
   },
 }
 
@@ -66,23 +66,21 @@ export function TraceEventRow({ event }: TraceEventRowProps) {
   const hasDetail = event.detail && Object.keys(event.detail).length > 0
 
   return (
-    <li
-      className={`rounded-[12px] border border-navy/12 p-4 text-sm ${meta.rowClass}`}
-    >
+    <li className={`rounded-[10px] border p-4 text-sm ${meta.rowClass}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[11px] font-medium ${meta.badgeClass}`}
+            className={`inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 font-mono text-[11px] font-semibold ${meta.badgeClass}`}
           >
             {event.event_type === 'REPLAN' && (
-              <RefreshCw className="size-3 shrink-0" aria-hidden="true" />
+              <RefreshCw className="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             )}
             {event.event_type === 'RUN_FAILED' && (
-              <AlertTriangle className="size-3 shrink-0" aria-hidden="true" />
+              <AlertTriangle className="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             )}
             {(event.event_type === 'PROPOSAL_QUEUED' ||
               event.event_type === 'RUN_FINISHED') && (
-              <CheckCircle2 className="size-3 shrink-0" aria-hidden="true" />
+              <CheckCircle2 className="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             )}
             {meta.label}
           </span>
@@ -90,14 +88,14 @@ export function TraceEventRow({ event }: TraceEventRowProps) {
             #{event.seq} · Langkah {event.step}
           </span>
           {event.tool_name && (
-            <code className="rounded bg-canvas px-2 py-0.5 font-mono text-xs text-navy">
+            <code className="rounded-[6px] bg-subtle px-2 py-0.5 font-mono text-xs text-ink">
               {event.tool_name}
             </code>
           )}
         </div>
         <time
           dateTime={event.timestamp}
-          className="font-mono text-xs tabular-nums text-navy-muted"
+          className="font-mono text-xs tabular-nums text-ink-muted"
         >
           {formatTime(event.timestamp)}
         </time>
@@ -107,10 +105,10 @@ export function TraceEventRow({ event }: TraceEventRowProps) {
 
       {hasDetail && (
         <details className="mt-2.5">
-          <summary className="text-xs font-semibold text-navy underline underline-offset-4">
+          <summary className="text-xs font-semibold text-accent underline underline-offset-4">
             Lihat parameter &amp; hasil ringkas
           </summary>
-          <pre className="mt-2 overflow-x-auto rounded-[10px] bg-navy p-3 font-mono text-xs text-white">
+          <pre className="mt-2 overflow-x-auto rounded-[10px] bg-ink p-3 font-mono text-xs text-white">
             {JSON.stringify(event.detail, null, 2)}
           </pre>
         </details>

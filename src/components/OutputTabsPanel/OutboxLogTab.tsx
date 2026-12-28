@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react'
+import { AlertTriangle, CheckCheck, Clock3, RefreshCw } from 'lucide-react'
 import { retryOutboundMessage } from '../../lib/outputs'
 import type {
   ExecutedOrderAudit,
@@ -13,21 +13,40 @@ interface OutboxLogTabProps {
   onRefreshWorkspace?: () => void
 }
 
-const OUTBOX_BADGE: Record<
+const FRIENDLY_OUTBOX: Record<
   OutboundDeliveryStatus,
   { label: string; className: string }
 > = {
-  SENT: { label: 'SENT', className: 'bg-valid text-white' },
+  SENT: {
+    label: 'Terkirim ke WA',
+    className: 'border border-safe-border bg-safe-bg text-safe',
+  },
   SIMULATOR_LOGGED: {
-    label: 'SIMULATOR_LOGGED',
-    className: 'bg-navy text-cream',
+    label: 'Terkirim (Simulator)',
+    className: 'border border-safe-border bg-safe-bg text-safe',
   },
-  PENDING: { label: 'PENDING', className: 'bg-sky-tint text-navy' },
-  FAILED: { label: 'FAILED', className: 'bg-maroon text-white' },
+  PENDING: {
+    label: 'Menunggu Kirim',
+    className: 'border border-wait-border bg-wait-bg text-wait',
+  },
+  FAILED: {
+    label: 'Gagal Terkirim',
+    className: 'border border-risk-border bg-risk-bg text-risk',
+  },
   NOT_APPLICABLE: {
-    label: 'NOT_APPLICABLE',
-    className: 'border border-navy/20 bg-canvas text-navy-muted',
+    label: 'Tidak Perlu Kirim',
+    className: 'border border-neutral-border bg-neutral-bg text-neutral',
   },
+}
+
+function extractMessageBody(payload: Record<string, unknown>): string {
+  const candidates = ['body', 'text', 'message', 'draft_reply_message']
+  for (const key of candidates) {
+    if (typeof payload[key] === 'string' && payload[key]) {
+      return payload[key] as string
+    }
+  }
+  return 'Pesan balasan tercatat pada sistem.'
 }
 
 export function OutboxLogTab({
@@ -57,7 +76,7 @@ export function OutboxLogTab({
       }))
       setFeedback({
         type: 'success',
-        message: `Pengiriman ulang berhasil diproses (status: ${res.outbound_delivery_status}).`,
+        message: 'Pesan balasan berhasil dikirim ulang.',
       })
       onRefreshWorkspace?.()
     } catch (err) {
@@ -66,7 +85,7 @@ export function OutboxLogTab({
         message:
           err instanceof Error
             ? `Gagal mengirim ulang pesan: ${err.message}`
-            : 'Gagal mengirim ulang pesan keluar.',
+            : 'Gagal mengirim ulang pesan balasan.',
       })
     } finally {
       setRetryingId(null)
@@ -77,92 +96,88 @@ export function OutboxLogTab({
     return (
       <div
         role="status"
-        className="rounded-[16px] border border-navy/14 bg-canvas px-5 py-8 text-center space-y-1.5"
+        className="rounded-[14px] border border-hairline bg-canvas px-6 py-10 text-center space-y-1.5"
       >
-        <p className="text-sm font-semibold text-navy">
-          Belum ada catatan pesan keluar (Outbox)
+        <p className="text-base font-semibold text-ink">
+          Belum ada balasan yang dikirim
         </p>
-        <p className="text-xs leading-relaxed text-navy-muted">
-          Payload balasan Meta WA dan Simulator Web akan tercatat otomatis
-          setelah pemilik mengeksekusi keputusan HITL.
+        <p className="text-sm text-ink-muted">
+          Balasan otomatis ke pembeli akan muncul di sini setelah Anda menyetujui
+          atau menahan pesanan.
         </p>
       </div>
     )
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {feedback && (
         <div
           role={feedback.type === 'error' ? 'alert' : 'status'}
           aria-live="polite"
-          className={`flex items-start gap-2 rounded-[12px] px-3.5 py-2.5 text-xs font-medium ${
+          className={`flex items-start gap-2 rounded-[10px] border px-4 py-3 text-sm font-medium ${
             feedback.type === 'error'
-              ? 'border border-maroon bg-danger-tint text-maroon'
-              : 'border border-valid/30 bg-valid-tint text-valid'
+              ? 'border-risk-border bg-risk-bg text-risk'
+              : 'border-safe-border bg-safe-bg text-safe'
           }`}
         >
           {feedback.type === 'error' ? (
-            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           ) : (
-            <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            <CheckCheck className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           )}
           <span>{feedback.message}</span>
         </div>
       )}
 
-      <ul className="space-y-3">
+      <ul className="space-y-3.5">
         {auditLogs.map((log) => {
           const status = statusOverrides[log.id] ?? log.outbound_delivery_status
-          const badge = OUTBOX_BADGE[status]
+          const badge = FRIENDLY_OUTBOX[status]
           const chat = chatsById.get(log.chat_id)
           const canRetry = status === 'PENDING' || status === 'FAILED'
           const isRetrying = retryingId === log.id
+          const bodyText = extractMessageBody(log.outbound_payload_log)
 
           return (
             <li
               key={log.id}
-              className="rounded-[16px] border border-navy/14 bg-surface p-4 space-y-2.5 text-xs"
+              className="rounded-[16px] border border-hairline bg-surface p-4 sm:p-5 space-y-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="font-semibold text-navy">
-                    {chat?.sender_display_name ?? 'Pelanggan'}{' '}
-                    {chat?.sender_phone_masked && (
-                      <span className="font-mono font-normal text-navy-muted">
-                        ({chat.sender_phone_masked})
-                      </span>
-                    )}
-                  </p>
-                  <p className="font-mono text-[11px] text-navy-muted">
-                    Kanal: {log.outbound_channel}
-                  </p>
-                </div>
+                <p className="text-sm sm:text-base font-bold text-ink">
+                  Ke: {chat?.sender_display_name ?? 'Pembeli'}
+                </p>
                 <span
-                  className={`rounded px-2 py-0.5 font-mono text-[11px] font-medium ${badge.className}`}
+                  className={`inline-flex items-center gap-1 rounded-[6px] px-2.5 py-1 text-xs font-semibold ${badge.className}`}
                 >
-                  {badge.label}
+                  {status === 'SENT' || status === 'SIMULATOR_LOGGED' ? (
+                    <CheckCheck className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                  ) : status === 'FAILED' ? (
+                    <AlertTriangle className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                  ) : (
+                    <Clock3 className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                  )}
+                  <span>{badge.label}</span>
                 </span>
               </div>
 
-              <details>
-                <summary className="font-semibold text-navy underline underline-offset-4">
-                  Lihat payload pesan keluar
-                </summary>
-                <pre className="mt-2 overflow-x-auto rounded-[10px] bg-navy p-3 font-mono text-[11px] text-white">
-                  {JSON.stringify(log.outbound_payload_log, null, 2)}
-                </pre>
-              </details>
+              {/* Friendly chat reply bubble */}
+              <div className="rounded-[14px] rounded-tl-[4px] border border-accent/25 bg-accent-soft/45 px-4 py-3 text-sm leading-relaxed text-ink">
+                {bodyText}
+              </div>
 
               {canRetry && (
                 <button
                   type="button"
                   disabled={retryingId !== null}
                   onClick={() => void handleRetry(log.id)}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-crimson px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-maroon disabled:opacity-65"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-[10px] bg-risk px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-risk-hover disabled:opacity-65"
                 >
-                  <RefreshCw className="size-3.5" aria-hidden="true" />
-                  {isRetrying ? 'Mengirim Ulang...' : 'Kirim Ulang Pesan'}
+                  <RefreshCw className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span>
+                    {isRetrying ? 'Mengirim Ulang...' : 'Kirim Ulang Pesan'}
+                  </span>
                 </button>
               )}
             </li>

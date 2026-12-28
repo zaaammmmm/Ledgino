@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff, KeyRound, ShieldCheck } from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { BrandMark } from '../components/BrandMark'
 import { PublicHeader } from '../components/PublicHeader'
 import { isAuthenticated, setToken } from '../lib/auth'
 import { ApiError, apiFetch } from '../lib/http'
@@ -30,7 +31,7 @@ export function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(
     state?.sessionExpired
-      ? 'Sesi akun demo telah berakhir setelah 24 jam. Silakan masuk kembali untuk melanjutkan pengujian.'
+      ? 'Sesi akun demo telah berakhir setelah 24 jam. Silakan masuk kembali untuk melanjutkan.'
       : null,
   )
 
@@ -38,7 +39,7 @@ export function LoginPage() {
   const errorRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    document.title = 'Masuk | Ledgino'
+    document.title = 'Masuk Akun Demo | Ledgino'
     return () => {
       document.title = 'Ledgino'
     }
@@ -74,7 +75,7 @@ export function LoginPage() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         setErrorMessage(
-          'Email atau kata sandi tidak sesuai. Gunakan kredensial Akun Demo Juri pada petunjuk di bawah atau tekan tombol Isi Otomatis Akun Demo Juri.',
+          'Email atau kata sandi tidak sesuai. Tekan tombol Isi Otomatis Akun Demo Juri di bawah untuk mengisi kredensial resmi.',
         )
       } else if (err instanceof ApiError && err.status === 429) {
         setErrorMessage(err.message)
@@ -92,25 +93,71 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-canvas text-navy flex flex-col">
+    <div className="min-h-dvh bg-canvas text-ink flex flex-col">
       <PublicHeader />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 lg:py-12">
-        <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 items-center px-4 py-8 sm:px-6 lg:py-12">
+        <div className="grid w-full grid-cols-1 overflow-hidden rounded-[14px] border border-hairline bg-surface lg:grid-cols-12">
+          {/* Left visual summary dark panel (#0F2233) */}
+          <aside
+            data-surface="dark"
+            aria-label="Ringkasan Akun Demo"
+            className="flex flex-col justify-between gap-8 bg-night p-6 sm:p-8 text-on-night lg:col-span-5"
+          >
+            <div className="space-y-5">
+              <BrandMark tone="dark" size="sm" />
+              <div className="space-y-2">
+                <h2 className="text-2xl font-bold leading-snug tracking-[-0.02em] text-white">
+                  Masuk ke buku kas dapur Ledgino
+                </h2>
+                <p className="text-sm leading-relaxed text-white/80">
+                  Akses 5 halaman operasional: Beranda, Pesanan, Perlu Dicek,
+                  Stok &amp; Bank, dan Laporan dalam satu sesi pemilik usaha.
+                </p>
+              </div>
+
+              <ul className="space-y-3 border-t border-white/12 pt-5 text-sm text-white/85">
+                <li className="flex items-start gap-2.5">
+                  <ShieldCheck
+                    className="mt-0.5 size-4 shrink-0 text-accent-soft"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span>Sesi HMAC-SHA256 aktif 24 jam di browser.</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <KeyRound
+                    className="mt-0.5 size-4 shrink-0 text-accent-soft"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Batas 10 eksekusi/jam/IP dapat dilepas dengan Kode Akses
+                    Juri di dalam Beranda.
+                  </span>
+                </li>
+              </ul>
+            </div>
+
+            <span className="inline-block w-fit rounded-[6px] bg-white/12 px-2.5 py-1 text-xs font-semibold text-white/90">
+              [DATA SINTETIS DEMO]
+            </span>
+          </aside>
+
+          {/* Right clean white login form */}
           <section
             aria-labelledby="login-heading"
-            className="lg:col-span-6 lg:order-2 rounded-[24px] border border-navy/15 bg-white p-6 sm:p-8 space-y-6"
+            className="p-6 sm:p-8 lg:col-span-7 space-y-6"
           >
-            <header className="space-y-1.5 border-b border-navy/12 pb-4">
+            <header className="space-y-1">
               <h1
                 id="login-heading"
-                className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-navy"
+                className="text-2xl font-bold tracking-[-0.02em] text-ink"
               >
-                Ledgino
+                Masuk Akun Demo Juri
               </h1>
-              <p className="text-sm text-navy-muted leading-relaxed">
-                Meja Kerja Rekonsiliasi Mutasi &amp; Alokasi Kuota Pre-Order
-                UMKM Kuliner
+              <p className="text-sm text-ink-muted">
+                Satu peran pemilik UMKM kuliner tanpa pendaftaran publik.
               </p>
             </header>
 
@@ -119,7 +166,7 @@ export function LoginPage() {
                 ref={errorRef}
                 role="alert"
                 tabIndex={-1}
-                className="rounded-[12px] border border-maroon bg-danger-tint px-4 py-3 text-sm font-medium text-maroon"
+                className="rounded-[10px] border border-risk-border bg-risk-bg px-4 py-3 text-sm font-medium text-risk"
               >
                 {errorMessage}
               </div>
@@ -129,9 +176,9 @@ export function LoginPage() {
               <div className="space-y-1.5">
                 <label
                   htmlFor="login-email"
-                  className="block text-sm font-semibold text-navy"
+                  className="block text-sm font-semibold text-ink"
                 >
-                  Email Pemilik UMKM <span aria-hidden="true">*</span>
+                  Email <span aria-hidden="true">*</span>
                 </label>
                 <input
                   ref={emailRef}
@@ -148,14 +195,14 @@ export function LoginPage() {
                     if (errorMessage) setErrorMessage(null)
                   }}
                   placeholder="demo-juri@ledgino.local"
-                  className="w-full min-h-12 rounded-[12px] border border-navy/25 bg-white px-3.5 py-2.5 text-base text-navy placeholder:text-navy-muted/60"
+                  className="w-full min-h-12 rounded-[10px] border border-input-border bg-surface px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted/60"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label
                   htmlFor="login-password"
-                  className="block text-sm font-semibold text-navy"
+                  className="block text-sm font-semibold text-ink"
                 >
                   Kata Sandi <span aria-hidden="true">*</span>
                 </label>
@@ -172,7 +219,7 @@ export function LoginPage() {
                       setPassword(e.target.value)
                       if (errorMessage) setErrorMessage(null)
                     }}
-                    className="min-w-0 flex-1 min-h-12 rounded-[12px] border border-navy/25 bg-white px-3.5 py-2.5 text-base text-navy"
+                    className="min-w-0 flex-1 min-h-12 rounded-[10px] border border-input-border bg-surface px-3.5 py-2.5 text-base text-ink"
                   />
                   <button
                     type="button"
@@ -183,12 +230,12 @@ export function LoginPage() {
                         ? 'Sembunyikan kata sandi'
                         : 'Tampilkan kata sandi'
                     }
-                    className="inline-flex min-h-12 min-w-32 shrink-0 items-center justify-center gap-1.5 rounded-[12px] border border-navy/25 bg-canvas px-3.5 text-sm font-semibold text-navy transition-colors hover:bg-sky-tint"
+                    className="inline-flex min-h-12 min-w-32 shrink-0 items-center justify-center gap-1.5 rounded-[10px] border border-input-border bg-canvas px-3.5 text-sm font-semibold text-ink transition-colors hover:bg-subtle"
                   >
                     {showPassword ? (
-                      <EyeOff className="size-4 shrink-0" aria-hidden="true" />
+                      <EyeOff className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     ) : (
-                      <Eye className="size-4 shrink-0" aria-hidden="true" />
+                      <Eye className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     )}
                     <span>{showPassword ? 'Sembunyikan' : 'Tampilkan'}</span>
                   </button>
@@ -198,36 +245,33 @@ export function LoginPage() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full min-h-12 rounded-full bg-crimson px-6 py-3 text-base font-semibold text-white transition-colors hover:bg-maroon disabled:opacity-65"
+                className="w-full min-h-12 rounded-full bg-ink px-5 py-3 text-base font-semibold text-white transition-all duration-200 hover:-translate-y-px hover:bg-ink-hover disabled:opacity-65"
               >
-                {isSubmitting ? 'Memproses...' : 'Masuk ke Meja Kerja'}
+                {isSubmitting ? 'Memproses...' : 'Masuk'}
               </button>
 
               <div
                 aria-live="polite"
-                className="min-h-5 text-xs font-medium text-navy-muted"
+                className="min-h-5 text-xs font-medium text-ink-muted"
               >
                 {isSubmitting ? 'Memverifikasi kredensial akun demo...' : ''}
               </div>
             </form>
 
-            <aside
-              aria-label="Informasi Akun Demo Juri"
-              className="rounded-[16px] border border-navy/15 bg-cream p-4 sm:p-5 space-y-3"
-            >
-              <div className="space-y-1 text-xs text-navy-muted">
-                <p className="text-sm font-semibold text-navy">
-                  Akun Demo Juri (Data Sintetis)
+            <div className="rounded-[10px] border border-hairline bg-canvas p-4 space-y-3">
+              <div className="space-y-1 text-xs text-ink-muted">
+                <p className="text-sm font-semibold text-ink">
+                  Kredensial Akun Demo Juri
                 </p>
                 <p>
                   Email:{' '}
-                  <code className="font-mono font-medium text-navy">
+                  <code className="font-mono font-medium text-ink">
                     {DEMO_EMAIL}
                   </code>
                 </p>
                 <p>
                   Sandi:{' '}
-                  <code className="font-mono font-medium text-navy">
+                  <code className="font-mono font-medium text-ink">
                     {DEMO_PASSWORD}
                   </code>
                 </p>
@@ -235,80 +279,21 @@ export function LoginPage() {
               <button
                 type="button"
                 onClick={handleAutoFill}
-                className="w-full min-h-11 rounded-full border border-navy/20 bg-white px-4 py-2 text-sm font-semibold text-navy transition-colors hover:bg-sky-tint"
+                className="w-full min-h-11 rounded-[10px] border border-input-border bg-surface px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-subtle"
               >
                 Isi Otomatis Akun Demo Juri
               </button>
-            </aside>
+            </div>
 
-            <div className="border-t border-navy/12 pt-4 text-center">
+            <div className="border-t border-hairline pt-4 text-center">
               <Link
                 to="/preview"
-                className="inline-flex min-h-11 items-center justify-center px-3 py-2 text-sm font-semibold text-navy underline hover:text-crimson"
+                className="inline-flex min-h-11 items-center justify-center px-3 py-2 text-sm font-semibold text-accent hover:text-accent-hover underline"
               >
-                Buka Tinjauan Karya Baca-Saja (Tanpa Login)
+                Lihat Tinjauan Baca-Saja Tanpa Login (/preview)
               </Link>
             </div>
           </section>
-
-          <aside
-            data-surface="dark"
-            aria-label="Ringkasan Sesi Pengujian Meja Kerja"
-            className="lg:col-span-6 lg:order-1 flex flex-col justify-between gap-8 rounded-[24px] bg-navy p-6 sm:p-8 text-white"
-          >
-            <div className="space-y-5">
-              <h2 className="text-2xl sm:text-3xl font-bold leading-tight tracking-[-0.02em] text-white">
-                Gerbang Uji Dewan Juri &amp; Pemilik UMKM
-              </h2>
-              <p className="text-base leading-relaxed text-cream/90">
-                Masuk memakai Akun Demo Juri untuk membuka Meja Kerja 3-Panel di{' '}
-                <code className="font-mono text-sm text-cream">/dashboard</code>
-                : uji Simulator Inbox Web, pantau penalaran SSE secara langsung,
-                dan eksekusi gerbang HITL.
-              </p>
-
-              <div className="divide-y divide-white/15 border-y border-white/15">
-                <div className="py-4 space-y-1">
-                  <p className="text-sm font-semibold text-white">
-                    Sesi HMAC-SHA256 Berlaku 24 Jam
-                  </p>
-                  <p className="text-sm text-cream/85 leading-relaxed">
-                    Aplikasi menyimpan token di{' '}
-                    <code className="font-mono text-xs text-white">
-                      sessionStorage
-                    </code>{' '}
-                    dan mengarahkan Anda kembali ke halaman ini saat server
-                    mengembalikan{' '}
-                    <code className="font-mono text-xs text-white">
-                      HTTP 401
-                    </code>
-                    .
-                  </p>
-                </div>
-
-                <div className="py-4 space-y-1">
-                  <p className="text-sm font-semibold text-white">
-                    Batas Laju IP &amp; Kode Akses Juri
-                  </p>
-                  <p className="text-sm text-cream/85 leading-relaxed">
-                    Endpoint eksekusi agen dibatasi 10 kali per jam per IP.
-                    Masukkan{' '}
-                    <code className="font-mono text-xs text-white">
-                      JUDGE_ACCESS_CODE
-                    </code>{' '}
-                    dari Dashboard Peserta di meja kerja jika beberapa juri
-                    menguji dari jaringan yang sama.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-2">
-              <span className="inline-block rounded bg-white/15 px-2.5 py-1 text-xs font-semibold text-cream">
-                [DATA SINTETIS DEMO]
-              </span>
-            </div>
-          </aside>
         </div>
       </main>
     </div>

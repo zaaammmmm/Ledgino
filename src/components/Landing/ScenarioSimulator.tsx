@@ -1,6 +1,12 @@
 import { useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock3,
+  RefreshCw,
+} from 'lucide-react'
+import { AnimatedCounter } from '../ui/AnimatedCounter'
 
 type ScenarioId = 'A' | 'B' | 'C'
 const SCENARIO_ORDER: ScenarioId[] = ['A', 'B', 'C']
@@ -12,7 +18,18 @@ interface ScenarioSpec {
   title: string
   initialCondition: string
   replanReason: string
-  steps: Array<{ tool: string; note: string }>
+  quotaTotal: number
+  quotaRequested: number
+  quotaAllocated: number
+  heldBoxes: number
+  receiptSample: {
+    sender: string
+    phoneMasked: string
+    claimedAmount: string
+    refCode: string
+    bankResult: string
+    statusTone: 'risk' | 'safe' | 'info'
+  }
   outcomes: Array<{
     tier: 'HIGH' | 'MEDIUM' | 'VALID'
     badge: string
@@ -23,113 +40,107 @@ interface ScenarioSpec {
 const SCENARIOS: Record<ScenarioId, ScenarioSpec> = {
   A: {
     id: 'A',
-    tabLabel: 'Skenario A: Defisit Semu',
+    tabLabel: 'Defisit Semu',
     slotTag: 'SABTU_PAGI · Kebuli Ayam',
-    title: 'Defisit semu dan penyaringan struk tidak cocok',
+    title: 'Stok 18 box terlihat kurang saat masuk permintaan 25 box',
     initialCondition:
-      'Stok tersisa 18 box, masuk 4 chat dengan total permintaan 25 box (defisit awal 7 box).',
+      'Agen memeriksa mutasi seluruh struk lebih dulu dan menemukan 1 struk (8 box) tanpa catatan kredit bank.',
     replanReason:
-      'Agen tidak langsung menolak pelanggan terakhir. Sistem menjalankan verifikasi mutasi lebih dulu terhadap seluruh struk dan menemukan 1 pesanan 8 box tanpa catatan kredit di bank_mutations.',
-    steps: [
-      {
-        tool: 'check_kitchen_inventory',
-        note: 'Stok SABTU_PAGI: 18 box tersedia.',
-      },
-      {
-        tool: 'inspect_receipt_image',
-        note: 'Ekstrak nominal dan referensi dari cache JSON 4 pesan.',
-      },
-      {
-        tool: 'verify_bank_mutation',
-        note: '3 pesanan (17 box) VERIFIED; 1 pesanan (8 box) UNVERIFIED_MUTATION.',
-      },
-    ],
+      'Penolakan pelanggan ditunda sampai pencocokan bank selesai, sehingga 3 pesanan sah (17 box) terpenuhi penuh.',
+    quotaTotal: 18,
+    quotaRequested: 25,
+    quotaAllocated: 17,
+    heldBoxes: 8,
+    receiptSample: {
+      sender: 'Budi Santoso [SINTETIS]',
+      phoneMasked: '62812****0101',
+      claimedAmount: 'Rp 350.000',
+      refCode: 'TRF-2027-FAKE01',
+      bankResult: 'UNVERIFIED_MUTATION (tidak ada mutasi kredit)',
+      statusTone: 'risk',
+    },
     outcomes: [
       {
         tier: 'HIGH',
-        badge: '[RISIKO TINGGI: SELISIH MUTASI]',
+        badge: 'Risiko Tinggi · Selisih Mutasi',
         detail:
-          'Pesanan 8 box ditahan 1-per-1 untuk verifikasi dan bundel PDF IASC.',
+          'Pesanan 8 box ditahan 1-per-1 untuk verifikasi manual dan bundel PDF IASC.',
       },
       {
         tier: 'VALID',
-        badge: 'ALOKASI VALID · 17 / 18 BOX',
+        badge: 'Cocok · 17 / 18 Box Terisi',
         detail:
-          'Seluruh 3 pelanggan sah terpenuhi tanpa pemotongan kuota (sisa 1 box).',
+          'Semua pelanggan bermutasi valid dialokasikan penuh tanpa pemotongan kuota (sisa 1 box).',
       },
     ],
   },
   B: {
     id: 'B',
-    tabLabel: 'Skenario B: Reschedule Slot',
+    tabLabel: 'Kuota Kurang',
     slotTag: 'MINGGU_PAGI · Dimsum Mentai',
-    title: 'Defisit kuota valid dan fallback slot pengganti',
+    title: 'Seluruh permintaan 20 box valid, melebihi stok 15 box',
     initialCondition:
-      'Stok tersisa 15 box, seluruh pesanan masuk sebesar 20 box memiliki mutasi bank 100% valid.',
+      'Tidak ada struk bermasalah; agen otomatis mencari slot pengganti MINGGU_SORE yang masih punya 12 box.',
     replanReason:
-      'Setelah memastikan tidak ada struk bermasalah, agen memanggil find_fallback_slot_or_menu dan menemukan slot MINGGU_SORE masih memiliki sisa 12 box.',
-    steps: [
-      {
-        tool: 'verify_bank_mutation',
-        note: 'Seluruh 20 box terverifikasi cocok pada mutasi kredit bank.',
-      },
-      {
-        tool: 'find_fallback_slot_or_menu',
-        note: 'Menemukan slot pengganti MINGGU_SORE dengan sisa 12 box.',
-      },
-      {
-        tool: 'propose_reschedule_offer',
-        note: 'Menyiapkan draf penawaran pindah slot untuk 5 box kelebihan kuota.',
-      },
-    ],
+      'Agen mengalokasikan 15 box di slot utama dan menyiapkan tawaran jadwal ulang 5 box untuk disetujui pemilik.',
+    quotaTotal: 15,
+    quotaRequested: 20,
+    quotaAllocated: 15,
+    heldBoxes: 0,
+    receiptSample: {
+      sender: 'Rina Wijaya [SINTETIS]',
+      phoneMasked: '62813****0422',
+      claimedAmount: 'Rp 225.000',
+      refCode: 'TRF-2027-VALID09',
+      bankResult: 'VERIFIED · Diusulkan pindah ke MINGGU_SORE (5 box)',
+      statusTone: 'info',
+    },
     outcomes: [
       {
         tier: 'VALID',
-        badge: 'ALOKASI PENUH · 15 / 15 BOX',
-        detail: '15 box dialokasikan ke slot MINGGU_PAGI lewat persetujuan batch.',
+        badge: 'Alokasi Penuh · 15 / 15 Box',
+        detail: '15 box sah masuk persetujuan batch untuk kloter MINGGU_PAGI.',
       },
       {
         tier: 'MEDIUM',
-        badge: '[PERLU KONFIRMASI KUOTA]',
+        badge: 'Tawaran Jadwal Ulang · 5 Box',
         detail:
-          '5 box diajukan ke slot MINGGU_SORE; pemilik dapat menyunting jumlah atau draf balasan.',
+          'Pemilik dapat mengubah jumlah box atau menyunting pesan penawaran sebelum dikirim.',
       },
     ],
   },
   C: {
     id: 'C',
-    tabLabel: 'Skenario C: Klaim Ulang Struk',
+    tabLabel: 'Klaim Ganda',
     slotTag: 'KLOTER PO · Replay Receipt',
-    title: 'Deteksi klaim ulang kode referensi transfer',
+    title: 'Dua nomor mengirim kode referensi transfer yang sama',
     initialCondition:
-      'Dua nomor pengirim berbeda mengunggah foto bukti bayar dengan kode referensi bank identik.',
+      'Catatan mutasi bank hanya muncul satu kali sehingga klaim kedua otomatis tertahan.',
     replanReason:
-      'Pencocokan SQL menemukan mutasi hanya tercatat satu kali. Sistem memproses pengirim pertama seperti biasa dan menahan pengirim kedua sebagai DUPLICATE_CLAIM di gerbang risiko tinggi.',
-    steps: [
-      {
-        tool: 'inspect_receipt_image',
-        note: 'Dua pesan menghasilkan kode referensi transfer yang identik.',
-      },
-      {
-        tool: 'verify_bank_mutation',
-        note: 'Pengirim 1: VERIFIED; Pengirim 2: DUPLICATE_CLAIM.',
-      },
-      {
-        tool: 'propose_fraud_hold_and_report',
-        note: 'Menahan klaim kedua secara individual tanpa mengunci stok ganda.',
-      },
-    ],
+      'Pengirim pertama tetap diproses normal; klaim ulang pengirim kedua masuk gerbang risiko tinggi.',
+    quotaTotal: 18,
+    quotaRequested: 14,
+    quotaAllocated: 9,
+    heldBoxes: 5,
+    receiptSample: {
+      sender: 'Nomor Kedua [SINTETIS]',
+      phoneMasked: '62857****0884',
+      claimedAmount: 'Rp 210.000',
+      refCode: 'TRF-2027-DUP03',
+      bankResult: 'DUPLICATE_CLAIM (sudah diklaim pesanan lebih dulu)',
+      statusTone: 'risk',
+    },
     outcomes: [
       {
         tier: 'VALID',
-        badge: 'PENGIRIM SAH · TERALOKASI',
-        detail: 'Klaim pertama yang sah diteruskan ke persetujuan alokasi.',
+        badge: 'Pengirim Pertama · Sah',
+        detail: 'Klaim pertama diteruskan ke persetujuan alokasi kuota.',
       },
       {
         tier: 'HIGH',
-        badge: '[RISIKO TINGGI: SELISIH MUTASI]',
+        badge: 'Risiko Tinggi · Klaim Ganda',
         detail:
-          'Klaim pengganda ditahan 1-per-1 dengan bukti DUPLICATE_CLAIM.',
+          'Klaim kedua ditahan 1-per-1 agar satu transfer tidak memotong stok dua kali.',
       },
     ],
   },
@@ -143,6 +154,14 @@ export function ScenarioSimulator() {
     C: null,
   })
   const scenario = SCENARIOS[selected]
+  const fillPercent = Math.min(
+    100,
+    Math.round((scenario.quotaAllocated / scenario.quotaTotal) * 100),
+  )
+  const remainingBoxes = Math.max(
+    0,
+    scenario.quotaTotal - scenario.quotaAllocated,
+  )
 
   function handleTabKeyDown(
     event: KeyboardEvent<HTMLButtonElement>,
@@ -168,11 +187,11 @@ export function ScenarioSimulator() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div
         role="tablist"
-        aria-label="Pilih skenario simulasi Adaptive Re-Planning"
-        className="flex flex-wrap gap-2"
+        aria-label="Pilih skenario contoh rekonsiliasi"
+        className="inline-flex flex-wrap gap-2 rounded-[14px] border border-hairline bg-surface p-1.5"
       >
         {SCENARIO_ORDER.map((id, index) => {
           const item = SCENARIOS[id]
@@ -191,10 +210,10 @@ export function ScenarioSimulator() {
               id={`scenario-tab-${id}`}
               onClick={() => setSelected(id)}
               onKeyDown={(e) => handleTabKeyDown(e, index)}
-              className={`min-h-11 rounded-full px-5 py-2.5 text-sm font-semibold transition-colors ${
+              className={`min-h-11 rounded-[10px] px-4 py-2 text-sm font-semibold transition-colors duration-150 ${
                 isActive
-                  ? 'bg-cream text-navy'
-                  : 'border border-white/25 bg-navy-soft text-white hover:bg-white/15'
+                  ? 'bg-accent text-white'
+                  : 'text-ink-muted hover:bg-subtle hover:text-ink'
               }`}
             >
               {item.tabLabel}
@@ -204,95 +223,147 @@ export function ScenarioSimulator() {
       </div>
 
       <div
+        key={scenario.id}
         role="tabpanel"
         id={`scenario-panel-${scenario.id}`}
         aria-labelledby={`scenario-tab-${scenario.id}`}
-        className="overflow-hidden rounded-[24px] bg-cream text-navy"
+        className="animate-tab-swap overflow-hidden rounded-[14px] border border-hairline bg-surface"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-navy/14 px-6 py-5 sm:px-8">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline px-6 py-5">
           <div className="space-y-1">
-            <h3 className="text-lg sm:text-xl font-bold text-navy">
-              {scenario.title}
-            </h3>
-            <p className="text-sm text-navy-muted">
-              {scenario.initialCondition}
-            </p>
+            <h3 className="text-lg font-semibold text-ink">{scenario.title}</h3>
+            <p className="text-sm text-ink-muted">{scenario.initialCondition}</p>
           </div>
-          <span className="rounded bg-navy px-2.5 py-1 text-xs font-semibold text-cream">
+          <span className="rounded-[6px] border border-hairline bg-subtle px-2.5 py-1 text-xs font-semibold text-ink">
             {scenario.slotTag}
           </span>
         </div>
 
-        <div className="border-b border-sky/45 bg-sky-tint px-6 py-4 sm:px-8 text-sm text-navy">
-          <p className="inline-flex items-center gap-2 font-semibold">
-            <RefreshCw className="size-4 shrink-0 text-navy" aria-hidden="true" />
-            Perubahan Rencana Adaptif (Adaptive Re-Planning)
-          </p>
-          <p className="mt-1 leading-relaxed">{scenario.replanReason}</p>
+        {/* Quota bar visual */}
+        <div className="border-b border-hairline bg-canvas px-6 py-5 space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 tabular-nums">
+            <p className="text-sm font-semibold text-ink">
+              Kapasitas Kuota Dapur:{' '}
+              <AnimatedCounter value={scenario.quotaAllocated} /> /{' '}
+              {scenario.quotaTotal} box teralokasi
+            </p>
+            <p className="text-xs font-semibold text-ink-muted">
+              Permintaan awal {scenario.quotaRequested} box · Sisa{' '}
+              <AnimatedCounter value={remainingBoxes} className="text-safe" />{' '}
+              box
+            </p>
+          </div>
+          <div className="h-3 w-full overflow-hidden rounded-full bg-subtle">
+            <div
+              className="h-full rounded-full bg-accent transition-[width] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+              style={{ width: `${fillPercent}%` }}
+            />
+          </div>
+          <div className="flex items-start gap-2 rounded-[10px] border border-info-border bg-info-bg px-3.5 py-2.5 text-sm text-info">
+            <RefreshCw
+              className="mt-0.5 size-4 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <p>{scenario.replanReason}</p>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 divide-y divide-navy/14 bg-surface lg:grid-cols-12 lg:divide-y-0 lg:divide-x">
-          <div className="space-y-3 p-6 sm:p-8 lg:col-span-6">
-            <h4 className="text-sm font-semibold text-navy">
-              Urutan pemanggilan tool
-            </h4>
-            <ol className="space-y-3">
-              {scenario.steps.map((step, index) => (
-                <li
-                  key={step.tool}
-                  className="flex items-start gap-3 text-sm text-navy"
+        {/* Side-by-side receipt sample & HITL outcomes */}
+        <div className="grid grid-cols-1 divide-y divide-hairline lg:grid-cols-12 lg:divide-y-0 lg:divide-x">
+          <div className="p-6 lg:col-span-6 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-sm font-semibold text-ink">
+                Cuplikan Pencocokan Struk vs Bank
+              </h4>
+              <span className="rounded-[6px] bg-subtle px-2 py-0.5 text-xs font-semibold text-ink-muted">
+                [DATA SINTETIS DEMO]
+              </span>
+            </div>
+
+            <dl className="space-y-2.5 rounded-[10px] border border-hairline bg-canvas p-4 text-sm">
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="text-ink-muted">Pengirim</dt>
+                <dd className="font-semibold text-ink text-right">
+                  {scenario.receiptSample.sender}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="text-ink-muted">Nomor</dt>
+                <dd className="font-mono text-xs text-ink">
+                  {scenario.receiptSample.phoneMasked}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="text-ink-muted">Klaim Struk</dt>
+                <dd className="font-semibold tabular-nums text-ink">
+                  {scenario.receiptSample.claimedAmount}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="text-ink-muted">Kode Referensi</dt>
+                <dd className="font-mono text-xs text-ink">
+                  {scenario.receiptSample.refCode}
+                </dd>
+              </div>
+              <div className="border-t border-hairline pt-2.5">
+                <dt className="text-xs font-semibold text-ink-muted">
+                  Hasil Pencocokan Bank
+                </dt>
+                <dd
+                  className={`mt-1 text-xs font-semibold ${
+                    scenario.receiptSample.statusTone === 'risk'
+                      ? 'text-risk'
+                      : scenario.receiptSample.statusTone === 'info'
+                        ? 'text-info'
+                        : 'text-safe'
+                  }`}
                 >
-                  <span className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded border border-navy/14 bg-canvas font-mono text-xs font-medium tabular-nums">
-                    {index + 1}
-                  </span>
-                  <div className="min-w-0 space-y-0.5">
-                    <p className="font-mono text-xs font-medium text-navy">
-                      {step.tool}
-                    </p>
-                    <p className="text-sm text-navy-muted">{step.note}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
+                  {scenario.receiptSample.bankResult}
+                </dd>
+              </div>
+            </dl>
           </div>
 
-          <div className="space-y-3 bg-canvas/70 p-6 sm:p-8 lg:col-span-6">
-            <h4 className="text-sm font-semibold text-navy">
-              Luaran antrean persetujuan (HITL)
+          <div className="p-6 lg:col-span-6 space-y-3">
+            <h4 className="text-sm font-semibold text-ink">
+              Keputusan Siap Disetujui Pemilik
             </h4>
             <div className="space-y-3">
               {scenario.outcomes.map((outcome) => (
                 <div
                   key={outcome.badge}
-                  className={`rounded-[12px] p-4 text-sm ${
+                  className={`rounded-[10px] border p-4 text-sm ${
                     outcome.tier === 'HIGH'
-                      ? 'bg-maroon text-white'
+                      ? 'border-risk-border bg-risk-bg text-risk'
                       : outcome.tier === 'MEDIUM'
-                        ? 'border border-sky/50 bg-sky-tint text-navy'
-                        : 'border border-valid/30 bg-surface text-navy'
+                        ? 'border-wait-border bg-wait-bg text-wait'
+                        : 'border-safe-border bg-safe-bg text-safe'
                   }`}
                 >
                   <p className="inline-flex items-center gap-1.5 text-xs font-semibold">
                     {outcome.tier === 'HIGH' ? (
                       <AlertTriangle
-                        className="size-3.5 shrink-0"
+                        className="size-4 shrink-0"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    ) : outcome.tier === 'MEDIUM' ? (
+                      <Clock3
+                        className="size-4 shrink-0"
+                        strokeWidth={1.75}
                         aria-hidden="true"
                       />
                     ) : (
                       <CheckCircle2
-                        className={`size-3.5 shrink-0 ${
-                          outcome.tier === 'VALID' ? 'text-valid' : 'text-navy'
-                        }`}
+                        className="size-4 shrink-0"
+                        strokeWidth={1.75}
                         aria-hidden="true"
                       />
                     )}
-                    {outcome.badge}
+                    <span>{outcome.badge}</span>
                   </p>
-                  <p
-                    className={`mt-1 leading-relaxed ${
-                      outcome.tier === 'HIGH' ? 'text-cream' : 'text-navy-muted'
-                    }`}
-                  >
+                  <p className="mt-1.5 text-sm leading-relaxed text-ink">
                     {outcome.detail}
                   </p>
                 </div>

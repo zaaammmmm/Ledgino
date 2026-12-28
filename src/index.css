@@ -1,54 +1,130 @@
 @import "tailwindcss";
 
-:root {
-  --canvas: #f8f9fa;
-  --cream: #fef1d5;
-  --surface: #ffffff;
-  --ink: #0c324a;
-  --ink-soft: #14415e;
-  --slate: #355872;
-  --sky: #679cbc;
-  --sky-soft: #ebf3f8;
-  --accent-primary: #c11720;
-  --accent-primary-hover: #7a070b;
-  --danger: #7a070b;
-  --danger-dark: #5b0508;
-  --danger-soft: #fdf2f2;
-  --success: #166534;
-  --success-soft: #ecfdf3;
-  --border: rgba(12, 50, 74, 0.14);
+@custom-variant dark (&:is(.dark *));
 
-  --font-head: "Poppins", system-ui, -apple-system, sans-serif;
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-code: "DM Mono", ui-monospace, Consolas, monospace;
+:root {
+  /* Wayfarer Core Palette (Alabaster, Slate Ink, Trust Blue, Crimson Alert) */
+  --bg-canvas: #f4f6f8;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --ink-primary: #0f172a;
+  --ink-hover: #020617;
+  --ink-secondary: #475569;
+  --surface-night: #0b1220;
+  --surface-photo-card: #1e293b;
+  --on-night: #f8fafc;
+  --on-night-variant: #94a3b8;
+  --border-hairline: rgba(15, 23, 42, 0.12);
+  --border-input: rgba(15, 23, 42, 0.2);
+
+  /* Single Brand Accent: Trust Blue (light) / Sky Lit (dark) */
+  --accent: #0369a1;
+  --accent-hover: #075985;
+  --accent-soft: #e0f2fe;
+  --focus-dark: #7dd3fc;
+
+  /* Semantic Status Tokens (WCAG AA Verified) */
+  --status-safe-fg: #166534;
+  --status-safe-bg: #f0fdf4;
+  --status-safe-border: #86efac;
+
+  --status-wait-fg: #92400e;
+  --status-wait-bg: #fffbeb;
+  --status-wait-border: #fcd34d;
+
+  --status-risk-fg: #b91c1c;
+  --status-risk-hover: #991b1b;
+  --status-risk-bg: #fef2f2;
+  --status-risk-border: #fca5a5;
+
+  --status-info-fg: #0369a1;
+  --status-info-bg: #f0f9ff;
+  --status-info-border: #7dd3fc;
+
+  --status-neutral-fg: #475569;
+  --status-neutral-bg: #f1f5f9;
+  --status-neutral-border: #cbd5e1;
+
+  /* Wayfarer Typography: Inter (UI, Headlines, Tabular Figures) + Lora (Body Reading) */
+  --font-head: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-reading: "Lora", Georgia, serif;
+  --font-code: "JetBrains Mono", ui-monospace, monospace;
 }
 
 @theme {
   --font-display: var(--font-head);
-  --font-sans: var(--font-sans);
+  --font-sans: var(--font-body);
+  --font-serif: var(--font-reading);
   --font-mono: var(--font-code);
 
-  --color-canvas: var(--canvas);
-  --color-surface: var(--surface);
-  --color-cream: var(--cream);
-  --color-navy: var(--ink);
-  --color-navy-soft: var(--ink-soft);
-  --color-navy-muted: var(--slate);
-  --color-sky: var(--sky);
-  --color-sky-tint: var(--sky-soft);
-  --color-crimson: var(--accent-primary);
-  --color-maroon: var(--danger);
-  --color-maroon-dark: var(--danger-dark);
-  --color-danger-tint: var(--danger-soft);
-  --color-valid: var(--success);
-  --color-valid-tint: var(--success-soft);
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-subtle: var(--bg-subtle);
+  --color-ink: var(--ink-primary);
+  --color-ink-hover: var(--ink-hover);
+  --color-ink-muted: var(--ink-secondary);
+  --color-night: var(--surface-night);
+  --color-night-card: var(--surface-photo-card);
+  --color-on-night: var(--on-night);
+  --color-on-night-muted: var(--on-night-variant);
+  --color-hairline: var(--border-hairline);
+  --color-input-border: var(--border-input);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-focus-dark: var(--focus-dark);
+
+  --color-safe: var(--status-safe-fg);
+  --color-safe-bg: var(--status-safe-bg);
+  --color-safe-border: var(--status-safe-border);
+
+  --color-wait: var(--status-wait-fg);
+  --color-wait-bg: var(--status-wait-bg);
+  --color-wait-border: var(--status-wait-border);
+
+  --color-risk: var(--status-risk-fg);
+  --color-risk-hover: var(--status-risk-hover);
+  --color-risk-bg: var(--status-risk-bg);
+  --color-risk-border: var(--status-risk-border);
+
+  --color-info: var(--status-info-fg);
+  --color-info-bg: var(--status-info-bg);
+  --color-info-border: var(--status-info-border);
+
+  --color-neutral: var(--status-neutral-fg);
+  --color-neutral-bg: var(--status-neutral-bg);
+  --color-neutral-border: var(--status-neutral-border);
+
+  /* shadcn / prompt-kit semantic aliases mapped to Wayfarer */
+  --color-background: var(--bg-surface);
+  --color-foreground: var(--ink-primary);
+  --color-card: var(--bg-surface);
+  --color-card-foreground: var(--ink-primary);
+  --color-popover: var(--surface-night);
+  --color-popover-foreground: var(--on-night);
+  --color-primary: var(--ink-primary);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: var(--bg-subtle);
+  --color-secondary-foreground: var(--ink-primary);
+  --color-muted: var(--bg-subtle);
+  --color-muted-foreground: var(--ink-secondary);
+  --color-accent-foreground: #ffffff;
+  --color-destructive: var(--status-risk-fg);
+  --color-border: var(--border-hairline);
+  --color-input: var(--border-input);
+  --color-ring: var(--ink-primary);
+
+  --shadow-modal: 0 20px 50px rgba(15, 23, 42, 0.16);
 }
 
 @layer base {
   html {
-    background-color: var(--canvas);
-    color: var(--ink);
-    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    font-family: var(--font-body);
+    font-feature-settings: "cv05" 1, "cv11" 1;
+    scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -56,6 +132,16 @@
   h2,
   h3 {
     font-family: var(--font-head);
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1, "cv05" 1, "cv11" 1;
   }
 
   a[href],
@@ -73,8 +159,8 @@
   }
 
   ::selection {
-    background-color: var(--ink);
-    color: var(--cream);
+    background-color: var(--accent-soft);
+    color: var(--ink-primary);
   }
 
   a {
@@ -82,18 +168,112 @@
   }
 }
 
+/* Wayfarer double focus ring */
 :focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--ink-primary);
 }
 
 [data-surface="dark"] :focus-visible {
-  outline-color: var(--cream);
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 2px var(--surface-night), 0 0 0 4px var(--focus-dark);
+}
+
+/* Wayfarer 4-point star ornament */
+.wayfarer-star {
+  display: inline-block;
+  flex-shrink: 0;
+  clip-path: polygon(
+    50% 0%,
+    61% 39%,
+    100% 50%,
+    61% 61%,
+    50% 100%,
+    39% 61%,
+    0% 50%,
+    39% 39%
+  );
+}
+
+@keyframes ledger-fade-in {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ledger-panel-swap {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ledger-modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-page-enter {
+  animation: ledger-fade-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-tab-swap {
+  animation: ledger-panel-swap 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-modal-in {
+  animation: ledger-modal-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.reveal-section {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 450ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 450ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal-section[data-visible="true"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.svg-draw-line {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  transition: stroke-dashoffset 650ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-visible="true"] .svg-draw-line,
+.svg-draw-line[data-drawn="true"] {
+  stroke-dashoffset: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .reveal-section {
+    opacity: 1;
+    transform: none;
+  }
+
+  .svg-draw-line {
+    stroke-dashoffset: 0;
   }
 
   *,
