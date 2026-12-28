@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { FileWarning, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import { AnimatedCounter } from '../ui/AnimatedCounter'
+import { SectionBadge } from './shared/SectionBadge'
 
 const TOTAL_QUOTA = 18
 
@@ -21,13 +22,7 @@ export function VerificationGateSection() {
         {/* Header split: thesis left + sharp impact toggle right */}
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div className="max-w-2xl space-y-3">
-            <p className="inline-flex items-center gap-2 bg-ink px-2.5 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-white">
-              <span
-                aria-hidden="true"
-                className="inline-block size-1.5 shrink-0 bg-[#38bdf8]"
-              />
-              <span>Alur Verifikasi</span>
-            </p>
+            <SectionBadge label="Alur Verifikasi" />
             <h2
               id="gate-heading"
               className="font-display text-[clamp(1.75rem,3.2vw,2.65rem)] font-medium leading-[1.1] tracking-[-0.03em] text-ink"

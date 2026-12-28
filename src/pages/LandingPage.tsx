@@ -2,9 +2,10 @@ import { useEffect } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { AgentPrinciplesSection } from '../components/Landing/AgentPrinciplesSection'
-import { LedginoHero } from '../components/Landing/LedginoHero'
-import { ProblemSection } from '../components/Landing/ProblemSection'
+import { LedginoHero } from '../components/Landing/hero/LedginoHero'
+import { ProblemSection } from '../components/Landing/problem/ProblemSection'
 import { ScenarioSimulator } from '../components/Landing/ScenarioSimulator'
+import { SectionBadge } from '../components/Landing/shared/SectionBadge'
 import { VerificationGateSection } from '../components/Landing/VerificationGateSection'
 import { PublicHeader } from '../components/PublicHeader'
 
@@ -38,13 +39,7 @@ export function LandingPage() {
         >
           <div className="mx-auto max-w-[1440px] space-y-8 px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl space-y-3">
-              <p className="inline-flex items-center gap-2 bg-ink px-2.5 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-white">
-                <span
-                  aria-hidden="true"
-                  className="inline-block size-1.5 shrink-0 bg-[#38bdf8]"
-                />
-                <span>Cara Kerja</span>
-              </p>
+              <SectionBadge label="Cara Kerja" />
               <h2
                 id="workbench-heading"
                 className="font-display text-[clamp(1.75rem,3.2vw,2.65rem)] font-medium leading-[1.1] tracking-[-0.03em] text-ink"

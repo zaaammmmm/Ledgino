@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { driveSection, easeOutCubic, range } from '../../lib/scrollEngine'
+import { SectionBadge } from './shared/SectionBadge'
 
 const PRINCIPLE_SENTENCES = [
   'Setiap bukti transfer dicocokkan ke mutasi bank sebelum menyentuh kuota dapur.',
@@ -44,16 +45,10 @@ export function AgentPrinciplesSection() {
     >
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         <div className="max-w-[44rem] lg:max-w-[64rem]">
-          <p
+          <SectionBadge
             id="prinsip-agen-label"
-            className="inline-flex items-center gap-2 bg-ink px-2.5 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-white"
-          >
-            <span
-              aria-hidden="true"
-              className="inline-block size-1.5 shrink-0 bg-[#38bdf8]"
-            />
-            <span>Cara Agen Ledgino Bekerja</span>
-          </p>
+            label="Cara Agen Ledgino Bekerja"
+          />
 
           <p className="mt-4 font-display text-[clamp(1.45rem,2.6vw,2.25rem)] font-normal leading-[1.24] tracking-[-0.025em] text-ink">
             {PRINCIPLE_SENTENCES.map((sentence, idx) => (
