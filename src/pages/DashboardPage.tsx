@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
@@ -6,12 +6,14 @@ import {
   ChevronDown,
   KeyRound,
   RotateCcw,
+  ShieldAlert,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { AgentTracePanel } from '../components/AgentTracePanel/AgentTracePanel'
-import { AmbientLedgerOrb3D } from '../components/DashboardBento/AmbientLedgerOrb3D'
+import { formatIdr } from '../components/DashboardBento/helpers'
+import { KitchenClayDiorama3D } from '../components/DashboardBento/KitchenClayDiorama3D'
 import { OrderFlowBoard } from '../components/DashboardBento/OrderFlowBoard'
-import { QuotaVisualBoard } from '../components/DashboardBento/QuotaVisualBoard'
+import { QuotaRadialBoard } from '../components/DashboardBento/QuotaRadialBoard'
 import { useWorkspace } from '../context/workspace-context'
 import type { ScenarioTag } from '../types/api'
 
@@ -53,8 +55,8 @@ export function DashboardPage() {
     }
   }, [])
 
-  const chats = workspace?.chats ?? []
-  const stocks = workspace?.stocks ?? []
+  const chats = useMemo(() => workspace?.chats ?? [], [workspace?.chats])
+  const stocks = useMemo(() => workspace?.stocks ?? [], [workspace?.stocks])
   const pendingApprovals = workspace?.pending_approvals ?? []
   const latestRun = workspace?.latest_run ?? null
 
@@ -65,23 +67,25 @@ export function DashboardPage() {
   const highRiskCount = pendingApprovals.filter(
     (p) => p.approval_status === 'PENDING' && p.risk_level === 'HIGH',
   ).length
+  const heldRupiah = useMemo(
+    () =>
+      chats
+        .filter((c) => c.processing_status === 'HOLD_VERIFICATION')
+        .reduce(
+          (sum, c) =>
+            sum + (c.extracted_receipt_cache?.claimed_amount_idr ?? 0),
+          0,
+        ),
+    [chats],
+  )
+
   const remainingQuota = stocks.reduce((sum, s) => sum + s.quota_remaining, 0)
   const totalQuota = stocks.reduce((sum, s) => sum + s.quota_total, 0)
-  const allocatedQuota = Math.max(0, totalQuota - remainingQuota)
-  const fillRatio = totalQuota > 0 ? allocatedQuota / totalQuota : 0
+  const fillRatio =
+    totalQuota > 0 ? Math.max(0, totalQuota - remainingQuota) / totalQuota : 0
 
   function handleSaveJudgeCode() {
     saveJudgeCode(judgeCodeDraft)
-  }
-
-  function handleQuickAction(scenario: ScenarioTag, prompt: string) {
-    setSelectedScenario(scenario)
-    setGoalPrompt(prompt)
-    if (isMockMode) {
-      void resetScenario(scenario).then(() => runAgent(prompt))
-      return
-    }
-    void runAgent(prompt)
   }
 
   return (
@@ -199,77 +203,98 @@ export function DashboardPage() {
         </div>
       )}
 
-      {/* 1. Wayfarer Editorial Hero + Real-Time Ambient 3D Sculpture */}
+      {/* 1. Priority-First Hero + Real-Time 3D Matte-Clay Kitchen Diorama */}
       <section
         aria-label="Ringkasan Dapur Hari Ini"
-        className="grid grid-cols-1 items-center gap-6 border-b border-hairline pb-7 lg:grid-cols-12"
+        className="grid grid-cols-1 items-center gap-6 border-b border-hairline pb-7 lg:grid-cols-12 text-left"
       >
-        <div className="space-y-5 lg:col-span-7">
-          <div className="space-y-2.5">
+        <div className="space-y-5 lg:col-span-6">
+          <div className="space-y-2">
             <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-ink">
-              <span className="wayfarer-star size-3 bg-accent" aria-hidden="true" />
+              <span className="h-[2px] w-4 bg-accent" aria-hidden="true" />
               <span className="text-accent">00</span>
-              <span>Buku Kas Dapur Harian</span>
+              <span>Buku Kas PO Harian</span>
             </p>
-            <h1 className="font-sans text-[clamp(2rem,4vw,3.15rem)] font-bold leading-[1.04] tracking-[-0.03em] text-ink text-balance">
+            <h1 className="font-sans text-[clamp(2rem,3.6vw,2.85rem)] font-bold leading-[1.06] tracking-[-0.03em] text-ink text-balance">
               Halo, Ibu Sari.
             </h1>
-            <p className="max-w-[46ch] text-base font-medium leading-relaxed text-ink-muted">
-              {highRiskCount > 0
-                ? `${highRiskCount} struk bermasalah sudah ditahan otomatis. Sisa ${remainingQuota} box dari ${totalQuota} kuota loyang hari ini aman.`
-                : `Semua pesanan terpantau aman. Tersisa ${remainingQuota} box kosong dari total ${totalQuota} kuota dapur hari ini.`}
+            <p className="max-w-[46ch] text-sm sm:text-base font-medium leading-relaxed text-ink-muted">
+              Sisa <strong className="text-ink tabular-nums">{remainingQuota} box</strong> kosong dari total{' '}
+              <strong className="text-ink tabular-nums">{totalQuota} kuota loyang</strong> hari ini.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 pt-1">
-            <Link
-              to={pendingCount > 0 ? '/persetujuan' : '/pesanan'}
-              className={`inline-flex min-h-12 items-center gap-2.5 rounded-full px-6 py-2.5 text-sm font-semibold text-white transition-transform duration-200 hover:-translate-y-0.5 no-underline ${
+          {/* Highlighted Sensitive Alert Card */}
+          {pendingCount > 0 ? (
+            <div
+              className={`rounded-[18px] border p-4 sm:p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between ${
                 highRiskCount > 0
-                  ? 'bg-risk hover:bg-risk-hover'
-                  : 'bg-ink hover:bg-ink-hover'
+                  ? 'border-risk-border bg-risk-bg'
+                  : 'border-wait-border bg-wait-bg'
               }`}
             >
-              <span>
-                {pendingCount > 0
-                  ? `Periksa ${pendingCount} Pesanan`
-                  : 'Buka Daftar Pesanan'}
-              </span>
-              <ArrowRight className="size-4" strokeWidth={1.8} aria-hidden="true" />
-            </Link>
+              <div className="flex items-start gap-3">
+                <ShieldAlert
+                  className={`mt-0.5 size-5 shrink-0 ${
+                    highRiskCount > 0 ? 'text-risk' : 'text-wait'
+                  }`}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+                <div className="space-y-0.5">
+                  <p
+                    className={`text-sm font-bold ${
+                      highRiskCount > 0 ? 'text-risk' : 'text-wait'
+                    }`}
+                  >
+                    {highRiskCount > 0
+                      ? `Perlu Tindakan: ${highRiskCount} Struk Bermasalah Ditahan`
+                      : `${pendingCount} Pesanan Menunggu Persetujuan Anda`}
+                  </p>
+                  <p className="text-xs font-medium text-ink-muted leading-relaxed">
+                    {heldRupiah > 0
+                      ? `Nominal ${formatIdr(heldRupiah)} tidak cocok mutasi bank dan belum memotong kuota loyang.`
+                      : 'Tinjau bukti transfer dan kuota loyang sebelum dimasak.'}
+                  </p>
+                </div>
+              </div>
 
-            <span className="inline-flex items-center gap-2 text-xs font-semibold text-ink-muted">
-              <span
-                className={`size-2 rounded-full ${
-                  isAgentBusy
-                    ? 'bg-accent animate-pulse'
-                    : highRiskCount > 0
-                      ? 'bg-risk'
-                      : 'bg-safe'
-                }`}
-                aria-hidden="true"
-              />
-              {isAgentBusy
-                ? 'Asisten sedang memeriksa mutasi...'
-                : highRiskCount > 0
-                  ? 'Perlindungan struk aktif'
-                  : 'Sistem sinkron real-time'}
-            </span>
-          </div>
+              <Link
+                to="/persetujuan"
+                className="inline-flex min-h-12 w-full sm:w-auto shrink-0 items-center justify-center gap-2 rounded-full bg-ink px-6 py-2.5 text-sm font-semibold text-white transition-transform duration-200 hover:-translate-y-0.5 hover:bg-ink-hover no-underline whitespace-nowrap"
+              >
+                <span>Putuskan ({pendingCount})</span>
+                <ArrowRight className="size-4" strokeWidth={2} aria-hidden="true" />
+              </Link>
+            </div>
+          ) : (
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-1">
+              <Link
+                to="/pesanan"
+                className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-2.5 rounded-full bg-ink px-6 py-2.5 text-sm font-semibold text-white transition-transform duration-200 hover:-translate-y-0.5 hover:bg-ink-hover no-underline whitespace-nowrap"
+              >
+                <span>Buka Daftar Pesanan</span>
+                <ArrowRight className="size-4" strokeWidth={2} aria-hidden="true" />
+              </Link>
+              <span className="inline-flex items-center gap-2 text-xs font-semibold text-safe">
+                <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+                Semua bukti transfer hari ini cocok mutasi bank
+              </span>
+            </div>
+          )}
         </div>
 
-        {/* Real-Time Ambient Three.js Sculpture (Decorative, reacts to live quota/status/cursor) */}
-        <div className="lg:col-span-5">
-          <AmbientLedgerOrb3D
+        {/* Isometric 3D Matte-Clay UMKM Kitchen Diorama */}
+        <div className="lg:col-span-6">
+          <KitchenClayDiorama3D
             fillRatio={fillRatio}
             isBusy={isAgentBusy}
-            hasRisk={highRiskCount > 0}
           />
         </div>
       </section>
 
-      {/* 2. Visual Data Instruments: Slot Loyang Matrix + Cashflow Safety Bar */}
-      <QuotaVisualBoard
+      {/* 2. Concentric Radial Quota Dial + Interactive Cashflow Split Donut */}
+      <QuotaRadialBoard
         stocks={stocks}
         selectedSlotId={selectedSlotId}
         onSelectSlot={setSelectedSlotId}
@@ -277,7 +302,7 @@ export function DashboardPage() {
         pendingApprovals={pendingApprovals}
       />
 
-      {/* 3. Unified GSAP 3-Column Order Flow Board */}
+      {/* 3. Clear 1-Click Assistant + Priority-First Order Decisions */}
       <OrderFlowBoard
         run={latestRun}
         chats={chats}
@@ -286,7 +311,6 @@ export function DashboardPage() {
         onGoalPromptChange={setGoalPrompt}
         isStarting={isRunningAgent}
         onRunPrompt={(prompt) => void runAgent(prompt)}
-        onSelectQuickAction={handleQuickAction}
         onReloadWorkspace={refreshWorkspace}
       />
 

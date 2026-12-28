@@ -5,6 +5,7 @@ import {
   Routes,
 } from 'react-router-dom'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { DevCommentOverlay } from './components/DevCommentOverlay'
 import { AppShell } from './components/Layout/AppShell'
 import { ApprovalsPage } from './pages/ApprovalsPage'
 import { DashboardPage } from './pages/DashboardPage'
@@ -37,6 +38,7 @@ function App() {
     <TooltipProvider>
       <BrowserRouter>
         <AppRoutes />
+        {import.meta.env.DEV && <DevCommentOverlay />}
       </BrowserRouter>
     </TooltipProvider>
   )
