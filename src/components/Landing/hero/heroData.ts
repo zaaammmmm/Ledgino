@@ -446,10 +446,10 @@ export const INTAKE_FLOW_DY = Math.round((INTAKE_END_U - INTAKE_START_U) * UY * 
 
 export const INTAKE_CUBES = [
   { top: '#ffffff', left: '#cbd5e1', right: '#94a3b8', delay: 0 },
-  { top: '#e0f2fe', left: '#7dd3fc', right: '#0284c7', delay: -0.9 },
-  { top: '#ffffff', left: '#cbd5e1', right: '#94a3b8', delay: -1.8 },
-  { top: '#fef3c7', left: '#fbbf24', right: '#b45309', delay: -2.7 },
-  { top: '#e0f2fe', left: '#7dd3fc', right: '#0284c7', delay: -3.6 },
+  { top: '#e0f2fe', left: '#7dd3fc', right: '#0284c7', delay: -1.8 },
+  { top: '#ffffff', left: '#cbd5e1', right: '#94a3b8', delay: -3.6 },
+  { top: '#fef3c7', left: '#fbbf24', right: '#b45309', delay: -5.4 },
+  { top: '#e0f2fe', left: '#7dd3fc', right: '#0284c7', delay: -7.2 },
 ]
 
 // Exact 3D portal + belt-deck occlusion clipPath (slices flush at 01 Struk wall & belt tail floor, zero opacity fade)

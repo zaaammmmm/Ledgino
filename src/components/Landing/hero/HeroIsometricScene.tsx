@@ -431,7 +431,7 @@ export function HeroIsometricScene({
                         {
                           '--flow-dx': `${dx}px`,
                           '--flow-dy': `${dy}px`,
-                          animationDelay: `${-(cubeStep * 0.7 + idx * 0.22)}s`,
+                          animationDelay: `${-(cubeStep * 1.6 + idx * 0.55)}s`,
                         } as CSSProperties
                       }
                     >
@@ -516,11 +516,17 @@ export function HeroIsometricScene({
                 />
 
                 <g className="iso-block-lift">
-                  {/* Top face (directional studio gradient) */}
+                  {/* Top face (directional studio gradient + neutral white active rim) */}
                   <polygon
                     points={poly([t0, t1, t2, t3])}
                     fill={`url(#grad-top-${node.id})`}
-                    stroke={isActive ? '#0369a1' : 'rgba(15,23,42,0.12)'}
+                    stroke={
+                      isActive
+                        ? node.variant === 'receipt'
+                          ? 'rgba(15, 23, 42, 0.24)'
+                          : 'rgba(255, 255, 255, 0.94)'
+                        : 'rgba(15, 23, 42, 0.12)'
+                    }
                     strokeWidth={isActive ? '1.8' : '0.8'}
                   />
                   {/* Left-front face (key light + bottom ambient occlusion) */}

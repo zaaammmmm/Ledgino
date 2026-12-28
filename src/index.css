@@ -521,15 +521,15 @@
 }
 
 .iso-token-flow {
-  animation: iso-token-slide 2.1s linear infinite;
+  animation: iso-token-slide 4.8s linear infinite;
 }
 
-/* Physical treadmill rise at tail roller -> solid march -> full swallow inside 01 Struk portal (zero opacity fade) */
+/* Physical treadmill rise at tail roller -> deliberate solid march -> full swallow inside 01 Struk portal */
 @keyframes iso-intake-march {
   0% {
     transform: translate3d(0, 28px, 0);
   }
-  10% {
+  7% {
     transform: translate3d(0, 0, 0);
   }
   100% {
@@ -539,7 +539,7 @@
 
 .iso-intake-cube {
   will-change: transform;
-  animation: iso-intake-march 4.5s linear infinite;
+  animation: iso-intake-march 9s linear infinite;
 }
 
 @keyframes iso-cell-pulse {
@@ -601,7 +601,7 @@
 }
 
 .iso-scan-sweep {
-  animation: iso-scan-sweep 1.8s ease-in-out infinite;
+  animation: iso-scan-sweep 2.8s ease-in-out infinite;
 }
 
 @keyframes iso-belt-slat-march {
@@ -614,7 +614,7 @@
 }
 
 .iso-belt-slat-march {
-  animation: iso-belt-slat-march 0.42s linear infinite;
+  animation: iso-belt-slat-march 0.87s linear infinite;
 }
 
 @keyframes iso-rail-march {
@@ -627,7 +627,7 @@
 }
 
 .iso-rail-march {
-  animation: iso-rail-march 0.72s linear infinite;
+  animation: iso-rail-march 1.65s linear infinite;
 }
 
 @keyframes iso-drawer-glow {
@@ -690,7 +690,7 @@
 
 .iso-floor-press {
   will-change: transform;
-  animation: iso-floor-press 5.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation: iso-floor-press 7.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
   animation-delay: var(--t, 0s);
 }
 
@@ -710,7 +710,7 @@
 
 .iso-floor-pulse {
   opacity: 0;
-  animation: iso-floor-pulse 5.6s linear infinite;
+  animation: iso-floor-pulse 7.6s linear infinite;
   animation-delay: var(--t, 0s);
 }
 
