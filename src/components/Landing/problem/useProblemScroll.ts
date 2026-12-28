@@ -115,21 +115,23 @@ export function useProblemScroll() {
           })
         }
 
-        // Created AFTER pin spacer so start position accounts for desktop pinSpacing
+        // Created AFTER pin spacer so start position accounts for desktop pinSpacing; replays on scroll-back
         if (!reduceMotion && evidenceRef.current) {
           const rows = evidenceRef.current.querySelectorAll('.evidence-ledger-row')
           if (rows.length) {
             const tween = gsap.from(rows, {
-              y: 14,
+              y: 16,
               autoAlpha: 0,
               duration: 0.45,
               stagger: 0.08,
               ease: 'power2.out',
-              clearProps: 'transform,opacity,visibility',
               scrollTrigger: {
+                id: 'problem-evidence-replay',
                 trigger: evidenceRef.current,
                 start: 'top 86%',
-                once: true,
+                end: 'bottom 12%',
+                toggleActions: 'restart none restart reset',
+                invalidateOnRefresh: true,
               },
             })
             cleanups.push(() => tween.kill())

@@ -4,9 +4,8 @@ import { Link } from 'react-router-dom'
 import { AgentPrinciplesSection } from '../components/Landing/AgentPrinciplesSection'
 import { LedginoHero } from '../components/Landing/hero/LedginoHero'
 import { ProblemSection } from '../components/Landing/problem/ProblemSection'
-import { ScenarioSimulator } from '../components/Landing/ScenarioSimulator'
-import { SectionBadge } from '../components/Landing/shared/SectionBadge'
 import { VerificationGateSection } from '../components/Landing/VerificationGateSection'
+import { CaraKerjaSection } from '../components/Landing/workflow/CaraKerjaSection'
 import { PublicHeader } from '../components/PublicHeader'
 
 export function LandingPage() {
@@ -31,30 +30,8 @@ export function LandingPage() {
         {/* 3. Alur Masalah (#masalah) */}
         <ProblemSection />
 
-        {/* 4. Workbench Skenario Interaktif (#cara-kerja) */}
-        <section
-          id="cara-kerja"
-          aria-labelledby="workbench-heading"
-          className="border-t border-hairline bg-surface py-16 lg:py-24"
-        >
-          <div className="mx-auto max-w-[1440px] space-y-8 px-4 sm:px-6 lg:px-8">
-            <div className="max-w-2xl space-y-3">
-              <SectionBadge label="Cara Kerja" />
-              <h2
-                id="workbench-heading"
-                className="font-display text-[clamp(1.75rem,3.2vw,2.65rem)] font-medium leading-[1.1] tracking-[-0.03em] text-ink"
-              >
-                Lihat cara Ledgino menyaring tiga skenario nyata.
-              </h2>
-              <p className="text-base leading-relaxed text-ink-muted">
-                Pilih tab skenario untuk melihat perubahan sisa kuota, hasil
-                pencocokan bank, dan keputusan yang disiapkan untuk pemilik.
-              </p>
-            </div>
-
-            <ScenarioSimulator />
-          </div>
-        </section>
+        {/* 4. Zig-Zag Alur 3 Skenario Nyata (#cara-kerja) */}
+        <CaraKerjaSection />
 
         {/* 5. Gerbang Keputusan (#alur-verifikasi) */}
         <VerificationGateSection />

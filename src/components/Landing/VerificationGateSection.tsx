@@ -1,12 +1,91 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { FileWarning, ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { gsap } from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { AnimatedCounter } from '../ui/AnimatedCounter'
 import { SectionBadge } from './shared/SectionBadge'
+
+gsap.registerPlugin(ScrollTrigger)
 
 const TOTAL_QUOTA = 18
 
 export function VerificationGateSection() {
   const [holdRiskEnabled, setHoldRiskEnabled] = useState(true)
+  const sectionRef = useRef<HTMLElement | null>(null)
+  const contentRef = useRef<HTMLDivElement | null>(null)
+
+  useLayoutEffect(() => {
+    const section = sectionRef.current
+    const content = contentRef.current
+    if (!section || !content) return
+
+    let mounted = true
+    const mm = gsap.matchMedia()
+    mm.add(
+      {
+        all: '(min-width: 0px)',
+        reduceMotion: '(prefers-reduced-motion: reduce)',
+      },
+      (context) => {
+        const { reduceMotion } = context.conditions ?? {}
+        if (reduceMotion) return
+
+        const cells = content.querySelectorAll('.vg-meter-cell')
+        const leftCard = content.querySelector('.vg-card-left')
+        const rightCard = content.querySelector('.vg-card-right')
+
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            id: 'verification-gate-replay',
+            trigger: content,
+            start: 'top 84%',
+            end: 'bottom 12%',
+            toggleActions: 'restart none restart reset',
+            invalidateOnRefresh: true,
+          },
+        })
+
+        if (cells.length) {
+          tl.from(cells, {
+            scaleY: 0.15,
+            autoAlpha: 0,
+            transformOrigin: 'bottom center',
+            duration: 0.3,
+            stagger: 0.022,
+            ease: 'power2.out',
+          })
+        }
+        if (leftCard) {
+          tl.from(
+            leftCard,
+            { x: -18, autoAlpha: 0, duration: 0.45, ease: 'power2.out' },
+            '-=0.2',
+          )
+        }
+        if (rightCard) {
+          tl.from(
+            rightCard,
+            { x: 18, autoAlpha: 0, duration: 0.45, ease: 'power2.out' },
+            '<0.08',
+          )
+        }
+
+        return () => {
+          tl.kill()
+        }
+      },
+      sectionRef,
+    )
+
+    document.fonts?.ready.then(() => {
+      if (mounted) ScrollTrigger.refresh()
+    })
+
+    return () => {
+      mounted = false
+      mm.revert()
+    }
+  }, [])
 
   const validAllocated = holdRiskEnabled ? 17 : 10
   const wastedQuota = holdRiskEnabled ? 0 : 8
@@ -15,6 +94,7 @@ export function VerificationGateSection() {
   return (
     <section
       id="alur-verifikasi"
+      ref={sectionRef}
       aria-labelledby="gate-heading"
       className="border-t border-hairline bg-canvas py-16 lg:py-24"
     >
@@ -67,7 +147,8 @@ export function VerificationGateSection() {
           </div>
         </div>
 
-        {/* Live 18-box segmented kitchen quota impact meter */}
+        {/* Live 18-box segmented kitchen quota impact meter + 2-column decision gate */}
+        <div ref={contentRef} className="space-y-10">
         <div className="border border-hairline bg-surface p-6 space-y-4 tabular-nums">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <div>
@@ -117,7 +198,7 @@ export function VerificationGateSection() {
               return (
                 <div
                   key={idx}
-                  className={`h-7 border transition-colors duration-300 ${tone}`}
+                  className={`vg-meter-cell h-7 border transition-colors duration-300 ${tone}`}
                 />
               )
             })}
@@ -128,7 +209,7 @@ export function VerificationGateSection() {
         <div className="grid grid-cols-1 border border-hairline md:grid-cols-2 md:divide-x md:divide-hairline">
           <article
             data-surface="dark"
-            className="flex flex-col justify-between gap-6 bg-night p-7 text-on-night sm:p-8"
+            className="vg-card-left flex flex-col justify-between gap-6 bg-night p-7 text-on-night sm:p-8"
           >
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -162,7 +243,7 @@ export function VerificationGateSection() {
             </div>
           </article>
 
-          <article className="flex flex-col justify-between gap-6 bg-surface p-7 text-ink sm:p-8">
+          <article className="vg-card-right flex flex-col justify-between gap-6 bg-surface p-7 text-ink sm:p-8">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 border border-safe-border bg-safe-bg px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-safe">
@@ -198,6 +279,7 @@ export function VerificationGateSection() {
               <span>Kuota dikunci aman agar porsi tidak terpotong ganda</span>
             </p>
           </article>
+        </div>
         </div>
       </div>
     </section>

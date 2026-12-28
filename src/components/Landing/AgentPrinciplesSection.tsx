@@ -1,6 +1,9 @@
-import { useEffect, useRef } from 'react'
-import { driveSection, easeOutCubic, range } from '../../lib/scrollEngine'
+import { useLayoutEffect, useRef } from 'react'
+import { gsap } from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { SectionBadge } from './shared/SectionBadge'
+
+gsap.registerPlugin(ScrollTrigger)
 
 const PRINCIPLE_SENTENCES = [
   'Setiap bukti transfer dicocokkan ke mutasi bank sebelum menyentuh kuota dapur.',
@@ -12,28 +15,53 @@ export function AgentPrinciplesSection() {
   const sectionRef = useRef<HTMLElement | null>(null)
   const sentenceRefs = useRef<Array<HTMLSpanElement | null>>([])
 
-  // Scrolltide rAF loop: illuminate each rule sequentially as the reader scrolls through.
-  // Floor opacity 0.62 on #0f172a over #ffffff keeps >5.5:1 contrast even before focus.
-  useEffect(() => {
+  // GSAP ScrollTrigger scrub: illuminates sentences 1 -> 3 going down and unwinds 3 -> 1 scrolling back up.
+  // Floor opacity 0.48 on #0f172a over #ffffff maintains readable WCAG AA contrast even before focus.
+  useLayoutEffect(() => {
     const el = sectionRef.current
     if (!el) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
-    return driveSection(
-      el,
-      (_p, rect, vh) => {
-        const progress = range(vh * 0.85 - rect.top, 0, Math.max(1, rect.height + vh * 0.25))
-        const spans = sentenceRefs.current
-        for (let i = 0; i < spans.length; i++) {
-          const span = spans[i]
-          if (!span) continue
-          const start = i * 0.22
-          const t = easeOutCubic(range(progress, start, start + 0.32))
-          span.style.opacity = (0.62 + t * 0.38).toFixed(3)
+    const mm = gsap.matchMedia()
+    mm.add(
+      {
+        all: '(min-width: 0px)',
+        reduceMotion: '(prefers-reduced-motion: reduce)',
+      },
+      (context) => {
+        const { reduceMotion } = context.conditions ?? {}
+        const spans = sentenceRefs.current.filter(
+          (node): node is HTMLSpanElement => node !== null,
+        )
+        if (!spans.length || reduceMotion) return
+
+        const tween = gsap.fromTo(
+          spans,
+          { opacity: 0.48 },
+          {
+            opacity: 1,
+            stagger: 0.28,
+            ease: 'none',
+            scrollTrigger: {
+              id: 'principles-scrub',
+              trigger: el,
+              start: 'top 82%',
+              end: 'bottom 48%',
+              scrub: 0.4,
+              invalidateOnRefresh: true,
+            },
+          },
+        )
+
+        return () => {
+          tween.kill()
         }
       },
-      0,
+      sectionRef,
     )
+
+    return () => {
+      mm.revert()
+    }
   }, [])
 
   return (

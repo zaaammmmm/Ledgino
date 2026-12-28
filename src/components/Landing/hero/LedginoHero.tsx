@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { clamp, driveSection, easeOutCubic, range } from '../../../lib/scrollEngine'
+import { gsap } from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { HERO_BRIEFS, STAGE_NODES } from './heroData'
 import type { StageNode } from './heroData'
 import { HeroIsometricScene } from './HeroIsometricScene'
 import { HeroLedgerSlip } from './HeroLedgerSlip'
+
+gsap.registerPlugin(ScrollTrigger)
 
 export function LedginoHero() {
   const [briefIndex, setBriefIndex] = useState(0)
@@ -30,44 +33,86 @@ export function LedginoHero() {
     return () => window.clearInterval(timer)
   }, [briefIndex, tickerPaused])
 
-  // Scrolltide single rAF scroll moment:
-  // 0.00-0.88  audit trace inks across the 4 isometric conveyor legs
-  // 0.00-1.00  subtle vertical parallax lift on the isometric scene
-  useEffect(() => {
+  // GSAP ScrollTrigger scrub: unwinds smoothly when scrolling back to top
+  useLayoutEffect(() => {
     const el = sectionRef.current
     if (!el) return
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    let lastDiscrete: number | null = null
 
-    return driveSection(el, (p) => {
-      const legs = traceRefs.current
-      const u = range(p, 0.02, 0.86) * legs.length
-      for (let i = 0; i < legs.length; i++) {
-        const path = legs[i]
-        if (!path) continue
-        const k = easeOutCubic(clamp(u - i))
-        path.style.strokeDashoffset = String(1 - k)
-      }
+    const mm = gsap.matchMedia()
 
-      if (sceneWrapRef.current && !reduced) {
-        sceneWrapRef.current.style.transform = `translate3d(0, ${(-p * 18).toFixed(2)}px, 0)`
-      }
+    mm.add(
+      {
+        all: '(min-width: 0px)',
+        reduceMotion: '(prefers-reduced-motion: reduce)',
+      },
+      (context) => {
+        const { reduceMotion } = context.conditions ?? {}
+        const legs = traceRefs.current.filter(
+          (node): node is SVGPathElement => node !== null,
+        )
 
-      // Keep all 5 stations grounded at scrollY = 0; activate stage highlight only once scrolling starts
-      const stageIdx =
-        p > 0.04
-          ? clamp(
-              Math.floor(range(p, 0.04, 0.9) * STAGE_NODES.length),
-              0,
-              STAGE_NODES.length - 1,
-            )
-          : null
+        if (reduceMotion) {
+          if (legs.length) gsap.set(legs, { strokeDashoffset: 1 })
+          return
+        }
 
-      if (stageIdx !== lastDiscrete) {
-        lastDiscrete = stageIdx
-        setScrollStage(stageIdx)
-      }
-    })
+        let lastDiscrete: number | null = null
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            id: 'hero-scroll-scrub',
+            trigger: el,
+            start: 'top top',
+            end: 'bottom top',
+            scrub: 0.35,
+            invalidateOnRefresh: true,
+            onUpdate: (self) => {
+              const p = self.progress
+              const stageIdx =
+                p > 0.04
+                  ? Math.min(
+                      STAGE_NODES.length - 1,
+                      Math.max(
+                        0,
+                        Math.floor(((p - 0.04) / 0.86) * STAGE_NODES.length),
+                      ),
+                    )
+                  : null
+
+              if (stageIdx !== lastDiscrete) {
+                lastDiscrete = stageIdx
+                setScrollStage(stageIdx)
+              }
+            },
+          },
+        })
+
+        if (sceneWrapRef.current) {
+          tl.to(sceneWrapRef.current, { y: -18, ease: 'none', duration: 1 }, 0)
+        }
+        if (legs.length) {
+          tl.fromTo(
+            legs,
+            { strokeDashoffset: 1 },
+            {
+              strokeDashoffset: 0,
+              duration: 0.22,
+              stagger: 0.2,
+              ease: 'power1.out',
+            },
+            0.02,
+          )
+        }
+
+        return () => {
+          tl.kill()
+        }
+      },
+      sectionRef,
+    )
+
+    return () => {
+      mm.revert()
+    }
   }, [])
 
   const activeHighlight = hoveredStage ?? scrollStage
