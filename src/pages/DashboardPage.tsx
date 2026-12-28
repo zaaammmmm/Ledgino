@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react'
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   ChevronDown,
   KeyRound,
   RotateCcw,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { AgentTracePanel } from '../components/AgentTracePanel/AgentTracePanel'
-import { AssistantCommandTile } from '../components/DashboardBento/AssistantCommandTile'
-import { HeroSummaryTile } from '../components/DashboardBento/HeroSummaryTile'
-import { KitchenGaugeTile } from '../components/DashboardBento/KitchenGaugeTile'
-import { RecentSummaryTile } from '../components/DashboardBento/RecentSummaryTile'
-import { SlotCardStackTile } from '../components/DashboardBento/SlotCardStackTile'
+import { AmbientLedgerOrb3D } from '../components/DashboardBento/AmbientLedgerOrb3D'
+import { OrderFlowBoard } from '../components/DashboardBento/OrderFlowBoard'
+import { QuotaVisualBoard } from '../components/DashboardBento/QuotaVisualBoard'
 import { useWorkspace } from '../context/workspace-context'
 import type { ScenarioTag } from '../types/api'
 
@@ -44,6 +44,7 @@ export function DashboardPage() {
 
   const [juryDrawerOpen, setJuryDrawerOpen] = useState(false)
   const [judgeCodeDraft, setJudgeCodeDraft] = useState(judgeCode)
+  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null)
 
   useEffect(() => {
     document.title = 'Beranda | Ledgino'
@@ -58,6 +59,16 @@ export function DashboardPage() {
   const latestRun = workspace?.latest_run ?? null
 
   const isAgentBusy = isRunningAgent || latestRun?.run_status === 'RUNNING'
+  const pendingCount = pendingApprovals.filter(
+    (p) => p.approval_status === 'PENDING',
+  ).length
+  const highRiskCount = pendingApprovals.filter(
+    (p) => p.approval_status === 'PENDING' && p.risk_level === 'HIGH',
+  ).length
+  const remainingQuota = stocks.reduce((sum, s) => sum + s.quota_remaining, 0)
+  const totalQuota = stocks.reduce((sum, s) => sum + s.quota_total, 0)
+  const allocatedQuota = Math.max(0, totalQuota - remainingQuota)
+  const fillRatio = totalQuota > 0 ? allocatedQuota / totalQuota : 0
 
   function handleSaveJudgeCode() {
     saveJudgeCode(judgeCodeDraft)
@@ -188,16 +199,89 @@ export function DashboardPage() {
         </div>
       )}
 
-      {/* 1. Above-the-fold Hero + KPIs + Urgent Decision CTA */}
-      <HeroSummaryTile
-        chats={chats}
+      {/* 1. Wayfarer Editorial Hero + Real-Time Ambient 3D Sculpture */}
+      <section
+        aria-label="Ringkasan Dapur Hari Ini"
+        className="grid grid-cols-1 items-center gap-6 border-b border-hairline pb-7 lg:grid-cols-12"
+      >
+        <div className="space-y-5 lg:col-span-7">
+          <div className="space-y-2.5">
+            <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-ink">
+              <span className="wayfarer-star size-3 bg-accent" aria-hidden="true" />
+              <span className="text-accent">00</span>
+              <span>Buku Kas Dapur Harian</span>
+            </p>
+            <h1 className="font-sans text-[clamp(2rem,4vw,3.15rem)] font-bold leading-[1.04] tracking-[-0.03em] text-ink text-balance">
+              Halo, Ibu Sari.
+            </h1>
+            <p className="max-w-[46ch] text-base font-medium leading-relaxed text-ink-muted">
+              {highRiskCount > 0
+                ? `${highRiskCount} struk bermasalah sudah ditahan otomatis. Sisa ${remainingQuota} box dari ${totalQuota} kuota loyang hari ini aman.`
+                : `Semua pesanan terpantau aman. Tersisa ${remainingQuota} box kosong dari total ${totalQuota} kuota dapur hari ini.`}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4 pt-1">
+            <Link
+              to={pendingCount > 0 ? '/persetujuan' : '/pesanan'}
+              className={`inline-flex min-h-12 items-center gap-2.5 rounded-full px-6 py-2.5 text-sm font-semibold text-white transition-transform duration-200 hover:-translate-y-0.5 no-underline ${
+                highRiskCount > 0
+                  ? 'bg-risk hover:bg-risk-hover'
+                  : 'bg-ink hover:bg-ink-hover'
+              }`}
+            >
+              <span>
+                {pendingCount > 0
+                  ? `Periksa ${pendingCount} Pesanan`
+                  : 'Buka Daftar Pesanan'}
+              </span>
+              <ArrowRight className="size-4" strokeWidth={1.8} aria-hidden="true" />
+            </Link>
+
+            <span className="inline-flex items-center gap-2 text-xs font-semibold text-ink-muted">
+              <span
+                className={`size-2 rounded-full ${
+                  isAgentBusy
+                    ? 'bg-accent animate-pulse'
+                    : highRiskCount > 0
+                      ? 'bg-risk'
+                      : 'bg-safe'
+                }`}
+                aria-hidden="true"
+              />
+              {isAgentBusy
+                ? 'Asisten sedang memeriksa mutasi...'
+                : highRiskCount > 0
+                  ? 'Perlindungan struk aktif'
+                  : 'Sistem sinkron real-time'}
+            </span>
+          </div>
+        </div>
+
+        {/* Real-Time Ambient Three.js Sculpture (Decorative, reacts to live quota/status/cursor) */}
+        <div className="lg:col-span-5">
+          <AmbientLedgerOrb3D
+            fillRatio={fillRatio}
+            isBusy={isAgentBusy}
+            hasRisk={highRiskCount > 0}
+          />
+        </div>
+      </section>
+
+      {/* 2. Visual Data Instruments: Slot Loyang Matrix + Cashflow Safety Bar */}
+      <QuotaVisualBoard
         stocks={stocks}
+        selectedSlotId={selectedSlotId}
+        onSelectSlot={setSelectedSlotId}
+        chats={chats}
         pendingApprovals={pendingApprovals}
       />
 
-      {/* 2. Primary Assistant (PromptSuggestion + PromptInput + Reasoning) right below fold */}
-      <AssistantCommandTile
+      {/* 3. Unified GSAP 3-Column Order Flow Board */}
+      <OrderFlowBoard
         run={latestRun}
+        chats={chats}
+        pendingApprovals={pendingApprovals}
         goalPrompt={goalPrompt}
         onGoalPromptChange={setGoalPrompt}
         isStarting={isRunningAgent}
@@ -205,15 +289,6 @@ export function DashboardPage() {
         onSelectQuickAction={handleQuickAction}
         onReloadWorkspace={refreshWorkspace}
       />
-
-      {/* 3. Kitchen Schedule Cards + Capacity Gauge */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <SlotCardStackTile stocks={stocks} />
-        <KitchenGaugeTile stocks={stocks} />
-      </div>
-
-      {/* 4. Visual Status & Recent Orders */}
-      <RecentSummaryTile chats={chats} pendingApprovals={pendingApprovals} />
 
       {/* 4. Hidden Technical Details strictly for Judges */}
       <section
