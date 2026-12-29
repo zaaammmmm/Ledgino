@@ -72,7 +72,6 @@ export function UmkmSetupModal({
         aria-labelledby="umkm-setup-title"
         className="t-modal-surface w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-[24px] border border-hairline bg-surface p-5 sm:p-6 text-left shadow-[0_24px_60px_rgba(15,23,42,0.32)] space-y-5"
       >
-        {/* Top Header */}
         <div className="flex items-start justify-between gap-3 border-b border-hairline pb-4">
           <div className="space-y-1.5">
             <BrandMark tone="light" size="sm" />
@@ -97,7 +96,6 @@ export function UmkmSetupModal({
           </button>
         </div>
 
-        {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">

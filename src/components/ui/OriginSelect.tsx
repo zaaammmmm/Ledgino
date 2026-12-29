@@ -12,7 +12,7 @@ export interface OriginSelectOption<T extends string> {
 interface OriginSelectProps<T extends string> {
   ariaLabel: string
   value: T
-  options: Array<OriginSelectOption<T>>
+  options: ReadonlyArray<OriginSelectOption<NoInfer<T>>>
   onChange: (value: T) => void
   align?: 'left' | 'right'
   leadingIcon?: ReactNode

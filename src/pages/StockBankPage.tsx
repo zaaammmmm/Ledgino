@@ -1177,7 +1177,7 @@ export function StockBankPage() {
               </div>
 
               <div className="grid grid-cols-1 gap-2 sm:flex sm:items-center">
-                <OriginSelect
+                <OriginSelect<MutationFilter>
                   ariaLabel="Filter status mutasi e-wallet"
                   value={mutationFilter}
                   onChange={setMutationFilter}

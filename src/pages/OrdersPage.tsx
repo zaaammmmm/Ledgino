@@ -653,7 +653,7 @@ export function OrdersPage() {
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-                    <OriginSelect
+                    <OriginSelect<OrderFilterKey>
                       ariaLabel="Filter status pesanan"
                       value={filter}
                       onChange={setFilter}
@@ -681,7 +681,7 @@ export function OrdersPage() {
                       ]}
                     />
 
-                    <OriginSelect
+                    <OriginSelect<SortOption>
                       ariaLabel="Urutkan pesanan"
                       value={sortBy}
                       onChange={setSortBy}

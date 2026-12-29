@@ -92,7 +92,6 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-4 lg:space-y-6 text-left">
-      {/* 1. Page Header */}
       <header className="flex flex-col gap-3 border-b border-hairline pb-4 lg:pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <h1 className="font-sans text-[clamp(1.65rem,3.4vw,2.65rem)] font-bold leading-[1.08] tracking-[-0.03em] text-ink text-balance">
@@ -113,9 +112,7 @@ export function ProfilePage() {
         </button>
       </header>
 
-      {/* 2. Asymmetric Split: Left Identity Card (5) + Right Editable Form (7) */}
       <div className="grid grid-cols-1 gap-4 lg:gap-6 lg:grid-cols-12 lg:items-start">
-        {/* Left: Deep-Navy UMKM Identity & Connected E-Wallet Card */}
         <aside
           data-surface="dark"
           aria-label="Kartu Identitas Usaha UMKM"
@@ -207,7 +204,6 @@ export function ProfilePage() {
           </div>
         </aside>
 
-        {/* Right: Editable UMKM Profile Form */}
         <section
           aria-labelledby="profile-form-heading"
           className="rounded-[22px] border border-hairline bg-surface p-5 sm:p-6 space-y-5 lg:col-span-7"

@@ -410,7 +410,6 @@ export function ApprovalsPage() {
             </div>
           ) : (
             <div className="space-y-6">
-              {/* 3. HIGH-RISK INDIVIDUAL DECISION SECTION */}
               {highRiskItems.length > 0 && (
                 <section
                   aria-labelledby="high-risk-heading"
@@ -565,7 +564,6 @@ export function ApprovalsPage() {
                 </section>
               )}
 
-              {/* 4. MEDIUM-RISK BATCH SECTION */}
               {mediumRiskItems.length > 0 && (
                 <section
                   aria-labelledby="medium-risk-heading"

@@ -6,7 +6,6 @@ import {
   Routes,
   useNavigate,
 } from 'react-router-dom'
-import { TooltipProvider } from '@/components/ui/tooltip'
 import { DevCommentOverlay } from './components/DevCommentOverlay'
 import { AppShell } from './components/Layout/AppShell'
 import { ProtectedRoute } from './components/ProtectedRoute'
@@ -56,12 +55,10 @@ function AppRoutes() {
 
 function App() {
   return (
-    <TooltipProvider>
-      <BrowserRouter>
-        <AppRoutes />
-        {import.meta.env.DEV && <DevCommentOverlay />}
-      </BrowserRouter>
-    </TooltipProvider>
+    <BrowserRouter>
+      <AppRoutes />
+      {import.meta.env.DEV && <DevCommentOverlay />}
+    </BrowserRouter>
   )
 }
 

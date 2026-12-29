@@ -151,7 +151,7 @@ export function OutputTabsPanel({
           </div>
         </div>
 
-        <OriginSelect
+        <OriginSelect<OutputTabId>
           ariaLabel="Pilih kategori laporan"
           value={activeTab}
           onChange={setActiveTab}
