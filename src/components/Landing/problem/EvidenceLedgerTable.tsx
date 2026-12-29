@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 import { ArrowUpRight } from 'lucide-react'
+import { DecryptedText } from '../../ui/text-animations/DecryptedText'
 import { FIELD_EVIDENCE } from './problemData'
 
 interface EvidenceLedgerTableProps {
@@ -43,7 +44,7 @@ export function EvidenceLedgerTable({ evidenceRef }: EvidenceLedgerTableProps) {
           <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
             <div>
               <p className="font-display text-[clamp(2.25rem,4.2vw,3.25rem)] font-semibold leading-none tracking-[-0.03em] text-white tabular-nums">
-                {iasc.metric}
+                <DecryptedText text={iasc.metric} trigger="view" durationMs={1050} />
               </p>
               <p className="mt-1.5 text-xs text-on-night-muted">
                 {iasc.metricUnit}
@@ -52,7 +53,7 @@ export function EvidenceLedgerTable({ evidenceRef }: EvidenceLedgerTableProps) {
 
             <div className="sm:border-l sm:border-white/15 sm:pl-6">
               <p className="font-display text-2xl font-semibold leading-none tracking-[-0.025em] text-[#fca5a5] tabular-nums sm:text-3xl">
-                {iasc.lossMetric}
+                <DecryptedText text={iasc.lossMetric} trigger="view" durationMs={1150} />
               </p>
               <p className="mt-1.5 text-xs text-on-night-muted">
                 {iasc.lossLabel}
@@ -122,7 +123,7 @@ export function EvidenceLedgerTable({ evidenceRef }: EvidenceLedgerTableProps) {
 
           <div>
             <p className="font-display text-[clamp(2rem,3.4vw,2.75rem)] font-semibold leading-none tracking-[-0.03em] text-risk tabular-nums">
-              {iasc.blockedMetric}
+              <DecryptedText text={iasc.blockedMetric} trigger="view" durationMs={1050} />
             </p>
             <p className="mt-1.5 text-sm font-medium text-ink">
               {iasc.blockedLabel}

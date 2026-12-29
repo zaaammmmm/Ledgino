@@ -1,4 +1,7 @@
+import { useRef } from 'react'
 import { SectionBadge } from '../shared/SectionBadge'
+import { useSectionReveal } from '../../../hooks/useSectionReveal'
+import { SplitText } from '../../ui/text-animations/SplitText'
 import { DefisitSemuVisual } from './DefisitSemuVisual'
 import { KlaimGandaVisual } from './KlaimGandaVisual'
 import { KuotaPenuhVisual } from './KuotaPenuhVisual'
@@ -15,6 +18,8 @@ function renderVisual(id: WorkflowScenario['id']) {
 export function CaraKerjaSection() {
   const { sectionRef, trackRef, spineFillRef, rowRefs, nodeRefs } =
     useWorkflowScroll()
+  const headerRef = useRef<HTMLElement | null>(null)
+  useSectionReveal(headerRef, { start: 'top 78%', stagger: 0.13 })
 
   return (
     <section
@@ -24,26 +29,34 @@ export function CaraKerjaSection() {
       className="border-t border-hairline bg-surface py-16 lg:py-24"
     >
       <div className="mx-auto max-w-[1440px] space-y-12 px-4 sm:px-6 lg:space-y-16 lg:px-8">
-        <header className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12 lg:gap-8">
+        <header
+          ref={headerRef}
+          className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12 lg:gap-8"
+        >
           <div className="space-y-4 lg:col-span-7">
-            <SectionBadge label="Cara Kerja" />
+            <div data-reveal>
+              <SectionBadge label="Cara Kerja" />
+            </div>
             <h2
               id="workbench-heading"
               className="font-display text-[clamp(1.85rem,3.4vw,2.75rem)] font-medium leading-[1.1] tracking-[-0.03em] text-ink"
             >
-              <span>Lihat cara Ledgino menyaring </span>
+              <SplitText text="Lihat cara Ledgino menyaring" />{' '}
               <span
                 style={{
                   color:
                     'color-mix(in srgb, var(--ink-primary) 50%, transparent)',
                 }}
               >
-                tiga skenario nyata.
+                <SplitText text="tiga skenario nyata." delay={0.28} />
               </span>
             </h2>
           </div>
 
-          <div className="lg:col-span-4 lg:col-start-9 lg:border-l lg:border-hairline lg:pl-5">
+          <div
+            data-reveal
+            className="lg:col-span-4 lg:col-start-9 lg:border-l lg:border-hairline lg:pl-5"
+          >
             <p className="text-sm leading-relaxed text-ink-muted sm:text-base">
               Setiap bukti transfer dicocokkan ke mutasi bank dan sisa kuota
               sebelum pesanan masuk dapur.
@@ -84,6 +97,8 @@ export function CaraKerjaSection() {
                 />
 
                 <div
+                  data-wf-visual
+                  data-side={visualFirstOnDesktop ? 'left' : 'right'}
                   className={`order-1 ${
                     visualFirstOnDesktop
                       ? 'lg:order-1 lg:col-span-6 lg:pr-6'
@@ -100,20 +115,32 @@ export function CaraKerjaSection() {
                       : 'lg:order-1 lg:col-span-5 lg:pr-2'
                   }`}
                 >
-                  <p className="text-xs font-semibold text-ink-muted tabular-nums">
+                  <p
+                    data-wf-copy
+                    className="text-xs font-semibold text-ink-muted tabular-nums"
+                  >
                     <span className="text-accent">{scenario.num}</span> ·{' '}
                     {scenario.kicker}
                   </p>
 
-                  <h3 className="font-display text-2xl font-medium leading-[1.15] tracking-[-0.025em] text-ink sm:text-[2rem]">
+                  <h3
+                    data-wf-copy
+                    className="font-display text-2xl font-medium leading-[1.15] tracking-[-0.025em] text-ink sm:text-[2rem]"
+                  >
                     {scenario.title}
                   </h3>
 
-                  <p className="max-w-[40ch] text-sm leading-relaxed text-ink-muted sm:text-base">
+                  <p
+                    data-wf-copy
+                    className="max-w-[40ch] text-sm leading-relaxed text-ink-muted sm:text-base"
+                  >
                     {scenario.summary}
                   </p>
 
-                  <p className="border-t border-hairline pt-3 text-xs font-semibold text-ink tabular-nums">
+                  <p
+                    data-wf-copy
+                    className="border-t border-hairline pt-3 text-xs font-semibold text-ink tabular-nums"
+                  >
                     {scenario.outcome}
                   </p>
                 </div>

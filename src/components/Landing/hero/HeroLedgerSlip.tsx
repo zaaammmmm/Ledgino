@@ -29,7 +29,10 @@ export function HeroLedgerSlip({
   const activeBrief = HERO_BRIEFS[briefIndex]
 
   return (
-    <div className="order-3 lg:z-10 lg:order-none lg:col-[1/span_5] lg:row-[3/4] lg:max-w-[380px] lg:self-end lg:p-5 xl:col-[1/span_4]">
+    <div
+      data-reveal
+      className="order-3 lg:z-10 lg:order-none lg:col-[1/span_5] lg:row-[3/4] lg:max-w-[380px] lg:self-end lg:p-5 xl:col-[1/span_4]"
+    >
       <article
         aria-live="polite"
         aria-label="Slip rekonsiliasi buku kas"

@@ -1,3 +1,9 @@
+import { useLayoutEffect, useRef } from 'react'
+import { gsap } from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+
+gsap.registerPlugin(ScrollTrigger)
+
 export interface ClosingDemoTile {
   id: string
   u: number
@@ -52,6 +58,53 @@ export function ClosingIsometricGrid({
   activeIndex,
   onSelect,
 }: ClosingIsometricGridProps) {
+  const wrapRef = useRef<HTMLDivElement | null>(null)
+
+  // Subtle back-to-front 16-tile entrance wave on scroll (once: true; never blocks inner hover lift)
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current
+    if (!wrap) return
+
+    const mm = gsap.matchMedia()
+    mm.add(
+      {
+        all: '(min-width: 0px)',
+        reduceMotion: '(prefers-reduced-motion: reduce)',
+      },
+      (context) => {
+        const { reduceMotion } = context.conditions ?? {}
+        if (reduceMotion) return
+
+        const tileGroups = wrap.querySelectorAll('.cta-tile-enter')
+        if (!tileGroups.length) return
+
+        const tween = gsap.from(tileGroups, {
+          y: 24,
+          opacity: 0,
+          duration: 0.92,
+          stagger: 0.045,
+          ease: 'expo.out',
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: wrap,
+            start: 'top 76%',
+            once: true,
+            invalidateOnRefresh: true,
+          },
+        })
+
+        return () => {
+          tween.kill()
+        }
+      },
+      wrapRef,
+    )
+
+    return () => {
+      mm.revert()
+    }
+  }, [])
+
   // Black isometric slab tray corners
   const tu0 = -TRAY_PAD
   const tv0 = -TRAY_PAD
@@ -72,7 +125,7 @@ export function ClosingIsometricGrid({
   const [rightWallX, rightWallY] = project(tu1, tv1 - 0.35, TRAY_H * 0.42)
 
   return (
-    <div className="relative w-full select-none">
+    <div ref={wrapRef} className="relative w-full select-none">
       <svg
         viewBox="20 18 520 322"
         className="mx-auto block h-auto w-full max-w-[520px] lg:max-w-none"
@@ -159,7 +212,7 @@ export function ClosingIsometricGrid({
           const [cx, cy] = project(u0 + SIZE / 2, v0 + SIZE / 2, zTop)
 
           return (
-            <g key={tile.id}>
+            <g key={tile.id} className="cta-tile-enter">
               {/* Animated visual cube (pointer-events-none so lifting never causes hover jitter) */}
               <g
                 className="pointer-events-none transition-transform duration-200 ease-out motion-reduce:transition-none"

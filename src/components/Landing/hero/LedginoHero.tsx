@@ -7,6 +7,8 @@ import { HERO_BRIEFS, STAGE_NODES } from './heroData'
 import type { StageNode } from './heroData'
 import { HeroIsometricScene } from './HeroIsometricScene'
 import { HeroLedgerSlip } from './HeroLedgerSlip'
+import { useSectionReveal } from '../../../hooks/useSectionReveal'
+import { SplitText } from '../../ui/text-animations/SplitText'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -16,10 +18,28 @@ export function LedginoHero() {
   const [isCardHovered, setIsCardHovered] = useState(false)
   const [hoveredStage, setHoveredStage] = useState<number | null>(null)
   const [scrollStage, setScrollStage] = useState<number | null>(null)
+  const [heroOffscreen, setHeroOffscreen] = useState(false)
 
   const sectionRef = useRef<HTMLElement | null>(null)
   const sceneWrapRef = useRef<HTMLDivElement | null>(null)
   const traceRefs = useRef<Array<SVGPathElement | null>>([])
+
+  useSectionReveal(sectionRef, { immediate: true, delay: 0.46, stagger: 0.13 })
+
+  // Pause all 40+ Hero SVG CSS animations automatically when scrolled past the Hero
+  useEffect(() => {
+    const el = sectionRef.current
+    if (!el) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0]
+        if (entry) setHeroOffscreen(!entry.isIntersecting)
+      },
+      { rootMargin: '120px 0px' },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
 
   const tickerPaused = isPaused || isCardHovered
 
@@ -130,23 +150,37 @@ export function LedginoHero() {
     <section
       ref={sectionRef}
       aria-labelledby="hero-title"
-      className="bg-surface pt-6 lg:pt-8"
+      className={`bg-surface pt-6 lg:pt-8 ${heroOffscreen ? 'ledgino-hero-offscreen' : ''}`}
     >
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-        {/* 1. Full-width 2-line architectural display headline (aifordevs.org rhythm) */}
+        {/* 1. Full-width 2-line architectural display headline (SplitText per-word masked rise) */}
         <div className="pb-5 lg:pb-7">
           <h1
             id="hero-title"
-            className="font-display text-[clamp(2.35rem,5.8vw,4.9rem)] font-medium leading-[1.0] tracking-[-0.035em] text-ink"
+            className="font-display text-[clamp(2.35rem,5.8vw,4.9rem)] font-medium leading-[1.04] tracking-[-0.035em] text-ink"
           >
-            <span className="block">Cocokkan struk bank.</span>
+            <SplitText
+              text="Cocokkan struk bank."
+              immediate
+              delay={0.12}
+              stagger={0.095}
+              duration={1.2}
+              className="block"
+            />
             <span
               className="block"
               style={{
-                color: 'color-mix(in srgb, var(--ink-primary) 50%, transparent)',
+                color:
+                  'color-mix(in srgb, var(--ink-primary) 50%, transparent)',
               }}
             >
-              Sebelum kuota dapur terpotong.
+              <SplitText
+                text="Sebelum kuota dapur terpotong."
+                immediate
+                delay={0.34}
+                stagger={0.095}
+                duration={1.2}
+              />
             </span>
           </h1>
         </div>
@@ -163,7 +197,10 @@ export function LedginoHero() {
 
           {/* Top-left White Editorial Cutout (.heroIntro) */}
           <div className="order-2 bg-surface pt-2 lg:z-10 lg:order-none lg:col-[1/span_5] lg:row-[1/2] lg:pt-0 lg:pr-6 lg:pb-6 xl:col-[1/span_4]">
-            <p className="max-w-[44ch] text-base leading-relaxed text-ink-muted">
+            <p
+              data-reveal
+              className="max-w-[44ch] text-base leading-relaxed text-ink-muted"
+            >
               Ledgino membaca foto bukti bayar, mencocokkan mutasi bank, dan
               menahan pesanan bermasalah agar pemilik usaha memutuskan alokasi
               kuota dengan tenang.
@@ -172,6 +209,7 @@ export function LedginoHero() {
             <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Link
                 to="/login"
+                data-reveal
                 className="hero-cta-primary group inline-flex min-h-11 items-center justify-between gap-2 bg-ink px-4 py-2.5 text-sm font-medium text-white transition-colors"
               >
                 <span className="relative z-10">Daftar Sekarang</span>
@@ -184,6 +222,7 @@ export function LedginoHero() {
 
               <Link
                 to="/preview"
+                data-reveal
                 className="group inline-flex min-h-11 items-center justify-between gap-2 border border-hairline bg-surface px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-subtle"
               >
                 <span>Lihat Simulasi</span>

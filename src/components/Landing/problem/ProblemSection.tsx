@@ -1,4 +1,6 @@
+import { useRef } from 'react'
 import { SectionBadge } from '../shared/SectionBadge'
+import { useSectionReveal } from '../../../hooks/useSectionReveal'
 import { EvidenceLedgerTable } from './EvidenceLedgerTable'
 import { PROBLEM_LAYERS } from './problemData'
 import { ProblemIsometricStack } from './ProblemIsometricStack'
@@ -18,6 +20,9 @@ export function ProblemSection() {
     scrollToLayer,
   } = useProblemScroll()
 
+  const headerRef = useRef<HTMLElement | null>(null)
+  useSectionReveal(headerRef, { start: 'top 78%', stagger: 0.13 })
+
   const activeLayer = PROBLEM_LAYERS[activeIdx]
 
   return (
@@ -30,12 +35,18 @@ export function ProblemSection() {
       <div className="mx-auto max-w-[1440px] space-y-12 px-4 sm:px-6 lg:px-8">
         <div ref={stageRef} className="space-y-8 bg-surface lg:space-y-10">
           {/* 1. Editorial 12-col Header */}
-          <header className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12 lg:gap-8">
+          <header
+            ref={headerRef}
+            className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12 lg:gap-8"
+          >
             <div className="space-y-4 lg:col-span-7">
-              <SectionBadge label="Masalah Lapangan" />
+              <div data-reveal>
+                <SectionBadge label="Masalah Lapangan" />
+              </div>
 
               <h2
                 id="problem-heading"
+                data-reveal
                 className="font-display text-[clamp(1.85rem,3.6vw,2.75rem)] font-medium leading-[1.1] tracking-[-0.03em] text-ink"
               >
                 <span>Kuota bocor di jam sibuk. </span>
@@ -50,7 +61,10 @@ export function ProblemSection() {
               </h2>
             </div>
 
-            <div className="lg:col-span-4 lg:col-start-9 lg:border-l lg:border-hairline lg:pl-5">
+            <div
+              data-reveal
+              className="lg:col-span-4 lg:col-start-9 lg:border-l lg:border-hairline lg:pl-5"
+            >
               <p className="text-sm leading-relaxed text-ink-muted sm:text-base">
                 Mencatat pesanan dari urutan chat tanpa mencocokkan mutasi bank
                 membuat bukti transfer editan menghabiskan kapasitas dapur.

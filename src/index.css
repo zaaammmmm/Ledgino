@@ -45,9 +45,9 @@
   --status-neutral-bg: #f1f5f9;
   --status-neutral-border: #cbd5e1;
 
-  /* Typography: Inter (primary UI/headings/body) + JetBrains Mono (code/audit data only) */
-  --font-head: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  /* Typography: Inter Variable (primary UI/headings/body) + JetBrains Mono (code/audit data only) */
+  --font-head: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-body: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-reading: var(--font-body);
   --font-code: "JetBrains Mono", ui-monospace, monospace;
 }
@@ -173,10 +173,31 @@
   }
 }
 
+/* Pause all Hero SVG CSS animations when Hero is scrolled out of viewport */
+.ledgino-hero-offscreen .ledgino-iso-svg,
+.ledgino-hero-offscreen .ledgino-iso-svg * {
+  animation-play-state: paused !important;
+}
+
 /* Landing page single-font lock: unifies all UI, labels, and SVG text to Inter */
 .landing-font-unified {
   --font-code: var(--font-body);
   --font-mono: var(--font-body);
+}
+
+/* Subtle tactile press feedback on landing page buttons & CTA links */
+.landing-font-unified a[class*="min-h-11"]:active,
+.landing-font-unified button[class*="min-h-11"]:active,
+.landing-font-unified .nav-btn-wipe:active {
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-font-unified a[class*="min-h-11"]:active,
+  .landing-font-unified button[class*="min-h-11"]:active,
+  .landing-font-unified .nav-btn-wipe:active {
+    transform: none;
+  }
 }
 
 /* Wayfarer double focus ring */

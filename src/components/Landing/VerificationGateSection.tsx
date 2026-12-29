@@ -1,12 +1,67 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { gsap } from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { useSectionReveal } from '../../hooks/useSectionReveal'
 import { AnimatedCounter } from '../ui/AnimatedCounter'
+import { SplitText } from '../ui/text-animations/SplitText'
 import { VerificationDeskVisual } from './VerificationDeskVisual'
 import { SectionBadge } from './shared/SectionBadge'
+
+gsap.registerPlugin(ScrollTrigger)
 
 const TOTAL_QUOTA = 18
 
 export function VerificationGateSection() {
   const [agentEnabled, setAgentEnabled] = useState(true)
+  const sectionRef = useRef<HTMLElement | null>(null)
+  const meterRef = useRef<HTMLDivElement | null>(null)
+
+  useSectionReveal(sectionRef, { start: 'top 76%', stagger: 0.12 })
+
+  useLayoutEffect(() => {
+    const meter = meterRef.current
+    if (!meter) return
+
+    const mm = gsap.matchMedia()
+    mm.add(
+      {
+        all: '(min-width: 0px)',
+        reduceMotion: '(prefers-reduced-motion: reduce)',
+      },
+      (context) => {
+        const { reduceMotion } = context.conditions ?? {}
+        if (reduceMotion) return
+
+        const cells = meter.querySelectorAll('.vg-meter-cell')
+        if (!cells.length) return
+
+        const tween = gsap.from(cells, {
+          scaleY: 0.12,
+          autoAlpha: 0,
+          transformOrigin: 'bottom center',
+          duration: 0.72,
+          stagger: 0.038,
+          ease: 'expo.out',
+          clearProps: 'transform,opacity,visibility',
+          scrollTrigger: {
+            trigger: meter,
+            start: 'top 82%',
+            once: true,
+            invalidateOnRefresh: true,
+          },
+        })
+
+        return () => {
+          tween.kill()
+        }
+      },
+      meterRef,
+    )
+
+    return () => {
+      mm.revert()
+    }
+  }, [])
 
   const validAllocated = agentEnabled ? 17 : 10
   const wastedQuota = agentEnabled ? 0 : 8
@@ -15,6 +70,7 @@ export function VerificationGateSection() {
   return (
     <section
       id="alur-verifikasi"
+      ref={sectionRef}
       aria-labelledby="gate-heading"
       className="border-t border-hairline bg-canvas py-16 lg:py-24"
     >
@@ -22,28 +78,37 @@ export function VerificationGateSection() {
         {/* Header split: concise thesis + interactive toggle */}
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div className="max-w-2xl space-y-3">
-            <SectionBadge label="Alur Verifikasi" />
+            <div data-reveal>
+              <SectionBadge label="Alur Verifikasi" />
+            </div>
             <h2
               id="gate-heading"
               className="font-display text-[clamp(1.75rem,3.2vw,2.65rem)] font-medium leading-[1.1] tracking-[-0.03em] text-ink"
             >
-              <span>Agen AI bekerja di belakang. </span>
+              <SplitText text="Agen AI bekerja di belakang." />{' '}
               <span
                 style={{
                   color:
                     'color-mix(in srgb, var(--ink-primary) 50%, transparent)',
                 }}
               >
-                Keputusan akhir tetap di tangan pemilik.
+                <SplitText
+                  text="Keputusan akhir tetap di tangan pemilik."
+                  delay={0.28}
+                />
               </span>
             </h2>
-            <p className="max-w-[56ch] text-base leading-relaxed text-ink-muted">
+            <p
+              data-reveal
+              className="max-w-[56ch] text-base leading-relaxed text-ink-muted"
+            >
               Agen menyortir foto struk ke mutasi bank dan menyiapkan usulan
               tindakan tanpa pernah memotong kuota sendiri.
             </p>
           </div>
 
           <div
+            data-reveal
             role="group"
             aria-label="Bandingkan alur dengan Agen AI Ledgino versus pencatatan manual"
             className="inline-grid grid-cols-2 border border-hairline bg-surface p-1"
@@ -79,7 +144,10 @@ export function VerificationGateSection() {
         <div className="border border-hairline bg-surface">
           <VerificationDeskVisual agentEnabled={agentEnabled} />
 
-          <div className="space-y-3 border-t border-hairline px-5 py-4 tabular-nums sm:px-6">
+          <div
+            ref={meterRef}
+            className="space-y-3 border-t border-hairline px-5 py-4 tabular-nums sm:px-6"
+          >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <p className="text-sm font-medium text-ink">
                 Kuota Kloter Pagi ({TOTAL_QUOTA} box):{' '}
@@ -129,7 +197,7 @@ export function VerificationGateSection() {
                 return (
                   <div
                     key={idx}
-                    className={`h-5 border transition-colors duration-300 ${tone}`}
+                    className={`vg-meter-cell h-5 border transition-colors duration-300 ${tone}`}
                   />
                 )
               })}
@@ -140,6 +208,7 @@ export function VerificationGateSection() {
         {/* Minimal 2-column owner decision rules */}
         <div className="grid grid-cols-1 border border-hairline md:grid-cols-2 md:divide-x md:divide-hairline">
           <article
+            data-reveal
             data-surface="dark"
             className="space-y-2 bg-night p-6 text-on-night sm:p-7"
           >
@@ -155,7 +224,10 @@ export function VerificationGateSection() {
             </p>
           </article>
 
-          <article className="space-y-2 bg-surface p-6 text-ink sm:p-7">
+          <article
+            data-reveal
+            className="space-y-2 bg-surface p-6 text-ink sm:p-7"
+          >
             <p className="text-xs font-semibold text-safe">
               02 · Pesanan sah
             </p>

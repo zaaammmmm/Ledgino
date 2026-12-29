@@ -46,8 +46,9 @@ export function VerificationDeskVisual({
         const stamps = svg.querySelectorAll('.vd-stamp')
         const curves = svg.querySelectorAll<SVGPathElement>('.vd-curve')
 
-        const buildTimeline = () => {
+        const buildTimeline = (isToggle: boolean) => {
           const tl = gsap.timeline({ defaults: { overwrite: 'auto' } })
+          const s = isToggle ? 0.65 : 1
 
           curves.forEach((path) => {
             const len = path.getTotalLength()
@@ -57,8 +58,8 @@ export function VerificationDeskVisual({
           if (gate) {
             tl.fromTo(
               gate,
-              { y: 8, opacity: 0.75 },
-              { y: 0, opacity: 1, duration: 0.32, ease: 'power2.out' },
+              { y: 14, opacity: 0.6 },
+              { y: 0, opacity: 1, duration: 0.72 * s, ease: 'expo.out' },
               0,
             )
           }
@@ -68,8 +69,8 @@ export function VerificationDeskVisual({
               curves,
               {
                 strokeDashoffset: 0,
-                duration: 0.4,
-                stagger: 0.08,
+                duration: 0.82 * s,
+                stagger: 0.14 * s,
                 ease: 'power2.out',
                 onComplete: () => {
                   curves.forEach((path) => {
@@ -82,38 +83,38 @@ export function VerificationDeskVisual({
                   })
                 },
               },
-              0.08,
+              0.16 * s,
             )
           }
 
           if (cards.length) {
             tl.fromTo(
               cards,
-              { x: -10, opacity: 0 },
+              { x: -16, opacity: 0 },
               {
                 x: 0,
                 opacity: 1,
-                duration: 0.34,
-                stagger: 0.09,
-                ease: 'power2.out',
+                duration: 0.76 * s,
+                stagger: 0.16 * s,
+                ease: 'expo.out',
               },
-              0.16,
+              0.3 * s,
             )
           }
 
           if (stamps.length) {
             tl.fromTo(
               stamps,
-              { scale: 1.18, opacity: 0 },
+              { scale: 1.22, opacity: 0 },
               {
                 scale: 1,
                 opacity: 1,
-                duration: 0.26,
-                stagger: 0.1,
-                ease: 'back.out(1.6)',
+                duration: 0.54 * s,
+                stagger: 0.18 * s,
+                ease: 'back.out(1.4)',
                 transformOrigin: 'center center',
               },
-              0.36,
+              0.68 * s,
             )
           }
 
@@ -121,17 +122,17 @@ export function VerificationDeskVisual({
         }
 
         if (hasPlayedRef.current) {
-          const tl = buildTimeline()
+          const tl = buildTimeline(true)
           return () => {
             tl.kill()
           }
         }
 
-        const tl = buildTimeline()
+        const tl = buildTimeline(false)
         tl.pause(0)
         const st = ScrollTrigger.create({
           trigger: svg,
-          start: 'top 84%',
+          start: 'top 76%',
           once: true,
           onEnter: () => {
             hasPlayedRef.current = true

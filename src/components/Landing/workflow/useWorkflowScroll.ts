@@ -16,7 +16,6 @@ export function useWorkflowScroll() {
     const track = trackRef.current
     if (!section || !track) return
 
-    let mounted = true
     const mm = gsap.matchMedia()
 
     mm.add(
@@ -201,31 +200,67 @@ export function useWorkflowScroll() {
             loop.to({}, { duration: 1.25 })
           }
 
-          const tl = gsap.timeline({
+          // Play/pause illustration micro-loop while row is on screen
+          const loopTrigger = ScrollTrigger.create({
+            id: `workflow-loop-${idx}`,
+            trigger: rowEl,
+            start: 'top 92%',
+            end: 'bottom 8%',
+            invalidateOnRefresh: true,
+            onEnter: () => loop.restart(true),
+            onEnterBack: () => loop.restart(true),
+            onLeave: () => loop.pause(),
+            onLeaveBack: () => loop.pause(),
+          })
+
+          // One-time split editorial entrance: unhurried staggered copy + smooth visual slide
+          const copyEls = rowEl.querySelectorAll('[data-wf-copy]')
+          const visualEl = rowEl.querySelector<HTMLElement>('[data-wf-visual]')
+          const fromX = visualEl?.dataset.side === 'left' ? -28 : 28
+
+          const revealTl = gsap.timeline({
+            defaults: { ease: 'expo.out' },
             scrollTrigger: {
               id: `workflow-row-${idx}`,
               trigger: rowEl,
-              start: 'top 92%',
-              end: 'bottom 8%',
-              toggleActions: 'restart none restart reset',
+              start: 'top 76%',
+              once: true,
               invalidateOnRefresh: true,
-              onEnter: () => loop.restart(true),
-              onEnterBack: () => loop.restart(true),
-              onLeave: () => loop.pause(),
-              onLeaveBack: () => loop.pause(),
             },
           })
 
-          tl.from(rowEl, {
-            y: 16,
-            autoAlpha: 0,
-            duration: 0.4,
-            ease: 'power2.out',
-          })
+          if (copyEls.length) {
+            revealTl.from(
+              copyEls,
+              {
+                y: 24,
+                autoAlpha: 0,
+                duration: 1.0,
+                stagger: 0.11,
+                clearProps: 'transform,opacity,visibility',
+              },
+              0,
+            )
+          }
+
+          if (visualEl) {
+            revealTl.from(
+              visualEl,
+              {
+                x: isDesktop ? fromX : 0,
+                y: isDesktop ? 0 : 24,
+                autoAlpha: 0,
+                duration: 1.15,
+                clearProps: 'transform,opacity,visibility',
+              },
+              0.18,
+            )
+          }
 
           cleanups.push(() => {
+            loopTrigger.kill()
             loop.kill()
-            tl.kill()
+            revealTl.kill()
           })
         })
 
@@ -236,16 +271,7 @@ export function useWorkflowScroll() {
       sectionRef,
     )
 
-    const rafId = window.requestAnimationFrame(() => {
-      if (mounted) ScrollTrigger.refresh()
-    })
-    document.fonts?.ready.then(() => {
-      if (mounted) ScrollTrigger.refresh()
-    })
-
     return () => {
-      mounted = false
-      window.cancelAnimationFrame(rafId)
       mm.revert()
     }
   }, [])

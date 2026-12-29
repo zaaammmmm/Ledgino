@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { SectionBadge } from './shared/SectionBadge'
+import { useSectionReveal } from '../../hooks/useSectionReveal'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -14,6 +15,8 @@ const PRINCIPLE_SENTENCES = [
 export function AgentPrinciplesSection() {
   const sectionRef = useRef<HTMLElement | null>(null)
   const sentenceRefs = useRef<Array<HTMLSpanElement | null>>([])
+
+  useSectionReveal(sectionRef, { start: 'top 78%' })
 
   // GSAP ScrollTrigger scrub: illuminates sentences 1 -> 3 going down and unwinds 3 -> 1 scrolling back up.
   // Floor opacity 0.48 on #0f172a over #ffffff maintains readable WCAG AA contrast even before focus.
@@ -73,10 +76,12 @@ export function AgentPrinciplesSection() {
     >
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         <div className="max-w-[44rem] lg:max-w-[64rem]">
-          <SectionBadge
-            id="prinsip-agen-label"
-            label="Cara Agen Ledgino Bekerja"
-          />
+          <div data-reveal>
+            <SectionBadge
+              id="prinsip-agen-label"
+              label="Cara Agen Ledgino Bekerja"
+            />
+          </div>
 
           <p className="mt-4 font-display text-[clamp(1.45rem,2.6vw,2.25rem)] font-normal leading-[1.24] tracking-[-0.025em] text-ink">
             {PRINCIPLE_SENTENCES.map((sentence, idx) => (

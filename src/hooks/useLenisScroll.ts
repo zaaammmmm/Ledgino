@@ -43,10 +43,17 @@ export function useLenisScroll() {
 
     document.addEventListener('click', onAnchorClick)
 
+    // Single centralized ScrollTrigger refresh once Inter Variable fonts finish loading
+    let mounted = true
+    document.fonts?.ready.then(() => {
+      if (mounted) ScrollTrigger.refresh()
+    })
+
     // Expose active instance on window for intra-section smooth jumps (e.g., #masalah tabs)
     ;(window as unknown as { __ledginoLenis?: Lenis }).__ledginoLenis = lenis
 
     return () => {
+      mounted = false
       document.removeEventListener('click', onAnchorClick)
       delete (window as unknown as { __ledginoLenis?: Lenis }).__ledginoLenis
       gsap.ticker.remove(onTick)

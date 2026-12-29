@@ -1,6 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useSectionReveal } from '../../hooks/useSectionReveal'
+import { DecryptedText } from '../ui/text-animations/DecryptedText'
+import { VariableProximity } from '../ui/text-animations/VariableProximity'
 import { ClosingIsometricGrid } from './ClosingIsometricGrid'
 import type { ClosingDemoTile } from './ClosingIsometricGrid'
 import { SectionBadge } from './shared/SectionBadge'
@@ -278,11 +281,15 @@ const TONE_TEXT: Record<ClosingDemoTile['tone'], string> = {
 export function ClosingCtaSection() {
   // Default to left-edge focal tile (index 9: "SELISIH · RP 0") matching aifordevs.org highlight placement
   const [activeIndex, setActiveIndex] = useState(9)
+  const sectionRef = useRef<HTMLElement | null>(null)
   const activeTile = CLOSING_DEMO_TILES[activeIndex]
+
+  useSectionReveal(sectionRef, { start: 'top 76%', stagger: 0.12 })
 
   return (
     <section
       id="coba-sekarang"
+      ref={sectionRef}
       aria-labelledby="closing-cta-heading"
       className="border-t border-ink/15 bg-[#38bdf8] py-16 text-ink lg:py-20"
     >
@@ -292,22 +299,48 @@ export function ClosingCtaSection() {
           {/* Left: Editorial headline with architectural rules + CTA + white preview strip */}
           <div className="space-y-6 lg:col-span-5">
             <div className="space-y-4">
-              <SectionBadge label="Coba Sekarang" />
+              <div data-reveal>
+                <SectionBadge label="Coba Sekarang" />
+              </div>
 
               <h2
                 id="closing-cta-heading"
                 className="font-display text-[clamp(2rem,3.9vw,3.4rem)] font-medium leading-[1.12] tracking-[-0.032em] text-ink"
               >
-                <span className="inline-block border-b border-ink/25 pb-1">
-                  Uji setiap kloter PO
+                <span className="block overflow-hidden">
+                  <span
+                    data-reveal-line
+                    className="inline-block border-b border-ink/25 pb-1"
+                  >
+                    <VariableProximity
+                      label="Uji setiap kloter PO"
+                      containerRef={sectionRef}
+                      fromWeight={480}
+                      toWeight={800}
+                      radius={140}
+                    />
+                  </span>
                 </span>
-                <br />
-                <span className="inline-block border-b border-ink/25 pb-1">
-                  di buku kas demo.
+                <span className="block overflow-hidden">
+                  <span
+                    data-reveal-line
+                    className="inline-block border-b border-ink/25 pb-1"
+                  >
+                    <VariableProximity
+                      label="di buku kas demo."
+                      containerRef={sectionRef}
+                      fromWeight={480}
+                      toWeight={800}
+                      radius={140}
+                    />
+                  </span>
                 </span>
               </h2>
 
-              <p className="max-w-[50ch] text-base leading-relaxed text-ink/85">
+              <p
+                data-reveal
+                className="max-w-[50ch] text-base leading-relaxed text-ink/85"
+              >
                 Akun demo sudah memuat skenario struk editan, kuota penuh, dan
                 klaim ganda. Tanpa daftar, langsung pakai.
               </p>
@@ -316,6 +349,7 @@ export function ClosingCtaSection() {
             <div className="flex flex-wrap items-center gap-3">
               <Link
                 to="/login"
+                data-reveal
                 className="hero-cta-primary inline-flex min-h-11 items-center gap-2 bg-ink px-5 py-2.5 text-sm font-medium text-white transition-colors"
               >
                 <span className="relative z-10">Daftar Sekarang</span>
@@ -323,6 +357,7 @@ export function ClosingCtaSection() {
 
               <Link
                 to="/preview"
+                data-reveal
                 className="group inline-flex min-h-11 items-center gap-2 bg-surface px-5 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-canvas"
               >
                 <span>Lihat Simulasi</span>
@@ -337,6 +372,7 @@ export function ClosingCtaSection() {
             {/* White interactive preview strip synced to the 16 isometric tiles */}
             <Link
               to="/login"
+              data-reveal
               aria-live="polite"
               className="group block bg-surface p-4 shadow-[0_6px_20px_rgba(15,23,42,0.08)] transition-colors hover:bg-canvas sm:p-5"
             >
@@ -351,7 +387,11 @@ export function ClosingCtaSection() {
                     ·
                   </span>
                   <span className="font-medium text-ink-muted">
-                    {activeTile.meta}
+                    <DecryptedText
+                      text={activeTile.meta}
+                      trigger="change"
+                      durationMs={620}
+                    />
                   </span>
                 </p>
 

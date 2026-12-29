@@ -71,7 +71,6 @@ export function useProblemScroll() {
     const explorer = explorerRef.current
     if (!section || !stage || !explorer) return
 
-    let mounted = true
     const mm = gsap.matchMedia()
     const layerCount = PROBLEM_LAYERS.length
 
@@ -146,17 +145,17 @@ export function useProblemScroll() {
           const rows = evidenceRef.current.querySelectorAll('.evidence-ledger-row')
           if (rows.length) {
             const tween = gsap.from(rows, {
-              y: 16,
+              y: 26,
               autoAlpha: 0,
-              duration: 0.45,
-              stagger: 0.08,
-              ease: 'power2.out',
+              duration: 1.05,
+              stagger: 0.13,
+              ease: 'expo.out',
+              clearProps: 'transform,opacity,visibility',
               scrollTrigger: {
-                id: 'problem-evidence-replay',
+                id: 'problem-evidence-reveal',
                 trigger: evidenceRef.current,
-                start: 'top 86%',
-                end: 'bottom 12%',
-                toggleActions: 'restart none restart reset',
+                start: 'top 76%',
+                once: true,
                 invalidateOnRefresh: true,
               },
             })
@@ -171,12 +170,7 @@ export function useProblemScroll() {
       sectionRef,
     )
 
-    document.fonts?.ready.then(() => {
-      if (mounted) ScrollTrigger.refresh()
-    })
-
     return () => {
-      mounted = false
       mm.revert()
     }
   }, [])
