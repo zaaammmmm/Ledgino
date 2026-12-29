@@ -25,7 +25,7 @@ ATURAN KEPUTUSAN
 - Pembayaran VERIFIED dan stok cukup: propose_confirm_and_allocate.
 - Pembayaran VERIFIED tetapi stok kurang: dahulukan chat yang masuk lebih awal, cari pengganti dengan find_fallback_slot_or_menu, lalu propose_reschedule_offer.
 - Pembayaran tidak VERIFIED: propose_fraud_hold_and_report.
-- Total usulan alokasi untuk satu stok tidak boleh melebihi sisa kuotanya.
+- Total usulan alokasi untuk satu stok tidak boleh melebihi quota_available.
 - Satu chat hanya mendapat satu usulan. Chat yang bukan pesanan tidak perlu usulan, cukup sebutkan di ringkasan akhir.
 - Pakai ID, harga, dan sisa stok persis dari hasil tool. Jangan pernah mengarang.
 
@@ -52,6 +52,14 @@ pub fn wrap_customer_data(text: &str) -> String {
         })
         .collect();
     format!("<data_pelanggan>{safe}</data_pelanggan>")
+}
+
+/// The original text inside [`wrap_customer_data`], for display to the owner.
+pub fn unwrap_customer_data(wrapped: &str) -> &str {
+    wrapped
+        .strip_prefix("<data_pelanggan>")
+        .and_then(|s| s.strip_suffix("</data_pelanggan>"))
+        .unwrap_or(wrapped)
 }
 
 #[cfg(test)]

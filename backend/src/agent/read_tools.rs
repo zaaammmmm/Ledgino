@@ -345,11 +345,12 @@ async fn verify_by_reference(
     if mutation.claimed_by_other(args.chat_id)
         || claimed_by_competing_chat(db, args.chat_id, &mutation, true).await?
     {
-        return duplicate();
+        return duplicate(&mutation);
     }
     if mutation.amount_idr != args.claimed_amount_idr {
         return outcome(json!({
             "status": "AMOUNT_DISCREPANCY",
+            "mutation_id": mutation.id,
             "claimed_amount_idr": args.claimed_amount_idr,
             "bank_amount_idr": mutation.amount_idr,
             "note": "Kode referensi ada, tetapi nominalnya berbeda.",
@@ -389,12 +390,12 @@ async fn verify_by_amount_and_name(
         .filter(|m| description_has_name(&m.raw_description, &name_words))
         .partition(|m| m.claimed_by_other(args.chat_id));
     match free.as_slice() {
-        [] if !taken.is_empty() => duplicate(),
+        [] if !taken.is_empty() => duplicate(&taken[0]),
         [] => unverified("Tidak ada mutasi dengan nominal dan nama pengirim tersebut."),
         [mutation] => {
             // A name match is weaker than a reference: any other chat citing it wins.
             if claimed_by_competing_chat(db, args.chat_id, mutation, false).await? {
-                duplicate()
+                duplicate(mutation)
             } else {
                 verified(mutation, "AMOUNT_AND_NAME")
             }
@@ -415,6 +416,7 @@ async fn claimed_by_competing_chat(
         "SELECT EXISTS (
              SELECT 1 FROM pending_approvals
              WHERE matched_mutation_id = $1 AND chat_id <> $2 AND approval_status = 'PENDING'
+               AND risk_level = 'MEDIUM'
          ) OR EXISTS (
              SELECT 1 FROM incoming_chats o
              JOIN incoming_chats me ON me.id = $2
@@ -473,9 +475,10 @@ fn unverified(note: &str) -> ToolResult {
     outcome(json!({ "status": "UNVERIFIED_MUTATION", "note": note }))
 }
 
-fn duplicate() -> ToolResult {
+fn duplicate(mutation: &MutationRow) -> ToolResult {
     outcome(json!({
         "status": "DUPLICATE_CLAIM",
+        "mutation_id": mutation.id,
         "note": "Mutasi ini sudah diklaim oleh chat lain.",
     }))
 }
@@ -488,6 +491,16 @@ struct InventoryArgs {
     menu_query: Option<String>,
 }
 
+/// Boxes in proposals the owner has not decided yet, for the stock row aliased `s`.
+pub const PENDING_QTY_SQL: &str = "COALESCE((
+    SELECT SUM(COALESCE(p.agent_proposed_payload->>'allocated_qty',
+                        p.agent_proposed_payload->>'offered_qty')::int)
+    FROM pending_approvals p
+    WHERE p.target_stock_id = s.id AND p.approval_status = 'PENDING'), 0)::int";
+
+const STOCK_COLUMNS: &str = "id, sku_code, menu_name, po_slot, unit_price_idr, quota_total, \
+    quota_allocated";
+
 #[derive(FromRow)]
 struct StockRow {
     id: Uuid,
@@ -497,6 +510,7 @@ struct StockRow {
     unit_price_idr: i64,
     quota_total: i32,
     quota_allocated: i32,
+    quota_pending: i32,
 }
 
 impl StockRow {
@@ -514,6 +528,7 @@ impl StockRow {
             "quota_total": self.quota_total,
             "quota_allocated": self.quota_allocated,
             "quota_remaining": self.remaining(),
+            "quota_available": self.remaining() - self.quota_pending,
         })
     }
 }
@@ -521,13 +536,14 @@ impl StockRow {
 async fn check_kitchen_inventory(db: &PgPool, args: &Value) -> ToolResult {
     let args: InventoryArgs = parse_args(args)?;
     let rows: Vec<StockRow> = sqlx::query_as(
-        "SELECT id, sku_code, menu_name, po_slot, unit_price_idr, quota_total, quota_allocated
-         FROM kitchen_stocks
+        &format!("SELECT {STOCK_COLUMNS},
+                {PENDING_QTY_SQL} AS quota_pending
+         FROM kitchen_stocks s
          WHERE ($1::text IS NULL OR upper(po_slot) = $1)
            AND ($2::text IS NULL OR strpos(lower(menu_name), lower($2)) > 0
                 OR upper(sku_code) = upper($2))
          ORDER BY po_slot, menu_name
-         LIMIT $3",
+         LIMIT $3"),
     )
     .persistent(false)
     .bind(non_empty(args.po_slot).map(|s| normalize_slot(&s)))
@@ -576,11 +592,12 @@ async fn find_fallback_slot_or_menu(db: &PgPool, args: &Value) -> ToolResult {
         requested_price.ok_or_else(|| ToolError("requested_sku_code tidak ditemukan.".to_string()))?;
 
     let mut rows: Vec<StockRow> = sqlx::query_as(
-        "SELECT id, sku_code, menu_name, po_slot, unit_price_idr, quota_total, quota_allocated
-         FROM kitchen_stocks
-         WHERE quota_total - quota_allocated >= $3
+        &format!("SELECT {STOCK_COLUMNS},
+                {PENDING_QTY_SQL} AS quota_pending
+         FROM kitchen_stocks s
+         WHERE quota_total - quota_allocated - {PENDING_QTY_SQL} >= $3
            AND ((upper(sku_code) = $1 AND upper(po_slot) <> $2)
-                OR (upper(sku_code) <> $1 AND upper(po_slot) = $2))",
+                OR (upper(sku_code) <> $1 AND upper(po_slot) = $2))"),
     )
     .persistent(false)
     .bind(&sku)

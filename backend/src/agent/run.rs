@@ -3,7 +3,7 @@
 //! Gemini picks the tools and their order. Rust only runs them, enforces the limits, and
 //! decides when the run is over.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap};
 use std::time::Duration;
 
 use axum::extract::State;
@@ -15,9 +15,10 @@ use serde_json::{json, Value};
 use sqlx::PgPool;
 use uuid::Uuid;
 
+use super::gated_tools::{self, PaymentCheck, ProposeError};
 use super::gemini::{FunctionCall, GeminiClient, GeminiError, TokenUsage};
-use super::prompt::SYSTEM_PROMPT;
-use super::{read_tools, tools};
+use super::prompt::{unwrap_customer_data, SYSTEM_PROMPT};
+use super::{read_tools, tools, trace};
 use crate::auth::AuthSession;
 use crate::demo::{ScenarioTag, DEMO_RESET_LOCK_KEY};
 use crate::error::AppError;
@@ -28,6 +29,7 @@ use crate::AppState;
 const MAX_STEPS: usize = 6;
 const MAX_TOOL_CALLS: usize = 16;
 const MAX_GOAL_CHARS: usize = 1_000;
+const MAX_SUMMARY_CHARS: usize = 1_000;
 const RUN_DEADLINE: Duration = Duration::from_secs(4 * 60);
 /// A RUNNING row older than this was orphaned by a restart. Must exceed `RUN_DEADLINE`.
 const STALE_RUN_MINUTES: i32 = 5;
@@ -95,11 +97,13 @@ async fn create_run(
         .execute(&mut *tx)
         .await
         .map_err(db_error)?;
-    sqlx::query(
-        "UPDATE agent_runs SET run_status = 'FAILED', finished_at = NOW()
-         WHERE run_status = 'RUNNING' AND started_at < NOW() - make_interval(mins => $1)",
-    )
+    sqlx::query(&format!(
+        "UPDATE agent_runs SET run_status = 'FAILED', finished_at = NOW(), {}
+         WHERE run_status = 'RUNNING' AND started_at < NOW() - make_interval(mins => $2)",
+        trace::APPEND_EVENT_SQL
+    ))
     .persistent(false)
+    .bind(trace::event("RUN_FAILED", 1, None, "Agen terhenti karena server dimulai ulang.", None))
     .bind(STALE_RUN_MINUTES)
     .execute(&mut *tx)
     .await
@@ -156,32 +160,43 @@ async fn supervise(db: PgPool, gemini: GeminiClient, run_id: Uuid, goal: String)
         let run = run_loop(&loop_db, &gemini, run_id, &goal);
         tokio::time::timeout(RUN_DEADLINE, run).await
     });
-    let status = match task.await {
+    let (status, event) = match task.await {
         Ok(Ok(Ok(report))) => {
             tracing::info!(%run_id, status = report.status, proposals = report.proposals.len(),
                 "agent run finished");
-            report.status
+            (report.status, report.finished_event())
         }
         Ok(Ok(Err(err))) => {
             tracing::error!(%run_id, error = %err, "agent run failed");
-            "FAILED"
+            ("FAILED", failed_event(err.owner_message()))
         }
         Ok(Err(_)) => {
             tracing::error!(%run_id, "agent run hit its deadline");
-            "FAILED"
+            ("FAILED", failed_event("Agen berhenti karena terlalu lama. Coba jalankan lagi."))
         }
         Err(err) => {
             tracing::error!(%run_id, error = %err, "agent run crashed");
-            "FAILED"
+            ("FAILED", failed_event("Agen berhenti karena gangguan. Coba jalankan lagi."))
         }
     };
-    if let Err(err) = finish_run(&db, run_id, status).await {
+    if let Err(err) = finish_run(&db, run_id, status, event).await {
         // The row stays RUNNING until the stale check in `create_run` clears it.
         tracing::error!(%run_id, error = %err, "failed to close agent run");
     }
 }
 
-async fn finish_run(db: &PgPool, run_id: Uuid, status: &str) -> Result<(), sqlx::Error> {
+fn failed_event(summary: &str) -> Value {
+    trace::event("RUN_FAILED", 1, None, summary, None)
+}
+
+/// Sets the final status and its closing event in one statement, so a client that sees the
+/// event can already read the finished run.
+async fn finish_run(
+    db: &PgPool,
+    run_id: Uuid,
+    status: &str,
+    event: Value,
+) -> Result<(), sqlx::Error> {
     let mut tx = db.begin().await?;
     sqlx::query(
         "UPDATE incoming_chats SET processing_status = 'UNPROCESSED'
@@ -190,12 +205,16 @@ async fn finish_run(db: &PgPool, run_id: Uuid, status: &str) -> Result<(), sqlx:
     .persistent(false)
     .execute(&mut *tx)
     .await?;
-    sqlx::query("UPDATE agent_runs SET run_status = $1, finished_at = NOW() WHERE id = $2")
-        .persistent(false)
-        .bind(status)
-        .bind(run_id)
-        .execute(&mut *tx)
-        .await?;
+    sqlx::query(&format!(
+        "UPDATE agent_runs SET run_status = $2, finished_at = NOW(), {} WHERE id = $3",
+        trace::APPEND_EVENT_SQL
+    ))
+    .persistent(false)
+    .bind(event)
+    .bind(status)
+    .bind(run_id)
+    .execute(&mut *tx)
+    .await?;
     tx.commit().await
 }
 
@@ -210,6 +229,19 @@ impl std::fmt::Display for RunError {
         match self {
             Self::Gemini(err) => write!(f, "{err}"),
             Self::Database(err) => write!(f, "database error: {err}"),
+        }
+    }
+}
+
+impl RunError {
+    fn owner_message(&self) -> &'static str {
+        match self {
+            Self::Gemini(GeminiError::Api { status, .. })
+                if *status == StatusCode::TOO_MANY_REQUESTS =>
+            {
+                "Kuota Gemini sedang penuh. Tunggu sekitar 1 menit, lalu jalankan lagi."
+            }
+            _ => "Agen berhenti karena gangguan layanan. Coba jalankan lagi.",
         }
     }
 }
@@ -230,6 +262,16 @@ impl From<sqlx::Error> for RunError {
 struct RunReport {
     status: &'static str,
     proposals: Vec<FunctionCall>,
+    steps: usize,
+    /// Closing text for the owner.
+    summary: String,
+}
+
+impl RunReport {
+    fn finished_event(&self) -> Value {
+        let detail = json!({ "run_status": self.status, "proposals": self.proposals.len() });
+        trace::event("RUN_FINISHED", self.steps, None, self.summary.clone(), Some(detail))
+    }
 }
 
 /// What the run knows so far. Counters are saved to `agent_runs` after every turn.
@@ -241,7 +283,9 @@ struct RunState {
     /// The plan had to change: a payment did not check out, or stock needed a fallback.
     replanned: bool,
     seen_chats: BTreeSet<Uuid>,
-    proposed_chats: HashSet<Uuid>,
+    /// Customer names for the trace, keyed by chat.
+    names: HashMap<Uuid, String>,
+    payments: HashMap<Uuid, PaymentCheck>,
     has_unseen_chats: bool,
     proposals: Vec<FunctionCall>,
 }
@@ -252,10 +296,20 @@ impl RunState {
         self.usage.completion += usage.completion;
     }
 
+    fn has_proposal(&self, chat_id: Uuid) -> bool {
+        self.proposals.iter().any(|p| call_chat_id(p) == Some(chat_id))
+    }
+
+    fn name_of(&self, call: &FunctionCall) -> &str {
+        call_chat_id(call)
+            .and_then(|id| self.names.get(&id))
+            .map_or("Pelanggan", String::as_str)
+    }
+
     fn chats_without_proposal(&self) -> Vec<Uuid> {
         self.seen_chats
             .iter()
-            .filter(|id| !self.proposed_chats.contains(id))
+            .filter(|id| !self.has_proposal(**id))
             .copied()
             .collect()
     }
@@ -270,36 +324,192 @@ impl RunState {
     fn observe(&mut self, call: &FunctionCall, response: &Value) {
         match call.name.as_str() {
             "get_pending_chats" => {
-                let ids = response["chats"].as_array().into_iter().flatten();
-                self.seen_chats
-                    .extend(ids.filter_map(|c| c["chat_id"].as_str()?.parse::<Uuid>().ok()));
+                for chat in response["chats"].as_array().into_iter().flatten() {
+                    if let Some(id) = uuid_field(chat, "chat_id") {
+                        self.seen_chats.insert(id);
+                        self.names.insert(id, display_name(&chat["sender"]));
+                    }
+                }
                 self.has_unseen_chats = response["more_chats_not_shown"].as_u64() > Some(0);
             }
             "verify_bank_mutation" => {
-                self.replanned |= response["status"].as_str().is_some_and(|s| s != "VERIFIED");
+                if let (Some(id), Some(status)) = (call_chat_id(call), response["status"].as_str()) {
+                    self.replanned |= status != "VERIFIED";
+                    self.payments.insert(id, PaymentCheck {
+                        status: status.to_string(),
+                        mutation_id: uuid_field(response, "mutation_id"),
+                    });
+                }
             }
             "find_fallback_slot_or_menu" => self.replanned = true,
             _ => {}
         }
     }
 
-    /// Accepts one proposal per known chat.
-    // TODO(#19): validate against PostgreSQL and insert into pending_approvals.
-    fn propose(&mut self, call: &FunctionCall) -> Value {
-        let chat_id = call.args["chat_id"].as_str().and_then(|s| s.parse().ok());
-        match chat_id {
-            Some(id) if !self.seen_chats.contains(&id) => {
-                json!({ "error": "chat_id ini tidak ada di antrean. Pakai chat_id dari get_pending_chats." })
-            }
-            Some(id) if !self.proposed_chats.insert(id) => {
-                json!({ "error": "Chat ini sudah punya usulan." })
-            }
-            Some(_) => {
+    /// Queues one proposal and returns the tool response. Only a database failure is an `Err`.
+    async fn propose(
+        &mut self,
+        db: &PgPool,
+        run_id: Uuid,
+        call: &FunctionCall,
+    ) -> Result<Value, sqlx::Error> {
+        let known = call_chat_id(call).filter(|id| self.seen_chats.contains(id));
+        let Some(chat_id) = known else {
+            return Ok(json!({ "error": "chat_id ini tidak ada di antrean. Pakai chat_id dari get_pending_chats." }));
+        };
+        let result = gated_tools::propose(db, run_id, call, self.payments.get(&chat_id)).await;
+        let (event_type, summary, response) = match result {
+            Ok(approval_id) => {
                 self.proposals.push(call.clone());
-                json!({ "status": "QUEUED_FOR_HUMAN_APPROVAL" })
+                (
+                    "PROPOSAL_QUEUED",
+                    format!("{}: {}", self.name_of(call), proposal_label(call)),
+                    json!({ "status": "QUEUED_FOR_HUMAN_APPROVAL", "approval_id": approval_id }),
+                )
             }
-            None => json!({ "error": "chat_id wajib berupa UUID." }),
+            Err(ProposeError::Rejected(message)) => (
+                "TOOL_RESULT",
+                format!("{}: usulan belum lolos pemeriksaan. {message}", self.name_of(call)),
+                json!({ "error": message }),
+            ),
+            Err(ProposeError::Database(err)) => return Err(err),
+        };
+        let detail = json!({ "alasan": call.args["reasoning"] });
+        let event = trace::event(event_type, self.steps, Some(&call.name), summary, Some(detail));
+        trace::append(db, run_id, event).await?;
+        Ok(response)
+    }
+
+    fn closing_summary(&self, model_text: &str) -> String {
+        if self.proposals.is_empty() {
+            return match model_text.trim() {
+                "" => "Agen selesai tanpa usulan.".to_string(),
+                text => text.chars().take(MAX_SUMMARY_CHARS).collect(),
+            };
         }
+        let count = |name: &str| self.proposals.iter().filter(|p| p.name == name).count();
+        let counts: Vec<String> = [
+            (count("propose_confirm_and_allocate"), "diusulkan diterima"),
+            (count("propose_reschedule_offer"), "ditawari pengganti"),
+            (count("propose_fraud_hold_and_report"), "ditahan untuk verifikasi"),
+        ]
+        .into_iter()
+        .filter(|(n, _)| *n > 0)
+        .map(|(n, label)| format!("{n} pesanan {label}"))
+        .collect();
+        let mut summary = format!("Selesai: {}. Menunggu keputusanmu.", counts.join(", "));
+        let open = self.chats_without_proposal().len();
+        if open > 0 || self.has_unseen_chats {
+            summary.push_str(" Masih ada chat tanpa usulan, jalankan agen lagi untuk melanjutkan.");
+        }
+        summary
+    }
+}
+
+fn uuid_field(value: &Value, key: &str) -> Option<Uuid> {
+    value[key].as_str()?.parse().ok()
+}
+
+fn call_chat_id(call: &FunctionCall) -> Option<Uuid> {
+    uuid_field(&call.args, "chat_id")
+}
+
+/// "Rina Kartika [DATA SINTETIS DEMO]" becomes "Rina Kartika".
+fn display_name(wrapped: &Value) -> String {
+    let name = unwrap_customer_data(wrapped.as_str().unwrap_or_default());
+    let name = name.split('[').next().unwrap_or_default().trim();
+    name.chars().take(60).collect()
+}
+
+fn proposal_label(call: &FunctionCall) -> String {
+    let args = &call.args;
+    match call.name.as_str() {
+        "propose_confirm_and_allocate" => {
+            format!("{} box diusulkan diterima.", args["allocated_qty"])
+        }
+        "propose_reschedule_offer" => {
+            let slot = args["offered_slot"].as_str().unwrap_or_default();
+            format!("{} box ditawari pindah ke {}.", args["offered_qty"], slot.replace('_', " "))
+        }
+        _ => "diusulkan ditahan untuk verifikasi pembayaran.".to_string(),
+    }
+}
+
+/// What the owner sees while a group of the same read tool runs.
+fn call_summary(tool: &str, count: usize) -> String {
+    match tool {
+        "get_pending_chats" => "Melihat pesanan yang belum diproses.".to_string(),
+        "inspect_receipt_image" => format!("Membaca {count} foto struk."),
+        "verify_bank_mutation" => format!("Mencocokkan {count} pembayaran dengan mutasi bank."),
+        "check_kitchen_inventory" => "Mengecek sisa stok dapur.".to_string(),
+        _ => "Mencari slot atau menu pengganti.".to_string(),
+    }
+}
+
+fn result_summary(tool: &str, results: &[(&FunctionCall, &Value)], state: &RunState) -> String {
+    let list = |key: &str| -> Vec<Value> {
+        let rows = results.iter().filter_map(|(_, r)| r[key].as_array());
+        rows.flatten().take(5).cloned().collect()
+    };
+    let stock_line = |s: &Value| {
+        let (menu, slot) = (s["menu_name"].as_str(), s["po_slot"].as_str());
+        let slot = slot.unwrap_or_default().replace('_', " ");
+        format!("{} {slot} sisa {} box", menu.unwrap_or_default(), s["quota_remaining"])
+    };
+    let mut lines: Vec<String> = match tool {
+        "get_pending_chats" => {
+            let chats = results.iter().filter_map(|(_, r)| r["chats"].as_array()).flatten();
+            let names: Vec<String> = chats.map(|chat| display_name(&chat["sender"])).collect();
+            vec![format!("Ada {} pesanan: {}", names.len(), names.join(", "))]
+        }
+        "inspect_receipt_image" => {
+            let read = results.iter().filter(|(_, r)| r["has_receipt"] == true).count();
+            vec![format!("{read} foto struk terbaca")]
+        }
+        "verify_bank_mutation" => results
+            .iter()
+            .filter_map(|(call, r)| {
+                let label = match r["status"].as_str()? {
+                    "VERIFIED" => "pembayaran cocok",
+                    "AMOUNT_DISCREPANCY" => "nominal berbeda dengan mutasi bank",
+                    "DUPLICATE_CLAIM" => "bukti transfer sudah dipakai chat lain",
+                    _ => "pembayaran belum ditemukan di mutasi bank",
+                };
+                Some(format!("{}: {label}", state.name_of(call)))
+            })
+            .collect(),
+        "check_kitchen_inventory" => list("stocks").iter().map(stock_line).collect(),
+        _ => list("options").iter().map(stock_line).collect(),
+    };
+    let failed = results.iter().filter(|(_, r)| r["error"].is_string()).count();
+    if failed > 0 {
+        lines.push(format!("{failed} pemeriksaan gagal dan perlu diulang"));
+    }
+    if lines.is_empty() {
+        lines.push("Tidak ada yang cocok".to_string());
+    }
+    format!("{}.", lines.join(". "))
+}
+
+/// Why this group of results changed the plan, if it did.
+fn replan_reason(tool: &str, results: &[(&FunctionCall, &Value)], state: &RunState) -> Option<String> {
+    match tool {
+        "verify_bank_mutation" => {
+            let held: Vec<&str> = results
+                .iter()
+                .filter(|(_, r)| r["status"].as_str().is_some_and(|s| s != "VERIFIED"))
+                .map(|(call, _)| state.name_of(call))
+                .collect();
+            (!held.is_empty()).then(|| format!(
+                "Rencana berubah: pembayaran {} belum cocok, jadi pesanannya tidak ikut memakai stok.",
+                held.join(", ")
+            ))
+        }
+        "find_fallback_slot_or_menu" => Some(
+            "Rencana berubah: stok slot yang diminta tidak cukup, jadi dicarikan pengganti."
+                .to_string(),
+        ),
+        _ => None,
     }
 }
 
@@ -314,6 +524,9 @@ async fn run_loop(
     let mut state = RunState::default();
     let mut reminded = false;
     let mut model_finished = false;
+    let mut model_text = String::new();
+    let started = format!("Agen mulai bekerja: {goal}");
+    trace::append(db, run_id, trace::event("RUN_STARTED", 1, None, started, None)).await?;
 
     while state.steps < MAX_STEPS && state.tool_calls < MAX_TOOL_CALLS {
         let turn = gemini.generate(SYSTEM_PROMPT, &contents, &declarations).await?;
@@ -323,6 +536,7 @@ async fn run_loop(
 
         if turn.function_calls.is_empty() {
             save_progress(db, run_id, &state).await?;
+            model_text = turn.text;
             let missing = state.chats_without_proposal();
             if missing.is_empty() || reminded {
                 model_finished = true;
@@ -330,6 +544,8 @@ async fn run_loop(
             }
             // Guard: ask once before letting the model stop with chats left open.
             reminded = true;
+            let note = format!("{} chat belum punya usulan. Agen diminta memeriksanya.", missing.len());
+            trace::append(db, run_id, trace::event("THINKING", state.steps, None, note, None)).await?;
             contents.push(user_content(vec![json!({ "text": format!(
                 "Pengingat sistem: chat berikut belum punya usulan: {missing:?}. Lanjutkan \
                  pemeriksaannya. Kalau chat itu bukan pesanan atau di luar cakupan perintah \
@@ -338,7 +554,7 @@ async fn run_loop(
             continue;
         }
 
-        let parts = run_tools(db, gemini, &mut state, &turn.function_calls).await?;
+        let parts = run_tools(db, gemini, run_id, &mut state, &turn.function_calls).await?;
         contents.push(user_content(parts));
         save_progress(db, run_id, &state).await?;
         if state.all_chats_proposed() {
@@ -356,6 +572,8 @@ async fn run_loop(
     };
     Ok(RunReport {
         status,
+        steps: state.steps,
+        summary: state.closing_summary(&model_text),
         proposals: state.proposals,
     })
 }
@@ -369,11 +587,30 @@ fn user_content(parts: Vec<Value>) -> Value {
 async fn run_tools(
     db: &PgPool,
     gemini: &GeminiClient,
+    run_id: Uuid,
     state: &mut RunState,
     calls: &[FunctionCall],
 ) -> Result<Vec<Value>, sqlx::Error> {
     let allowed = calls.len().min(MAX_TOOL_CALLS - state.tool_calls);
     state.tool_calls += allowed;
+
+    // One trace line per kind of read tool, in the order Gemini first asked for it.
+    let mut read_names: Vec<&str> = Vec::new();
+    let read_tools = tools::read_tools();
+    for call in &calls[..allowed] {
+        let name = call.name.as_str();
+        if !read_names.contains(&name) && read_tools.iter().any(|tool| tool["name"] == name) {
+            read_names.push(name);
+        }
+    }
+    for name in &read_names {
+        let args: Vec<&Value> =
+            calls[..allowed].iter().filter(|c| c.name == *name).map(|c| &c.args).collect();
+        let summary = call_summary(name, args.len());
+        let detail = Some(json!({ "parameter": args }));
+        let event = trace::event("TOOL_CALL", state.steps, Some(name), summary, detail);
+        trace::append(db, run_id, event).await?;
+    }
 
     let outcomes = join_all(
         calls[..allowed]
@@ -391,24 +628,35 @@ async fn run_tools(
     }
     mark_processing(db, &state.seen_chats).await?;
 
-    let is_gated = |name: &str| tools::gated_tools().iter().any(|tool| tool["name"] == name);
-    let parts = calls
-        .iter()
-        .enumerate()
-        .map(|(i, call)| {
-            let response = match responses.get_mut(i) {
-                None => json!({ "error": "Batas pemakaian tool sudah tercapai." }),
-                Some(read) => read.take().unwrap_or_else(|| {
-                    if is_gated(&call.name) {
-                        state.propose(call)
-                    } else {
-                        json!({ "error": "Tool tidak dikenal." })
-                    }
-                }),
-            };
-            call.response_part(response)
-        })
-        .collect();
+    for name in &read_names {
+        let results: Vec<(&FunctionCall, &Value)> = calls
+            .iter()
+            .zip(&responses)
+            .filter(|(call, _)| call.name == *name)
+            .filter_map(|(call, response)| Some((call, response.as_ref()?)))
+            .collect();
+        let summary = result_summary(name, &results, state);
+        let event = trace::event("TOOL_RESULT", state.steps, Some(name), summary, None);
+        trace::append(db, run_id, event).await?;
+        if let Some(reason) = replan_reason(name, &results, state) {
+            let event = trace::event("REPLAN", state.steps, Some(name), reason, None);
+            trace::append(db, run_id, event).await?;
+        }
+    }
+
+    let gated_tools = tools::gated_tools();
+    let mut parts = Vec::with_capacity(calls.len());
+    for (i, call) in calls.iter().enumerate() {
+        let response = match responses.get_mut(i).map(Option::take) {
+            None => json!({ "error": "Batas pemakaian tool sudah tercapai." }),
+            Some(Some(read)) => read,
+            Some(None) if gated_tools.iter().any(|tool| tool["name"] == call.name.as_str()) => {
+                state.propose(db, run_id, call).await?
+            }
+            Some(None) => json!({ "error": "Tool tidak dikenal." }),
+        };
+        parts.push(call.response_part(response));
+    }
     Ok(parts)
 }
 
@@ -450,7 +698,6 @@ async fn save_progress(db: &PgPool, run_id: Uuid, state: &RunState) -> Result<()
 mod tests {
     use super::*;
     use crate::agent::test_support::{reset, session, test_state};
-    use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
 
     /// Local stand-in for Gemini that answers with `turns` in order and records the requests.
@@ -526,7 +773,7 @@ mod tests {
         let report = run_loop(&state.db, &gemini, run_id, "tes").await.unwrap();
         assert_eq!(report.status, "MAX_STEPS_REACHED");
         assert_eq!(requests.lock().unwrap().len(), MAX_STEPS);
-        finish_run(&state.db, run_id, report.status).await.unwrap();
+        finish_run(&state.db, run_id, report.status, report.finished_event()).await.unwrap();
 
         // 20 calls in one turn: 16 run, then the loop closes.
         let burst: Vec<Value> = (0..20).map(|_| call("check_kitchen_inventory", json!({}))).collect();
@@ -569,7 +816,7 @@ mod tests {
             let reminder = requests[2]["contents"][4]["parts"][0]["text"].as_str().unwrap();
             assert!(reminder.starts_with("Pengingat sistem"));
         }
-        finish_run(&state.db, run_id, report.status).await.unwrap();
+        finish_run(&state.db, run_id, report.status, report.finished_event()).await.unwrap();
         assert_eq!(count_chats(&state.db, "UNPROCESSED").await, 4);
     }
 
@@ -587,7 +834,7 @@ mod tests {
         );
         let run_id = create_run(state, &HeaderMap::new(), goal, Some(scenario)).await.unwrap();
         let report = run_loop(&state.db, &gemini, run_id, goal).await.unwrap();
-        finish_run(&state.db, run_id, report.status).await.unwrap();
+        finish_run(&state.db, run_id, report.status, report.finished_event()).await.unwrap();
         let row: (String, i32, i32, i32, i32, bool) = sqlx::query_as(
             "SELECT run_status, steps_taken, tool_calls_count, prompt_tokens, completion_tokens,
                     replan_triggered FROM agent_runs WHERE id = $1",
@@ -596,23 +843,44 @@ mod tests {
         .fetch_one(&state.db)
         .await
         .unwrap();
+        let events: Value = sqlx::query_scalar("SELECT trace_events FROM agent_runs WHERE id = $1")
+            .bind(run_id)
+            .fetch_one(&state.db)
+            .await
+            .unwrap();
+        for e in events.as_array().unwrap() {
+            println!("  #{} langkah {} {}: {}", e["seq"], e["step"], e["event_type"], e["summary"]);
+        }
+        let queued: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM pending_approvals p JOIN incoming_chats c ON c.id = p.chat_id
+             WHERE p.agent_run_id = $1 AND c.processing_status = 'AWAITING_APPROVAL'",
+        )
+        .bind(run_id)
+        .fetch_one(&state.db)
+        .await
+        .unwrap();
+        assert_eq!(queued as usize, report.proposals.len());
         println!("{scenario:?} status/langkah/tool/token masuk/token keluar/replan: {row:?}");
         assert_eq!(row.0, "AWAITING_HUMAN");
         assert!(row.5, "every demo scenario needs a changed plan");
 
-        let mut by_chat = HashMap::new();
-        for proposal in report.proposals {
-            let id: Uuid = proposal.args["chat_id"].as_str().unwrap().parse().unwrap();
-            let external: String =
-                sqlx::query_scalar("SELECT external_message_id FROM incoming_chats WHERE id = $1")
-                    .bind(id)
-                    .fetch_one(&state.db)
-                    .await
-                    .unwrap();
-            println!("  {external}: {} {}", proposal.name, proposal.args["reasoning"]);
-            by_chat.insert(external, proposal);
+        for call in &report.proposals {
+            println!("  usulan Gemini: {} {}", call.name, call.args["anomaly_category"]);
         }
-        by_chat
+        // Judge what was saved for the owner, not what the model asked for.
+        let saved: Vec<(String, String, Value)> = sqlx::query_as(
+            "SELECT c.external_message_id, p.tool_name, p.agent_proposed_payload
+             FROM pending_approvals p JOIN incoming_chats c ON c.id = p.chat_id
+             WHERE p.agent_run_id = $1",
+        )
+        .bind(run_id)
+        .fetch_all(&state.db)
+        .await
+        .unwrap();
+        saved
+            .into_iter()
+            .map(|(chat, name, args)| (chat, FunctionCall { id: None, name, args }))
+            .collect()
     }
 
     const ALLOCATE: &str = "propose_confirm_and_allocate";

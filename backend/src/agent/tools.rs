@@ -54,7 +54,7 @@ pub fn read_tools() -> Vec<Value> {
         }),
         json!({
             "name": "check_kitchen_inventory",
-            "description": "Melihat stok dapur per menu dan slot PO: stock_id, sku_code, harga satuan, kuota total, dan sisa kuota.",
+            "description": "Melihat stok dapur per menu dan slot PO: stock_id, sku_code, harga satuan, kuota total, sisa kuota, dan quota_available, yaitu sisa yang masih boleh diusulkan.",
             "parameters": {
                 "type": "OBJECT",
                 "properties": {
