@@ -38,6 +38,7 @@ export const EWALLET_PROVIDERS: EwalletProvider[] = [
 
 export const PROFILE_STORAGE_KEY = 'ledgino_umkm_profile_v1'
 export const UMKM_PROFILE_UPDATED_EVENT = 'ledgino:umkm-profile-updated'
+export const OPEN_UMKM_SETUP_EVENT = 'ledgino:open-umkm-setup'
 
 export const DEFAULT_UMKM_PROFILE: UmkmSetupProfile = {
   businessName: 'Dapur Kebuli Ibu Sari',

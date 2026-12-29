@@ -16,6 +16,7 @@ import {
   DEFAULT_UMKM_PROFILE,
   hasSavedUmkmProfile,
   loadUmkmProfile,
+  OPEN_UMKM_SETUP_EVENT,
   saveUmkmProfile,
   UMKM_PROFILE_UPDATED_EVENT,
   type UmkmSetupProfile,
@@ -23,6 +24,7 @@ import {
 import { BrandMark } from '../BrandMark'
 import { OnboardingTourModal } from '../Onboarding/OnboardingTourModal'
 import { UmkmSetupModal } from '../Onboarding/UmkmSetupModal'
+import { NotificationBell } from './NotificationBell'
 
 interface NavItem {
   to: string
@@ -34,7 +36,7 @@ interface NavItem {
 }
 
 function AppShellInner() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const navigate = useNavigate()
   const { workspace, isLoading, refreshWorkspace } = useWorkspace()
 
@@ -42,7 +44,9 @@ function AppShellInner() {
     loadUmkmProfile(),
   )
   const [showUmkmSetup, setShowUmkmSetup] = useState<boolean>(
-    () => !hasSavedUmkmProfile(),
+    () =>
+      !hasSavedUmkmProfile() ||
+      new URLSearchParams(search).get('setup') === '1',
   )
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
     try {
@@ -52,15 +56,20 @@ function AppShellInner() {
     }
   })
 
-  // Keep header profile synced live whenever user updates /profil
+  // Sync header profile live on save & support opening the first-login wizard on demand
   useEffect(() => {
     const onProfileUpdated = (e: Event) => {
       const detail = (e as CustomEvent<UmkmSetupProfile>).detail
       setUmkmProfile(detail ?? loadUmkmProfile())
     }
+    const onOpenSetup = () => {
+      setShowUmkmSetup(true)
+    }
     window.addEventListener(UMKM_PROFILE_UPDATED_EVENT, onProfileUpdated)
+    window.addEventListener(OPEN_UMKM_SETUP_EVENT, onOpenSetup)
     return () => {
       window.removeEventListener(UMKM_PROFILE_UPDATED_EVENT, onProfileUpdated)
+      window.removeEventListener(OPEN_UMKM_SETUP_EVENT, onOpenSetup)
     }
   }, [])
 
@@ -334,6 +343,7 @@ function AppShellInner() {
                 ? `${umkmProfile.ewalletProvider} Terhubung`
                 : 'DATA SINTETIS DEMO'}
             </span>
+            <NotificationBell />
             <button
               type="button"
               onClick={() => {
@@ -491,7 +501,7 @@ function AppShellInner() {
         </nav>
       </div>
 
-      {/* Post-Login First-Time UMKM Setup Form (First visit only; further edits live on /profil) */}
+      {/* Post-Login First-Time Step-by-Step UMKM Wizard */}
       <UmkmSetupModal
         key={showUmkmSetup ? 'setup-open' : 'setup-closed'}
         open={showUmkmSetup}
@@ -499,6 +509,9 @@ function AppShellInner() {
         onSave={(profile) => {
           setUmkmProfile(profile)
           setShowUmkmSetup(false)
+          if (new URLSearchParams(search).get('setup') === '1') {
+            navigate(pathname, { replace: true })
+          }
         }}
         onSkip={() => {
           if (!hasSavedUmkmProfile()) {
@@ -508,6 +521,9 @@ function AppShellInner() {
             setUmkmProfile(DEFAULT_UMKM_PROFILE)
           }
           setShowUmkmSetup(false)
+          if (new URLSearchParams(search).get('setup') === '1') {
+            navigate(pathname, { replace: true })
+          }
         }}
       />
 
