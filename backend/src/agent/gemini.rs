@@ -103,6 +103,12 @@ impl GeminiClient {
         }
     }
 
+    #[cfg(test)]
+    pub fn with_base_url(mut self, base_url: &str) -> Self {
+        self.base_url = base_url.to_string();
+        self
+    }
+
     /// Runs one agent model turn.
     ///
     /// Every request is retried once on HTTP 429, 5xx, timeout, or a dropped connection.

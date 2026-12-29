@@ -1,18 +1,18 @@
-// Unused until the agent loop calls it.
-#[allow(dead_code)]
+//! [AGN] AI agent: Gemini REST native function calling with 8 tools.
+
 mod gemini;
-#[allow(dead_code)]
 mod prompt;
-#[allow(dead_code)]
 mod read_tools;
-#[allow(dead_code)]
+mod run;
+#[cfg(test)]
+mod test_support;
 mod tools;
 
+use axum::routing::post;
 use axum::Router;
 
 use crate::AppState;
 
-/// Reserved module for [AGN] (AI-Agent: Gemini REST native function calling, 8 tools, SSE stream).
 pub fn router() -> Router<AppState> {
-    Router::new()
+    Router::new().route("/api/agent/run", post(run::start))
 }

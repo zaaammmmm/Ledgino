@@ -119,6 +119,7 @@ async fn get_pending_chats(db: &PgPool, args: &Value) -> ToolResult {
         .clamp(1, MAX_CHAT_LIMIT);
     let slot = non_empty(args.slot_filter).map(|s| normalize_slot(&s));
 
+    // PROCESSING chats belong to the current run: only one run is active at a time.
     // Chats have no slot column. Chats that do not spell out the requested slot are only
     // counted, so the model knows they exist instead of losing them silently.
     let rows: Vec<PendingChatRow> = sqlx::query_as(
@@ -129,7 +130,7 @@ async fn get_pending_chats(db: &PgPool, args: &Value) -> ToolResult {
                     regexp_replace(upper(message_text), '[[:space:]_]+', '_', 'g'), $1) > 0
                 ) AS mentions_slot
          FROM incoming_chats
-         WHERE processing_status = 'UNPROCESSED'
+         WHERE processing_status IN ('UNPROCESSED', 'PROCESSING')
          ORDER BY received_at, id",
     )
     .persistent(false)
@@ -640,12 +641,9 @@ fn slots_ahead(from: &str, candidate: &str) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::demo::{self, ScenarioTag};
-    use axum::extract::State;
-    use axum::Json;
+    use crate::agent::test_support::{reset, test_state};
+    use crate::demo::ScenarioTag;
     use base64::Engine;
-    use std::sync::Arc;
-    use std::time::Duration;
 
     #[test]
     fn name_match_needs_every_word() {
@@ -693,38 +691,13 @@ mod tests {
     #[tokio::test]
     #[ignore]
     async fn read_tools_on_demo_scenarios() {
-        let url = std::env::var("AGENT_TEST_DATABASE_URL").expect("AGENT_TEST_DATABASE_URL required");
-        let db = crate::db::connect(&url).await.unwrap();
-        let ready: bool = sqlx::query_scalar("SELECT to_regclass('incoming_chats') IS NOT NULL")
-            .fetch_one(&db)
-            .await
-            .unwrap();
-        if !ready {
-            sqlx::raw_sql(include_str!("../../migrations/0001_init.sql"))
-                .execute(&db)
-                .await
-                .unwrap();
-        }
-        std::env::set_var("DATABASE_URL", &url);
-        let _ = dotenvy::from_filename("../.env");
-        let config = crate::config::Config::from_env().unwrap();
-        let http = reqwest::Client::new();
-        let gemini = GeminiClient::new(http.clone(), &config.gemini_api_key, &config.gemini_model);
-        let limiter = || Arc::new(crate::rate_limit::RateLimiter::new(10, Duration::from_secs(60)));
-        let state = crate::AppState {
-            db: db.clone(),
-            config: Arc::new(config),
-            http,
-            login_limiter: limiter(),
-            agent_limiter: limiter(),
-        };
-        let reset = |scenario| {
-            let session = crate::auth::AuthSession {
-                email: "demo-juri@ledgino.local".to_string(),
-                expires_at: Utc::now(),
-            };
-            demo::reset(session, State(state.clone()), Json(demo::DemoResetRequest { scenario }))
-        };
+        let (_guard, state) = test_state().await;
+        let db = state.db.clone();
+        let gemini = GeminiClient::new(
+            state.http.clone(),
+            &state.config.gemini_api_key,
+            &state.config.gemini_model,
+        );
         let verify = |id: Uuid, amount: i64, reference: &str, name: &str| {
             let args = json!({ "chat_id": id, "claimed_amount_idr": amount,
                 "claimed_reference_code": reference, "sender_name_hint": name });
@@ -733,7 +706,7 @@ mod tests {
         };
 
         // Scenario A: 4 chats, 18 boxes, one unknown reference.
-        let _ = reset(ScenarioTag::ScenarioA).await.unwrap();
+        reset(&state, ScenarioTag::ScenarioA).await;
         let chats = run(&db, &gemini, "get_pending_chats", json!({ "slot_filter": "sabtu pagi" })).await;
         assert_eq!(chats["chats"].as_array().unwrap().len(), 4);
         assert!(!chats.to_string().contains("62812"), "phone must not reach the model");
@@ -795,7 +768,7 @@ mod tests {
         }
 
         // Scenario B: the same menu has room in the next slot.
-        let _ = reset(ScenarioTag::ScenarioB).await.unwrap();
+        reset(&state, ScenarioTag::ScenarioB).await;
         let fallback = run(&db, &gemini, "find_fallback_slot_or_menu",
             json!({ "requested_sku_code": "DMT-01", "exclude_slot": "MINGGU_PAGI", "minimum_needed_qty": 5 })).await;
         assert_eq!(fallback["options"][0]["po_slot"], "MINGGU_SORE");
@@ -804,7 +777,7 @@ mod tests {
         assert!(none["options"].as_array().unwrap().is_empty());
 
         // Scenario C: one transfer, two chats. The first one wins, in any call order.
-        let _ = reset(ScenarioTag::ScenarioC).await.unwrap();
+        reset(&state, ScenarioTag::ScenarioC).await;
         let first = chat_id(&db, "sim-rpl-001").await;
         let second = chat_id(&db, "sim-rpl-002").await;
         let v = verify(second, 180_000, "REF-RPL-001", "").await;
