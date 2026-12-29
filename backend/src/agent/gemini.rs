@@ -33,6 +33,18 @@ pub enum GeminiError {
     },
 }
 
+impl GeminiError {
+    fn is_transient(&self) -> bool {
+        match self {
+            Self::Transport(_) => true,
+            Self::Api { status, .. } => {
+                *status == StatusCode::TOO_MANY_REQUESTS || status.is_server_error()
+            }
+            Self::MissingApiKey | Self::EmptyResponse { .. } => false,
+        }
+    }
+}
+
 impl std::fmt::Display for GeminiError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -84,7 +96,7 @@ impl GeminiClient {
         }
     }
 
-    /// Runs one model turn, retrying once on HTTP 429 or 5xx.
+    /// Runs one model turn, retrying once on HTTP 429, 5xx, timeout, or a dropped connection.
     pub async fn generate(
         &self,
         system_prompt: &str,
@@ -101,10 +113,8 @@ impl GeminiClient {
         });
 
         match self.send(&body).await {
-            Err(GeminiError::Api { status, .. })
-                if status == StatusCode::TOO_MANY_REQUESTS || status.is_server_error() =>
-            {
-                tracing::warn!(%status, "Gemini transient error, retrying once");
+            Err(err) if err.is_transient() => {
+                tracing::warn!(error = %err, "Gemini transient error, retrying once");
                 tokio::time::sleep(RETRY_DELAY).await;
                 self.send(&body).await
             }
@@ -250,6 +260,20 @@ mod tests {
             client.generate("s", &[], &[]).await.unwrap();
             assert_eq!(hits.load(Ordering::SeqCst), 2);
         }
+    }
+
+    #[tokio::test]
+    async fn retries_once_when_connection_drops() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mut client = GeminiClient::new(reqwest::Client::new(), "test-key", "test-model");
+        client.base_url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            drop(listener.accept().await.unwrap());
+            let app = axum::Router::new().fallback(|| async { axum::Json(call_payload()) });
+            axum::serve(listener, app).await.unwrap()
+        });
+        let turn = client.generate("s", &[], &[]).await.unwrap();
+        assert_eq!(turn.function_calls.len(), 1);
     }
 
     #[tokio::test]
