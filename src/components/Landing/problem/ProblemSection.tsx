@@ -12,9 +12,10 @@ export function ProblemSection() {
     sectionRef,
     stageRef,
     explorerRef,
-    progressBarRef,
+    stickyVisualRef,
     mobileCardRefs,
     evidenceRef,
+    scrollToLayer,
   } = useProblemScroll()
 
   const activeLayer = PROBLEM_LAYERS[activeIdx]
@@ -60,48 +61,51 @@ export function ProblemSection() {
           {/* 2. Scroll-Driven Stacked Isometric Layer Explorer (5fr stack | 7fr detail panel) */}
           <div
             ref={explorerRef}
-            className="grid grid-cols-1 items-start gap-5 bg-surface lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-10"
+            className="grid grid-cols-1 items-start gap-6 bg-surface lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-10"
           >
-            {/* Left 5fr: Sticky visual stage flush at top-0 on mobile (<1024px), pinned column on desktop */}
-            <div className="sticky top-0 z-20 -mx-4 space-y-2.5 border-b border-hairline bg-surface px-4 pb-3 pt-3 sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:space-y-4 lg:border-b-0 lg:bg-transparent lg:p-0">
-              {/* Compact read-only scroll status strip (below lg) */}
+            {/* Left 5fr: Sticky visual stage on mobile (<1024px), centered pinned column on desktop */}
+            <div
+              ref={stickyVisualRef}
+              className="sticky top-0 z-20 -mx-4 space-y-2 border-b border-hairline bg-surface px-4 pt-2.5 pb-2.5 sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:space-y-4 lg:border-b-0 lg:bg-transparent lg:p-0"
+            >
+              {/* Interactive mobile step selector (below lg) */}
               <div
-                aria-label="Status lapis masalah"
+                role="tablist"
+                aria-label="Pilih lapis masalah"
                 className="grid grid-cols-3 border border-hairline lg:hidden"
               >
                 {PROBLEM_LAYERS.map((layer, idx) => (
-                  <span
+                  <button
                     key={layer.id}
-                    aria-current={activeIdx === idx ? 'step' : undefined}
-                    className={`flex min-h-9 items-center justify-center px-2 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] transition-colors ${
+                    type="button"
+                    role="tab"
+                    aria-selected={activeIdx === idx}
+                    onClick={() => scrollToLayer(idx)}
+                    className={`flex min-h-11 items-center justify-center px-2 py-1.5 text-[11px] font-semibold tracking-[0.04em] transition-colors ${
                       activeIdx === idx
                         ? 'bg-ink text-white'
-                        : 'bg-canvas text-ink-muted'
+                        : 'bg-canvas text-ink-muted hover:text-ink'
                     }`}
                   >
                     {layer.num} · {layer.shortLabel.split(' ')[0]}
-                  </span>
+                  </button>
                 ))}
               </div>
 
               <ProblemIsometricStack
                 activeIdx={activeIdx}
                 isCompact={isCompact}
+                onSelectLayer={scrollToLayer}
               />
             </div>
 
             {/* Right 7fr: Desktop pinned single detail card */}
             <div className="hidden lg:block">
-              <ProblemLayerCard
-                layer={activeLayer}
-                idx={activeIdx}
-                activeIdx={activeIdx}
-                progressBarRef={progressBarRef}
-              />
+              <ProblemLayerCard layer={activeLayer} />
             </div>
 
-            {/* Mobile & tablet (<1024px): 3 full scrollable layer cards below sticky visual */}
-            <div className="space-y-5 lg:hidden">
+            {/* Mobile & tablet (<1024px): 3 spacious scrollable layer cards below sticky visual */}
+            <div className="space-y-5 pb-4 lg:hidden">
               {PROBLEM_LAYERS.map((layer, idx) => (
                 <div
                   key={layer.id}
@@ -109,12 +113,7 @@ export function ProblemSection() {
                     mobileCardRefs.current[idx] = el
                   }}
                 >
-                  <ProblemLayerCard
-                    layer={layer}
-                    idx={idx}
-                    activeIdx={activeIdx}
-                    stacked
-                  />
+                  <ProblemLayerCard layer={layer} stacked />
                 </div>
               ))}
             </div>

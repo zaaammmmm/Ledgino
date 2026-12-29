@@ -1,4 +1,5 @@
 import type { RefObject } from 'react'
+import { ArrowUpRight } from 'lucide-react'
 import { FIELD_EVIDENCE } from './problemData'
 
 interface EvidenceLedgerTableProps {
@@ -6,10 +7,11 @@ interface EvidenceLedgerTableProps {
 }
 
 export function EvidenceLedgerTable({ evidenceRef }: EvidenceLedgerTableProps) {
+  const { iasc, biAspi, umkmCase } = FIELD_EVIDENCE
+
   return (
-    <div ref={evidenceRef} className="border border-hairline bg-surface">
-      {/* Top ledger title bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-canvas px-4 py-3 sm:px-6">
+    <div ref={evidenceRef} className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <p className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-ink">
           <span
             aria-hidden="true"
@@ -18,50 +20,149 @@ export function EvidenceLedgerTable({ evidenceRef }: EvidenceLedgerTableProps) {
           <span>DATA RUJUKAN LAPANGAN</span>
         </p>
         <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-muted tabular-nums">
-          03 SUMBER TERVERIFIKASI · 2024-2025
+          03 SUMBER · 2024-2026
         </p>
       </div>
 
-      {/* Desktop column headers */}
-      <div
-        aria-hidden="true"
-        className="hidden border-b border-hairline bg-canvas/45 px-6 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-ink-muted lg:grid lg:grid-cols-12 lg:gap-8"
-      >
-        <span className="lg:col-span-3">SUMBER &amp; PERIODE</span>
-        <span className="lg:col-span-4">TEMUAN UTAMA</span>
-        <span className="lg:col-span-5">CATATAN LAPANGAN</span>
-      </div>
+      {/* Minimalist Asymmetric Bento Grid (7/5 then 5/7) */}
+      <div className="grid grid-cols-1 gap-px border border-hairline bg-hairline md:grid-cols-12">
+        {/* Tile 1 (7 cols · Dark Night): OJK & IASC */}
+        <article
+          data-surface="dark"
+          className="evidence-ledger-row flex flex-col justify-between gap-6 bg-night p-5 text-on-night sm:p-7 md:col-span-7"
+        >
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="font-display text-sm font-semibold text-white">
+              {iasc.source}
+            </h3>
+            <span className="text-xs text-on-night-muted tabular-nums">
+              {iasc.period}
+            </span>
+          </div>
 
-      {/* 3 structured audit rows */}
-      <div className="divide-y divide-hairline">
-        {FIELD_EVIDENCE.map((item) => (
-          <article
-            key={item.source}
-            className="evidence-ledger-row px-4 py-5 transition-colors duration-200 hover:bg-canvas/55 sm:px-6 sm:py-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8"
-          >
-            <div className="space-y-0.5 lg:col-span-3">
-              <h3 className="font-display text-sm font-semibold tracking-[-0.01em] text-ink sm:text-[15px]">
-                {item.source}
-              </h3>
-              <p className="font-mono text-[11px] text-ink-muted">
-                {item.meta}
+          <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
+            <div>
+              <p className="font-display text-[clamp(2.25rem,4.2vw,3.25rem)] font-semibold leading-none tracking-[-0.03em] text-white tabular-nums">
+                {iasc.metric}
+              </p>
+              <p className="mt-1.5 text-xs text-on-night-muted">
+                {iasc.metricUnit}
               </p>
             </div>
 
-            <div className="mt-3.5 space-y-1 border-l-2 border-risk pl-3 lg:col-span-4 lg:mt-0 lg:border-l-0 lg:pl-0">
-              <p className="font-display text-xl font-semibold leading-tight tracking-[-0.02em] text-risk tabular-nums sm:text-[22px]">
-                {item.metric}
+            <div className="sm:border-l sm:border-white/15 sm:pl-6">
+              <p className="font-display text-2xl font-semibold leading-none tracking-[-0.025em] text-[#fca5a5] tabular-nums sm:text-3xl">
+                {iasc.lossMetric}
               </p>
-              <p className="font-mono text-[11px] font-semibold text-ink tabular-nums">
-                {item.subMetric}
+              <p className="mt-1.5 text-xs text-on-night-muted">
+                {iasc.lossLabel}
               </p>
             </div>
+          </div>
 
-            <p className="mt-2.5 text-sm leading-relaxed text-ink-muted lg:col-span-5 lg:mt-0">
-              {item.detail}
+          <p className="max-w-[50ch] text-sm leading-relaxed text-white/75">
+            {iasc.detail}
+          </p>
+
+          <div className="flex flex-wrap gap-2">
+            {iasc.links.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-1.5 border border-white/20 bg-white/5 px-3 py-1.5 text-xs font-medium text-focus-dark no-underline transition-colors hover:border-focus-dark hover:bg-white/10"
+              >
+                <span>{link.label}</span>
+                <ArrowUpRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
+              </a>
+            ))}
+          </div>
+        </article>
+
+        {/* Tile 2 (5 cols · Light Surface): BI & ASPI */}
+        <article className="evidence-ledger-row flex flex-col justify-between gap-5 bg-surface p-5 text-ink sm:p-7 md:col-span-5">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="font-display text-sm font-semibold text-ink">
+              {biAspi.source}
+            </h3>
+            <span className="text-xs text-ink-muted tabular-nums">
+              {biAspi.period}
+            </span>
+          </div>
+
+          <div className="space-y-1">
+            <p className="font-display text-2xl font-semibold leading-tight tracking-[-0.025em] text-risk">
+              {biAspi.metric}
             </p>
-          </article>
-        ))}
+            <p className="text-sm text-ink-muted">{biAspi.detail}</p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {biAspi.links.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-1.5 border border-hairline bg-canvas px-3 py-1.5 text-xs font-medium text-ink no-underline transition-colors hover:border-ink hover:bg-ink hover:text-white"
+              >
+                <span>{link.label}</span>
+                <ArrowUpRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
+              </a>
+            ))}
+          </div>
+        </article>
+
+        {/* Tile 3 (5 cols · Canvas Stat): > 790 ribu Rekening Diblokir */}
+        <article className="evidence-ledger-row flex flex-col justify-between gap-4 bg-canvas p-5 text-ink sm:p-7 md:col-span-5">
+          <span className="text-xs font-semibold text-ink-muted">
+            IASC · Pemblokiran
+          </span>
+
+          <div>
+            <p className="font-display text-[clamp(2rem,3.4vw,2.75rem)] font-semibold leading-none tracking-[-0.03em] text-risk tabular-nums">
+              {iasc.blockedMetric}
+            </p>
+            <p className="mt-1.5 text-sm font-medium text-ink">
+              {iasc.blockedLabel}
+            </p>
+            <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+              {iasc.blockedDetail}
+            </p>
+          </div>
+        </article>
+
+        {/* Tile 4 (7 cols · Surface): PO Kuliner UMKM */}
+        <article className="evidence-ledger-row flex flex-col justify-between gap-5 bg-surface p-5 text-ink sm:p-7 md:col-span-7">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="font-display text-sm font-semibold text-ink">
+              {umkmCase.source}
+            </h3>
+            <span className="text-xs text-ink-muted tabular-nums">
+              {umkmCase.period}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="space-y-1">
+              <p className="font-display text-2xl font-semibold leading-tight tracking-[-0.025em] text-risk">
+                {umkmCase.metric}
+              </p>
+              <p className="max-w-[44ch] text-sm text-ink-muted">
+                {umkmCase.detail}
+              </p>
+            </div>
+
+            <a
+              href={umkmCase.actionHref}
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 border border-hairline bg-canvas px-3.5 py-1.5 text-xs font-semibold text-accent no-underline transition-colors hover:border-accent hover:bg-accent hover:text-white"
+            >
+              <span>{umkmCase.actionLabel}</span>
+              <ArrowUpRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
+            </a>
+          </div>
+        </article>
       </div>
     </div>
   )

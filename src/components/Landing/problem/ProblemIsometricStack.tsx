@@ -15,130 +15,83 @@ import {
 interface ProblemIsometricStackProps {
   activeIdx: number
   isCompact: boolean
+  onSelectLayer?: (idx: number) => void
 }
 
 export function ProblemIsometricStack({
   activeIdx,
   isCompact,
+  onSelectLayer,
 }: ProblemIsometricStackProps) {
   return (
-    <div className="pointer-events-none relative mx-auto w-full max-w-[196px] select-none sm:max-w-[230px] lg:max-w-[560px]">
+    <div className="relative mx-auto w-full max-w-[172px] select-none sm:max-w-[216px] lg:max-w-[560px]">
       <svg
-        viewBox={isCompact ? '228 18 312 408' : '0 0 560 440'}
+        viewBox={isCompact ? '224 14 324 416' : '0 0 560 440'}
         role="img"
         aria-label="Diagram 3 lapis penyebab kebocoran kuota: Struk Masuk, Kuota Terpotong, dan Slot Hilang."
         className="block h-auto w-full select-none"
       >
-        <defs>
-          {/* Soft drop shadow for stacked diamond plates */}
-          <filter
-            id="ps-slab-shadow"
-            x="-20%"
-            y="-20%"
-            width="145%"
-            height="155%"
-          >
-            <feGaussianBlur in="SourceAlpha" stdDeviation="5" />
-            <feOffset dx="2" dy="6" />
-            <feComponentTransfer>
-              <feFuncA type="linear" slope="0.14" />
-            </feComponentTransfer>
-            <feMerge>
-              <feMergeNode />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-
-          {/* Studio lighting gradients for each slab (active + idle) */}
-          {PROBLEM_LAYERS.map((layer) => (
-            <g key={`ps-grads-${layer.id}`}>
-              <linearGradient
-                id={`ps-top-on-${layer.id}`}
-                x1="0%"
-                y1="0%"
-                x2="100%"
-                y2="100%"
-              >
-                <stop offset="0%" stopColor={layer.slab.topActive[0]} />
-                <stop offset="100%" stopColor={layer.slab.topActive[1]} />
-              </linearGradient>
-              <linearGradient
-                id={`ps-top-off-${layer.id}`}
-                x1="0%"
-                y1="0%"
-                x2="100%"
-                y2="100%"
-              >
-                <stop offset="0%" stopColor={layer.slab.topIdle[0]} />
-                <stop offset="100%" stopColor={layer.slab.topIdle[1]} />
-              </linearGradient>
-              <linearGradient
-                id={`ps-left-on-${layer.id}`}
-                x1="0%"
-                y1="0%"
-                x2="0%"
-                y2="100%"
-              >
-                <stop offset="0%" stopColor={layer.slab.leftActive[0]} />
-                <stop offset="100%" stopColor={layer.slab.leftActive[1]} />
-              </linearGradient>
-              <linearGradient
-                id={`ps-right-on-${layer.id}`}
-                x1="0%"
-                y1="0%"
-                x2="0%"
-                y2="100%"
-              >
-                <stop offset="0%" stopColor={layer.slab.rightActive[0]} />
-                <stop offset="100%" stopColor={layer.slab.rightActive[1]} />
-              </linearGradient>
-            </g>
-          ))}
-        </defs>
-
-        {/* Desktop left label badges + fixed-length horizontal connector lines (aifordevs.org geometry) */}
+        {/* Desktop clickable left label badges + architectural connector lines (no tiny dot inside badge) */}
         {!isCompact && (
-          <g aria-hidden="true">
+          <g>
             {PROBLEM_LAYERS.map((layer, idx) => {
               const y = SLAB_YS[idx]
               const isActive = activeIdx === idx
               return (
-                <g key={`leader-${layer.id}`}>
+                <g
+                  key={`leader-${layer.id}`}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Lihat tahap ${layer.num}: ${layer.shortLabel}`}
+                  aria-pressed={isActive}
+                  onClick={() => onSelectLayer?.(idx)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      onSelectLayer?.(idx)
+                    }
+                  }}
+                  className="cursor-pointer outline-none"
+                >
                   <rect
                     x="0"
                     y={y - 16}
-                    width="144"
+                    width="156"
                     height="32"
                     fill={isActive ? '#0f172a' : 'transparent'}
                     className="transition-colors duration-300"
                   />
-                  <rect
-                    x="11"
-                    y={y - 3}
-                    width="6"
-                    height="6"
-                    fill={isActive ? layer.activeDot : 'rgba(15, 23, 42, 0.25)'}
-                    className="transition-colors duration-300"
-                  />
                   <text
-                    x="25"
+                    x="12"
                     y={y}
                     dominantBaseline="central"
                     fontFamily="var(--font-head)"
-                    fontSize="13.5"
-                    fontWeight="500"
+                    fontSize="11.5"
+                    fontWeight="600"
+                    fill={isActive ? '#7dd3fc' : '#94a3b8'}
+                    className="transition-colors duration-300"
+                  >
+                    {layer.num}
+                  </text>
+                  <text
+                    x="34"
+                    y={y}
+                    dominantBaseline="central"
+                    fontFamily="var(--font-head)"
+                    fontSize="13"
+                    fontWeight={isActive ? '600' : '500'}
                     fill={isActive ? '#ffffff' : '#475569'}
                     className="transition-colors duration-300"
                   >
                     {layer.shortLabel}
                   </text>
                   <line
-                    x1="144"
+                    x1="156"
                     y1={y}
-                    x2="264"
+                    x2="246"
                     y2={y}
-                    stroke={isActive ? '#0f172a' : 'rgba(15, 23, 42, 0.18)'}
-                    strokeWidth={isActive ? '1.35' : '1'}
+                    stroke={isActive ? '#0f172a' : 'rgba(15, 23, 42, 0.14)'}
+                    strokeWidth={isActive ? '1.25' : '1'}
                     className="transition-colors duration-300"
                   />
                 </g>
@@ -147,7 +100,7 @@ export function ProblemIsometricStack({
           </g>
         )}
 
-        {/* 3 Stacked Isometric Slabs — drawn bottom (03) to top (01) */}
+        {/* 3 Stacked Isometric Architectural Plates — drawn bottom (03) to top (01) */}
         {[2, 1, 0].map((idx) => {
           const layer = PROBLEM_LAYERS[idx]
           const isActive = activeIdx === idx
@@ -159,66 +112,59 @@ export function ProblemIsometricStack({
               className="problem-slab"
               data-active={isActive ? 'true' : 'false'}
               data-mobile={isCompact ? 'true' : undefined}
+              onClick={
+                !isCompact && onSelectLayer
+                  ? () => onSelectLayer(idx)
+                  : undefined
+              }
+              style={{ cursor: !isCompact && onSelectLayer ? 'pointer' : undefined }}
             >
               <g className="problem-slab-move">
-                {/* Cast shadow — pointerEvents none so it never steals clicks */}
+                {/* Crisp flat architectural cast shadow (no muddy gaussian blur) */}
                 <polygon
                   pointerEvents="none"
                   points={diamondPts(
-                    SLAB_CX,
-                    cy + SLAB_THICK + 6,
-                    SLAB_RX - 3,
+                    SLAB_CX + 4,
+                    cy + SLAB_THICK + 9,
+                    SLAB_RX - 2,
                     SLAB_RY - 2,
                   )}
-                  fill="rgba(15, 23, 42, 0.1)"
-                  filter="url(#ps-slab-shadow)"
+                  fill="rgba(15, 23, 42, 0.08)"
                 />
 
-                {/* Left extruded rim */}
+                {/* Left extruded plate rim */}
                 <polygon
                   points={`${SLAB_CX - SLAB_RX},${cy} ${SLAB_CX},${cy + SLAB_RY} ${SLAB_CX},${cy + SLAB_RY + SLAB_THICK} ${SLAB_CX - SLAB_RX},${cy + SLAB_THICK}`}
-                  fill={
-                    isActive
-                      ? `url(#ps-left-on-${layer.id})`
-                      : layer.slab.leftIdle
-                  }
+                  fill={isActive ? layer.slab.leftActive[0] : layer.slab.leftIdle}
                 />
-                {/* Right extruded rim */}
+                {/* Right extruded plate rim */}
                 <polygon
                   points={`${SLAB_CX},${cy + SLAB_RY} ${SLAB_CX + SLAB_RX},${cy} ${SLAB_CX + SLAB_RX},${cy + SLAB_THICK} ${SLAB_CX},${cy + SLAB_RY + SLAB_THICK}`}
-                  fill={
-                    isActive
-                      ? `url(#ps-right-on-${layer.id})`
-                      : layer.slab.rightIdle
-                  }
+                  fill={isActive ? layer.slab.rightActive[0] : layer.slab.rightIdle}
                 />
-                {/* Top diamond plate with specular rim highlight */}
+                {/* Top matte diamond plate */}
                 <polygon
                   points={diamondPts(SLAB_CX, cy, SLAB_RX, SLAB_RY)}
-                  fill={
-                    isActive
-                      ? `url(#ps-top-on-${layer.id})`
-                      : `url(#ps-top-off-${layer.id})`
-                  }
+                  fill={isActive ? layer.slab.topActive[0] : layer.slab.topIdle[0]}
                   stroke={
                     isActive
-                      ? 'rgba(255, 255, 255, 0.78)'
-                      : 'rgba(15, 23, 42, 0.08)'
+                      ? 'rgba(255, 255, 255, 0.72)'
+                      : 'rgba(15, 23, 42, 0.1)'
                   }
-                  strokeWidth={isActive ? '1.3' : '0.8'}
+                  strokeWidth={isActive ? '1.1' : '0.8'}
                 />
-                {/* Specular ridge along front-lower edges of diamond plate */}
+                {/* Subtle precision specular rim on front diamond edges */}
                 <polyline
                   pointerEvents="none"
                   points={`${SLAB_CX - SLAB_RX},${cy} ${SLAB_CX},${cy + SLAB_RY} ${SLAB_CX + SLAB_RX},${cy}`}
                   fill="none"
                   stroke="rgba(255, 255, 255, 0.55)"
-                  strokeWidth="1"
+                  strokeWidth="0.9"
                 />
 
-                {/* Detailed domain-authentic physical illustrations */}
+                {/* Rich domain-authentic physical illustrations (crisp matte architectural polish) */}
                 <g aria-hidden="true" pointerEvents="none">
-                  {/* LAYER 01: Smartphone Chat + Detailed Serrated Thermal Paper Receipts */}
+                  {/* LAYER 01: Smartphone Chat + Serrated Thermal Paper Receipts */}
                   {idx === 0 && (
                     <g>
                       {(() => {
@@ -254,8 +200,8 @@ export function ProblemIsometricStack({
                             <polygon points={phone.top} fill="#334155" />
                             <polygon points={screen} fill="#0f172a" />
                             <polygon points={chatBar} fill="#15803d" />
-                            <polygon points={bubble1} fill="#38bdf8" fillOpacity="0.85" />
-                            <polygon points={bubble2} fill="#f87171" fillOpacity="0.9" />
+                            <polygon points={bubble1} fill="#38bdf8" fillOpacity="0.88" />
+                            <polygon points={bubble2} fill="#ef4444" fillOpacity="0.92" />
                           </g>
                         )
                       })()}
@@ -268,10 +214,10 @@ export function ProblemIsometricStack({
                         const v1 = 1.2
                         const z = 0.28
                         const sh = pts([
-                          sIso(SLAB_CX, cy, u0 + 0.16, v0 + 0.16, 0),
-                          sIso(SLAB_CX, cy, u1 + 0.16, v0 + 0.16, 0),
-                          sIso(SLAB_CX, cy, u1 + 0.16, v1 + 0.16, 0),
-                          sIso(SLAB_CX, cy, u0 + 0.16, v1 + 0.16, 0),
+                          sIso(SLAB_CX, cy, u0 + 0.14, v0 + 0.14, 0),
+                          sIso(SLAB_CX, cy, u1 + 0.14, v0 + 0.14, 0),
+                          sIso(SLAB_CX, cy, u1 + 0.14, v1 + 0.14, 0),
+                          sIso(SLAB_CX, cy, u0 + 0.14, v1 + 0.14, 0),
                         ])
                         const hdr = pts([
                           sIso(SLAB_CX, cy, u0 + 0.25, v0 + 0.4, z),
@@ -282,16 +228,13 @@ export function ProblemIsometricStack({
                         const textAnchor = sIso(SLAB_CX, cy, (u0 + u1) / 2, v0 + 1.62, z)
                         const checkBadge = sIso(SLAB_CX, cy, u1 - 0.65, v1 - 0.65, z)
                         return (
-                          <g
-                            className="problem-bit"
-                            style={{ transitionDelay: '45ms' }}
-                          >
-                            <polygon points={sh} fill="rgba(11, 18, 32, 0.15)" />
+                          <g className="problem-bit" style={{ transitionDelay: '40ms' }}>
+                            <polygon points={sh} fill="rgba(11, 18, 32, 0.14)" />
                             <polygon
                               points={serratedReceiptPts(SLAB_CX, cy, u0, u1, v0, v1, z, 6)}
                               fill="#ffffff"
-                              stroke="rgba(15, 23, 42, 0.2)"
-                              strokeWidth="0.9"
+                              stroke="rgba(15, 23, 42, 0.16)"
+                              strokeWidth="0.8"
                             />
                             <polygon points={hdr} fill="#e0f2fe" />
                             <g transform={`matrix(0.866, 0.48, -0.866, 0.48, ${textAnchor[0]}, ${textAnchor[1]})`}>
@@ -301,7 +244,7 @@ export function ProblemIsometricStack({
                                 textAnchor="middle"
                                 dominantBaseline="central"
                                 fill="#0f172a"
-                                fontFamily="var(--font-code)"
+                                fontFamily="var(--font-head)"
                                 fontSize="6.1"
                                 fontWeight="700"
                               >
@@ -319,17 +262,17 @@ export function ProblemIsometricStack({
                                   x2={b[0]}
                                   y2={b[1]}
                                   stroke="#94a3b8"
-                                  strokeWidth="1.3"
+                                  strokeWidth="1.2"
                                   strokeLinecap="round"
                                 />
                               )
                             })}
-                            <circle cx={checkBadge[0]} cy={checkBadge[1]} r="5" fill="#16a34a" />
+                            <circle cx={checkBadge[0]} cy={checkBadge[1]} r="4.8" fill="#15803d" />
                             <path
-                              d={`M ${checkBadge[0] - 2.3} ${checkBadge[1]} l 1.6 1.6 l 3.1 -3.1`}
+                              d={`M ${checkBadge[0] - 2.2} ${checkBadge[1]} l 1.5 1.5 l 3 -3`}
                               fill="none"
                               stroke="#ffffff"
-                              strokeWidth="1.3"
+                              strokeWidth="1.25"
                               strokeLinecap="round"
                               strokeLinejoin="round"
                             />
@@ -345,10 +288,10 @@ export function ProblemIsometricStack({
                         const v1 = 3.55
                         const z = 0.65
                         const sh = pts([
-                          sIso(SLAB_CX, cy, u0 + 0.24, v0 + 0.24, 0),
-                          sIso(SLAB_CX, cy, u1 + 0.24, v0 + 0.24, 0),
-                          sIso(SLAB_CX, cy, u1 + 0.24, v1 + 0.24, 0),
-                          sIso(SLAB_CX, cy, u0 + 0.24, v1 + 0.24, 0),
+                          sIso(SLAB_CX, cy, u0 + 0.22, v0 + 0.22, 0),
+                          sIso(SLAB_CX, cy, u1 + 0.22, v0 + 0.22, 0),
+                          sIso(SLAB_CX, cy, u1 + 0.22, v1 + 0.22, 0),
+                          sIso(SLAB_CX, cy, u0 + 0.22, v1 + 0.22, 0),
                         ])
                         const topBand = pts([
                           sIso(SLAB_CX, cy, u0 + 0.22, v0 + 0.35, z),
@@ -367,23 +310,20 @@ export function ProblemIsometricStack({
                         const perfB = sIso(SLAB_CX, cy, u1 - 0.2, v1 - 1.25, z)
                         const alertDot = sIso(SLAB_CX, cy, u1 - 0.55, v1 - 0.65, z)
                         return (
-                          <g
-                            className="problem-bit"
-                            style={{ transitionDelay: '95ms' }}
-                          >
-                            <polygon points={sh} fill="rgba(11, 18, 32, 0.2)" />
+                          <g className="problem-bit" style={{ transitionDelay: '85ms' }}>
+                            <polygon points={sh} fill="rgba(11, 18, 32, 0.18)" />
                             <polygon
                               points={serratedReceiptPts(SLAB_CX, cy, u0, u1, v0, v1, z, 7)}
                               fill="#fffafa"
                               stroke="#dc2626"
-                              strokeWidth="1.25"
+                              strokeWidth="1.15"
                             />
                             <polygon points={topBand} fill="#fee2e2" />
                             <polygon
                               points={editedBox}
                               fill="#fef2f2"
                               stroke="#dc2626"
-                              strokeWidth="1"
+                              strokeWidth="0.95"
                               strokeDasharray="3 2"
                             />
                             <g transform={`matrix(0.866, 0.48, -0.866, 0.48, ${nomAnchor[0]}, ${nomAnchor[1]})`}>
@@ -393,7 +333,7 @@ export function ProblemIsometricStack({
                                 textAnchor="middle"
                                 dominantBaseline="central"
                                 fill="#b91c1c"
-                                fontFamily="var(--font-code)"
+                                fontFamily="var(--font-head)"
                                 fontSize="6.7"
                                 fontWeight="700"
                               >
@@ -411,7 +351,7 @@ export function ProblemIsometricStack({
                                   x2={b[0]}
                                   y2={b[1]}
                                   stroke="#94a3b8"
-                                  strokeWidth="1.3"
+                                  strokeWidth="1.2"
                                   strokeLinecap="round"
                                 />
                               )
@@ -421,8 +361,8 @@ export function ProblemIsometricStack({
                               y1={perfA[1]}
                               x2={perfB[0]}
                               y2={perfB[1]}
-                              stroke="rgba(185, 28, 28, 0.35)"
-                              strokeWidth="1"
+                              stroke="rgba(185, 28, 28, 0.3)"
+                              strokeWidth="0.9"
                               strokeDasharray="2.5 2.5"
                             />
                             {[0.35, 0.55, 0.8, 1.05, 1.25, 1.55, 1.8].map((bu) => {
@@ -436,19 +376,19 @@ export function ProblemIsometricStack({
                                   x2={b[0]}
                                   y2={b[1]}
                                   stroke="#0f172a"
-                                  strokeOpacity="0.65"
-                                  strokeWidth={bu === 0.8 || bu === 1.55 ? '1.9' : '1.1'}
+                                  strokeOpacity="0.6"
+                                  strokeWidth={bu === 0.8 || bu === 1.55 ? '1.8' : '1.05'}
                                 />
                               )
                             })}
-                            <circle cx={alertDot[0]} cy={alertDot[1]} r="5.5" fill="#dc2626" />
+                            <circle cx={alertDot[0]} cy={alertDot[1]} r="5.2" fill="#b91c1c" />
                             <text
                               x={alertDot[0]}
-                              y={alertDot[1] + 2.8}
+                              y={alertDot[1] + 2.7}
                               textAnchor="middle"
                               fill="#ffffff"
-                              fontFamily="var(--font-code)"
-                              fontSize="8.5"
+                              fontFamily="var(--font-head)"
+                              fontSize="8.2"
                               fontWeight="700"
                             >
                               !
@@ -459,20 +399,20 @@ export function ProblemIsometricStack({
                     </g>
                   )}
 
-                  {/* LAYER 02: Kitchen Prep Tray + Detailed Kraft Bento/Meal Boxes + Quota Cut Band */}
+                  {/* LAYER 02: Kitchen Prep Tray + Refined Matte Kraft & Crimson Meal Boxes + Quota Cut Line */}
                   {idx === 1 && (
                     <g>
                       {(() => {
                         const board = boxFaces(SLAB_CX, cy, -3.85, 3.65, -3.2, 3.3, 0, 0.14)
                         return (
                           <g className="problem-bit">
-                            <polygon points={board.left} fill="#78350f" fillOpacity="0.35" />
-                            <polygon points={board.right} fill="#451a03" fillOpacity="0.4" />
+                            <polygon points={board.left} fill="rgba(15, 23, 42, 0.16)" />
+                            <polygon points={board.right} fill="rgba(15, 23, 42, 0.24)" />
                             <polygon
                               points={board.top}
-                              fill="rgba(255, 251, 235, 0.42)"
-                              stroke="rgba(120, 53, 15, 0.25)"
-                              strokeWidth="0.9"
+                              fill="rgba(255, 255, 255, 0.52)"
+                              stroke="rgba(15, 23, 42, 0.12)"
+                              strokeWidth="0.8"
                             />
                           </g>
                         )
@@ -484,17 +424,17 @@ export function ProblemIsometricStack({
                         x2={sIso(SLAB_CX, cy, 0.45, 3.5, 0.18)[0]}
                         y2={sIso(SLAB_CX, cy, 0.45, 3.5, 0.18)[1]}
                         stroke="#b91c1c"
-                        strokeWidth="1.8"
+                        strokeWidth="1.6"
                         strokeDasharray="4 3"
                       />
 
                       {[
-                        { u: -3.35, v: -2.65, leaked: true, cooked: true, delay: 0 },
-                        { u: -1.45, v: -2.65, leaked: true, cooked: false, delay: 35 },
-                        { u: -3.35, v: 0.35, leaked: true, cooked: false, delay: 70 },
-                        { u: -1.45, v: 0.35, leaked: true, cooked: true, delay: 105 },
-                        { u: 1.3, v: -2.55, leaked: false, cooked: true, delay: 140 },
-                        { u: 1.3, v: 0.45, leaked: false, cooked: false, delay: 175 },
+                        { u: -3.35, v: -2.65, leaked: true, delay: 0 },
+                        { u: -1.45, v: -2.65, leaked: true, delay: 30 },
+                        { u: -3.35, v: 0.35, leaked: true, delay: 60 },
+                        { u: -1.45, v: 0.35, leaked: true, delay: 90 },
+                        { u: 1.3, v: -2.55, leaked: false, delay: 120 },
+                        { u: 1.3, v: 0.45, leaked: false, delay: 150 },
                       ].map((box, bIdx) => {
                         const w = 1.5
                         const d = 2.15
@@ -502,55 +442,47 @@ export function ProblemIsometricStack({
                         const lid = boxFaces(
                           SLAB_CX,
                           cy,
-                          box.u - 0.08,
-                          box.u + w + 0.08,
-                          box.v - 0.08,
-                          box.v + d + 0.08,
+                          box.u - 0.06,
+                          box.u + w + 0.06,
+                          box.v - 0.06,
+                          box.v + d + 0.06,
                           0.88,
-                          1.16,
+                          1.14,
                         )
-                        const tab = pts([
-                          sIso(SLAB_CX, cy, box.u + 0.45, box.v + d + 0.08, 0.9),
-                          sIso(SLAB_CX, cy, box.u + 1.05, box.v + d + 0.08, 0.9),
-                          sIso(SLAB_CX, cy, box.u + 0.95, box.v + d + 0.08, 0.6),
-                          sIso(SLAB_CX, cy, box.u + 0.55, box.v + d + 0.08, 0.6),
-                        ])
                         const sticker = pts([
-                          sIso(SLAB_CX, cy, box.u + 0.28, box.v + 0.35, 1.17),
-                          sIso(SLAB_CX, cy, box.u + 1.22, box.v + 0.35, 1.17),
-                          sIso(SLAB_CX, cy, box.u + 1.22, box.v + 1.8, 1.17),
-                          sIso(SLAB_CX, cy, box.u + 0.28, box.v + 1.8, 1.17),
+                          sIso(SLAB_CX, cy, box.u + 0.28, box.v + 0.35, 1.15),
+                          sIso(SLAB_CX, cy, box.u + 1.22, box.v + 0.35, 1.15),
+                          sIso(SLAB_CX, cy, box.u + 1.22, box.v + 1.8, 1.15),
+                          sIso(SLAB_CX, cy, box.u + 0.28, box.v + 1.8, 1.15),
                         ])
-                        const sLineA = sIso(SLAB_CX, cy, box.u + 0.48, box.v + 0.85, 1.18)
-                        const sLineB = sIso(SLAB_CX, cy, box.u + 1.02, box.v + 0.85, 1.18)
-                        const sLine2A = sIso(SLAB_CX, cy, box.u + 0.48, box.v + 1.32, 1.18)
-                        const sLine2B = sIso(SLAB_CX, cy, box.u + 0.92, box.v + 1.32, 1.18)
-                        const steamOrigin = sIso(SLAB_CX, cy, box.u + 0.75, box.v + 1.0, 1.35)
+                        const sLineA = sIso(SLAB_CX, cy, box.u + 0.48, box.v + 0.85, 1.16)
+                        const sLineB = sIso(SLAB_CX, cy, box.u + 1.02, box.v + 0.85, 1.16)
+                        const sLine2A = sIso(SLAB_CX, cy, box.u + 0.48, box.v + 1.32, 1.16)
+                        const sLine2B = sIso(SLAB_CX, cy, box.u + 0.92, box.v + 1.32, 1.16)
                         return (
                           <g
                             key={bIdx}
                             className="problem-bit"
                             style={{ transitionDelay: `${box.delay}ms` }}
                           >
-                            <polygon points={base.left} fill={box.leaked ? '#b91c1c' : '#d6b48c'} />
-                            <polygon points={base.right} fill={box.leaked ? '#7f1d1d' : '#b89268'} />
-                            <polygon points={lid.left} fill={box.leaked ? '#dc2626' : '#e6caa5'} />
-                            <polygon points={lid.right} fill={box.leaked ? '#991b1b' : '#c9a67d'} />
+                            <polygon points={base.left} fill={box.leaked ? '#b91c1c' : '#d6b896'} />
+                            <polygon points={base.right} fill={box.leaked ? '#7f1d1d' : '#b89772'} />
+                            <polygon points={lid.left} fill={box.leaked ? '#dc2626' : '#e5ccb0'} />
+                            <polygon points={lid.right} fill={box.leaked ? '#991b1b' : '#c8a986'} />
                             <polygon
                               points={lid.top}
-                              fill={box.leaked ? '#ef4444' : '#f5e4cb'}
-                              stroke={box.leaked ? 'rgba(254,226,226,0.45)' : 'rgba(120,53,15,0.22)'}
-                              strokeWidth="0.75"
+                              fill={box.leaked ? '#ef4444' : '#f5e7d6'}
+                              stroke={box.leaked ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.12)'}
+                              strokeWidth="0.7"
                             />
-                            <polygon points={tab} fill={box.leaked ? '#991b1b' : '#b89268'} />
-                            <polygon points={sticker} fill={box.leaked ? '#fff1f2' : '#ffffff'} />
+                            <polygon points={sticker} fill={box.leaked ? '#fff5f5' : '#ffffff'} />
                             <line
                               x1={sLineA[0]}
                               y1={sLineA[1]}
                               x2={sLineB[0]}
                               y2={sLineB[1]}
-                              stroke={box.leaked ? '#dc2626' : '#15803d'}
-                              strokeWidth="2"
+                              stroke={box.leaked ? '#b91c1c' : '#15803d'}
+                              strokeWidth="1.9"
                               strokeLinecap="round"
                             />
                             <line
@@ -558,26 +490,17 @@ export function ProblemIsometricStack({
                               y1={sLine2A[1]}
                               x2={sLine2B[0]}
                               y2={sLine2B[1]}
-                              stroke="#64748b"
-                              strokeWidth="1.2"
+                              stroke="#94a3b8"
+                              strokeWidth="1.1"
                               strokeLinecap="round"
                             />
-                            {box.cooked && (
-                              <path
-                                d={`M ${steamOrigin[0]} ${steamOrigin[1]} q -3 -5 0 -10 M ${steamOrigin[0] + 5} ${steamOrigin[1] + 2} q 3 -4 0 -8`}
-                                fill="none"
-                                stroke={box.leaked ? 'rgba(127, 29, 29, 0.45)' : 'rgba(255, 255, 255, 0.7)'}
-                                strokeWidth="1.2"
-                                strokeLinecap="round"
-                              />
-                            )}
                           </g>
                         )
                       })}
                     </g>
                   )}
 
-                  {/* LAYER 03: Detailed 2-Tier Kitchen Storage Locker Rack + Red Stop Gate + Blocked Green Order */}
+                  {/* LAYER 03: Crisp Architectural Storage Rack + Blocked Real Buyer Box */}
                   {idx === 2 && (
                     <g>
                       <g className="problem-bit">
@@ -585,12 +508,12 @@ export function ProblemIsometricStack({
                           const deck = boxFaces(SLAB_CX, cy, -3.65, 2.15, -3.15, 2.45, 0, 0.24)
                           const backPanel = boxFaces(SLAB_CX, cy, -3.65, 2.15, -3.15, -2.85, 0.24, 1.85)
                           const leftPanel = boxFaces(SLAB_CX, cy, -3.65, -3.35, -3.15, 2.45, 0.24, 1.85)
-                          const postBackR = boxFaces(SLAB_CX, cy, 1.88, 2.15, -3.15, -2.85, 0.24, 1.95)
-                          const postFrontL = boxFaces(SLAB_CX, cy, -3.65, -3.35, 2.15, 2.45, 0.24, 1.95)
+                          const postBackR = boxFaces(SLAB_CX, cy, 1.88, 2.15, -3.15, -2.85, 0.24, 1.92)
+                          const postFrontL = boxFaces(SLAB_CX, cy, -3.65, -3.35, 2.15, 2.45, 0.24, 1.92)
                           return (
                             <>
                               <polygon points={deck.left} fill="#1e293b" />
-                              <polygon points={deck.right} fill="#090f1a" />
+                              <polygon points={deck.right} fill="#0b1220" />
                               <polygon points={deck.top} fill="#334155" />
                               <polygon points={backPanel.left} fill="#1e293b" />
                               <polygon points={backPanel.right} fill="#0f172a" />
@@ -610,10 +533,10 @@ export function ProblemIsometricStack({
 
                         {[-3.05, -1.25, 0.55].map((uPos, cIdx) => {
                           const pkg = boxFaces(SLAB_CX, cy, uPos, uPos + 1.25, -2.5, -0.75, 0.24, 1.32)
-                          const x1 = sIso(SLAB_CX, cy, uPos + 0.25, -2.2, 1.34)
-                          const x2 = sIso(SLAB_CX, cy, uPos + 1.0, -1.05, 1.34)
-                          const x3 = sIso(SLAB_CX, cy, uPos + 1.0, -2.2, 1.34)
-                          const x4 = sIso(SLAB_CX, cy, uPos + 0.25, -1.05, 1.34)
+                          const x1 = sIso(SLAB_CX, cy, uPos + 0.28, -2.18, 1.34)
+                          const x2 = sIso(SLAB_CX, cy, uPos + 0.97, -1.07, 1.34)
+                          const x3 = sIso(SLAB_CX, cy, uPos + 0.97, -2.18, 1.34)
+                          const x4 = sIso(SLAB_CX, cy, uPos + 0.28, -1.07, 1.34)
                           return (
                             <g key={`rack-back-${cIdx}`}>
                               <polygon points={pkg.left} fill="#0f172a" />
@@ -622,16 +545,16 @@ export function ProblemIsometricStack({
                                 points={pkg.top}
                                 fill="#1e293b"
                                 stroke="#ef4444"
-                                strokeWidth="0.9"
+                                strokeWidth="0.85"
                               />
-                              <line x1={x1[0]} y1={x1[1]} x2={x2[0]} y2={x2[1]} stroke="#ef4444" strokeWidth="1.4" />
-                              <line x1={x3[0]} y1={x3[1]} x2={x4[0]} y2={x4[1]} stroke="#ef4444" strokeWidth="1.4" />
+                              <line x1={x1[0]} y1={x1[1]} x2={x2[0]} y2={x2[1]} stroke="#ef4444" strokeWidth="1.35" strokeLinecap="round" />
+                              <line x1={x3[0]} y1={x3[1]} x2={x4[0]} y2={x4[1]} stroke="#ef4444" strokeWidth="1.35" strokeLinecap="round" />
                             </g>
                           )
                         })}
 
                         {(() => {
-                          const div = boxFaces(SLAB_CX, cy, -3.35, 2.15, -0.5, -0.22, 0.24, 1.55)
+                          const div = boxFaces(SLAB_CX, cy, -3.35, 2.15, -0.5, -0.22, 0.24, 1.52)
                           return (
                             <>
                               <polygon points={div.left} fill="#475569" />
@@ -656,40 +579,40 @@ export function ProblemIsometricStack({
                             0.24,
                             slot.fake ? 1.32 : 1.18,
                           )
-                          const x1 = sIso(SLAB_CX, cy, slot.u + 0.25, 0.35, 1.34)
-                          const x2 = sIso(SLAB_CX, cy, slot.u + 1.0, 1.55, 1.34)
-                          const x3 = sIso(SLAB_CX, cy, slot.u + 1.0, 0.35, 1.34)
-                          const x4 = sIso(SLAB_CX, cy, slot.u + 0.25, 1.55, 1.34)
+                          const x1 = sIso(SLAB_CX, cy, slot.u + 0.28, 0.38, 1.34)
+                          const x2 = sIso(SLAB_CX, cy, slot.u + 0.97, 1.52, 1.34)
+                          const x3 = sIso(SLAB_CX, cy, slot.u + 0.97, 0.38, 1.34)
+                          const x4 = sIso(SLAB_CX, cy, slot.u + 0.28, 1.52, 1.34)
                           const ribbon = pts([
-                            sIso(SLAB_CX, cy, slot.u + 0.42, 0.08, 1.2),
-                            sIso(SLAB_CX, cy, slot.u + 0.82, 0.08, 1.2),
-                            sIso(SLAB_CX, cy, slot.u + 0.82, 1.88, 1.2),
-                            sIso(SLAB_CX, cy, slot.u + 0.42, 1.88, 1.2),
+                            sIso(SLAB_CX, cy, slot.u + 0.44, 0.08, 1.2),
+                            sIso(SLAB_CX, cy, slot.u + 0.8, 0.08, 1.2),
+                            sIso(SLAB_CX, cy, slot.u + 0.8, 1.88, 1.2),
+                            sIso(SLAB_CX, cy, slot.u + 0.44, 1.88, 1.2),
                           ])
                           return (
                             <g key={`rack-front-${cIdx}`}>
-                              <polygon points={pkg.left} fill={slot.fake ? '#0f172a' : '#d6b48c'} />
-                              <polygon points={pkg.right} fill={slot.fake ? '#020617' : '#b89268'} />
+                              <polygon points={pkg.left} fill={slot.fake ? '#0f172a' : '#d6b896'} />
+                              <polygon points={pkg.right} fill={slot.fake ? '#020617' : '#b89772'} />
                               <polygon
                                 points={pkg.top}
-                                fill={slot.fake ? '#1e293b' : '#f5e4cb'}
-                                stroke={slot.fake ? '#ef4444' : 'rgba(15,23,42,0.18)'}
-                                strokeWidth={slot.fake ? '0.9' : '0.7'}
+                                fill={slot.fake ? '#1e293b' : '#f5e7d6'}
+                                stroke={slot.fake ? '#ef4444' : 'rgba(15,23,42,0.14)'}
+                                strokeWidth={slot.fake ? '0.85' : '0.7'}
                               />
                               {slot.fake ? (
                                 <>
-                                  <line x1={x1[0]} y1={x1[1]} x2={x2[0]} y2={x2[1]} stroke="#ef4444" strokeWidth="1.4" />
-                                  <line x1={x3[0]} y1={x3[1]} x2={x4[0]} y2={x4[1]} stroke="#ef4444" strokeWidth="1.4" />
+                                  <line x1={x1[0]} y1={x1[1]} x2={x2[0]} y2={x2[1]} stroke="#ef4444" strokeWidth="1.35" strokeLinecap="round" />
+                                  <line x1={x3[0]} y1={x3[1]} x2={x4[0]} y2={x4[1]} stroke="#ef4444" strokeWidth="1.35" strokeLinecap="round" />
                                 </>
                               ) : (
-                                <polygon points={ribbon} fill="#16a34a" fillOpacity="0.85" />
+                                <polygon points={ribbon} fill="#15803d" fillOpacity="0.88" />
                               )}
                             </g>
                           )
                         })}
 
                         {(() => {
-                          const frontLip = boxFaces(SLAB_CX, cy, -3.35, 2.15, 2.25, 2.45, 0.24, 0.52)
+                          const frontLip = boxFaces(SLAB_CX, cy, -3.35, 2.15, 2.25, 2.45, 0.24, 0.5)
                           return (
                             <>
                               <polygon points={frontLip.left} fill="#475569" />
@@ -702,26 +625,23 @@ export function ProblemIsometricStack({
 
                       {(() => {
                         const outside = boxFaces(SLAB_CX, cy, 2.8, 4.05, 0.25, 1.85, 0, 1.05)
-                        const outsideLid = boxFaces(SLAB_CX, cy, 2.74, 4.11, 0.19, 1.91, 1.05, 1.26)
+                        const outsideLid = boxFaces(SLAB_CX, cy, 2.75, 4.1, 0.2, 1.9, 1.05, 1.24)
                         const ribbon = pts([
-                          sIso(SLAB_CX, cy, 3.22, 0.19, 1.28),
-                          sIso(SLAB_CX, cy, 3.62, 0.19, 1.28),
-                          sIso(SLAB_CX, cy, 3.62, 1.91, 1.28),
-                          sIso(SLAB_CX, cy, 3.22, 1.91, 1.28),
+                          sIso(SLAB_CX, cy, 3.24, 0.2, 1.26),
+                          sIso(SLAB_CX, cy, 3.6, 0.2, 1.26),
+                          sIso(SLAB_CX, cy, 3.6, 1.9, 1.26),
+                          sIso(SLAB_CX, cy, 3.24, 1.9, 1.26),
                         ])
                         const barA = sIso(SLAB_CX, cy, 2.45, 0.05, 0.72)
                         const barB = sIso(SLAB_CX, cy, 2.45, 2.05, 0.72)
                         const postA = sIso(SLAB_CX, cy, 2.45, 0.05, 0)
                         const postB = sIso(SLAB_CX, cy, 2.45, 2.05, 0)
                         return (
-                          <g
-                            className="problem-bit"
-                            style={{ transitionDelay: '110ms' }}
-                          >
-                            <line x1={postA[0]} y1={postA[1]} x2={barA[0]} y2={barA[1]} stroke="#ffffff" strokeWidth="2" />
-                            <line x1={postB[0]} y1={postB[1]} x2={barB[0]} y2={barB[1]} stroke="#ffffff" strokeWidth="2" />
-                            <line x1={barA[0]} y1={barA[1]} x2={barB[0]} y2={barB[1]} stroke="#ffffff" strokeWidth="3.5" strokeLinecap="round" />
-                            <line x1={barA[0]} y1={barA[1]} x2={barB[0]} y2={barB[1]} stroke="#dc2626" strokeWidth="2" strokeDasharray="5 4" />
+                          <g className="problem-bit" style={{ transitionDelay: '95ms' }}>
+                            <line x1={postA[0]} y1={postA[1]} x2={barA[0]} y2={barA[1]} stroke="#ffffff" strokeWidth="1.8" />
+                            <line x1={postB[0]} y1={postB[1]} x2={barB[0]} y2={barB[1]} stroke="#ffffff" strokeWidth="1.8" />
+                            <line x1={barA[0]} y1={barA[1]} x2={barB[0]} y2={barB[1]} stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" />
+                            <line x1={barA[0]} y1={barA[1]} x2={barB[0]} y2={barB[1]} stroke="#b91c1c" strokeWidth="1.8" strokeDasharray="5 4" />
                             <polygon points={outside.left} fill="#22c55e" />
                             <polygon points={outside.right} fill="#15803d" />
                             <polygon points={outsideLid.left} fill="#4ade80" />
@@ -730,7 +650,7 @@ export function ProblemIsometricStack({
                               points={outsideLid.top}
                               fill="#dcfce7"
                               stroke="#15803d"
-                              strokeWidth="0.9"
+                              strokeWidth="0.85"
                             />
                             <polygon points={ribbon} fill="#15803d" />
                           </g>

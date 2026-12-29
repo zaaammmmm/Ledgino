@@ -1,46 +1,38 @@
 export interface WorkflowScenario {
   id: 'defisit-semu' | 'kuota-penuh' | 'klaim-ganda'
+  num: string
   kicker: string
   title: string
   summary: string
-  chips: Array<{
-    tone: 'safe' | 'risk' | 'info'
-    text: string
-  }>
+  outcome: string
 }
 
 export const WORKFLOW_SCENARIOS: WorkflowScenario[] = [
   {
     id: 'defisit-semu',
-    kicker: 'STRUK EDITAN',
+    num: '01',
+    kicker: 'Struk editan',
     title: 'Saring struk palsu sebelum kuota terpotong.',
     summary:
-      'Semua bukti transfer dicocokkan dulu ke mutasi bank. Struk tanpa uang masuk langsung dikarantina agar pesanan pembeli sah tetap terpenuhi.',
-    chips: [
-      { tone: 'safe', text: '17 / 18 box sah aman' },
-      { tone: 'risk', text: '1 struk fiktif ditahan' },
-    ],
+      'Agen mencocokkan tiap foto struk ke mutasi bank dan langsung menahan klaim tanpa uang masuk.',
+    outcome: '17/18 box sah aman · 1 struk fiktif ditahan',
   },
   {
     id: 'kuota-penuh',
-    kicker: 'KUOTA PENUH',
+    num: '02',
+    kicker: 'Kuota penuh',
     title: 'Pindahkan pesanan sah ke kloter berikutnya.',
     summary:
-      'Saat seluruh transfer valid melebihi kapasitas pagi, Ledgino otomatis mencari kloter sore yang masih longgar dan menyiapkan tawaran geser untuk pemilik.',
-    chips: [
-      { tone: 'safe', text: '15 box masuk kloter pagi' },
-      { tone: 'info', text: '5 box siap geser ke sore' },
-    ],
+      'Saat pesanan sah melampaui stok pagi, agen menyiapkan usulan geser ke kloter sore yang masih longgar.',
+    outcome: '15 box kloter pagi · 5 box geser ke sore',
   },
   {
     id: 'klaim-ganda',
-    kicker: 'KLAIM GANDA',
+    num: '03',
+    kicker: 'Klaim ganda',
     title: 'Blokir bukti transfer yang dikirim ulang.',
     summary:
-      'Satu mutasi bank hanya berlaku untuk pengirim pertama. Begitu foto transfer yang sama dikirim nomor lain, sistem langsung mengunci klaim kedua.',
-    chips: [
-      { tone: 'safe', text: 'Pengirim pertama sah' },
-      { tone: 'risk', text: 'Klaim ulang diblokir' },
-    ],
+      'Satu mutasi bank dikunci untuk pengirim pertama sehingga foto transfer yang dikirim ulang otomatis ditolak.',
+    outcome: 'Pengirim pertama sah · Klaim ulang diblokir',
   },
 ]

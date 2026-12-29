@@ -18,10 +18,7 @@ export interface ProblemLayer {
     leftIdle: string
     rightIdle: string
   }
-  demoHeaderLeft: string
-  demoHeaderRight: string
   chips: Array<{ label: string; value: string }>
-  measureLabel: string
   measureText: string
 }
 
@@ -40,20 +37,17 @@ export const PROBLEM_LAYERS: ProblemLayer[] = [
     isDarkPanel: false,
     activeDot: '#38bdf8',
     slab: {
-      topActive: ['#67d1fb', '#1fa2e0'],
-      leftActive: ['#0b76b4', '#054c78'],
-      rightActive: ['#075585', '#033556'],
-      topIdle: ['#eef8ff', '#d6eefe'],
-      leftIdle: '#bae6fd',
-      rightIdle: '#8fd5fb',
+      topActive: ['#38bdf8', '#22b0f2'],
+      leftActive: ['#0369a1', '#075985'],
+      rightActive: ['#075985', '#0c4a6e'],
+      topIdle: ['#f8fafc', '#f1f5f9'],
+      leftIdle: '#e2e8f0',
+      rightIdle: '#cbd5e1',
     },
-    demoHeaderLeft: 'ANTREAN CHAT · 07:56-08:05',
-    demoHeaderRight: '4 FOTO MASUK',
     chips: [
       { label: 'Foto tanpa cek mutasi', value: '04' },
       { label: 'Tangkapan layar editan', value: '01' },
     ],
-    measureLabel: 'TITIK RAWAN TAHAP INI',
     measureText: 'Nominal hanya dibaca dari gambar chat, bukan dari kredit bank.',
   },
   {
@@ -70,20 +64,17 @@ export const PROBLEM_LAYERS: ProblemLayer[] = [
     isDarkPanel: false,
     activeDot: '#f59e0b',
     slab: {
-      topActive: ['#fde282', '#f0b62a'],
-      leftActive: ['#de870e', '#a95b05'],
-      rightActive: ['#a35607', '#713803'],
-      topIdle: ['#fffbeb', '#fef0be'],
-      leftIdle: '#fde68a',
-      rightIdle: '#fcd34d',
+      topActive: ['#fcd34d', '#f5b92a'],
+      leftActive: ['#d97706', '#b45309'],
+      rightActive: ['#b45309', '#92400e'],
+      topIdle: ['#f8fafc', '#f1f5f9'],
+      leftIdle: '#e2e8f0',
+      rightIdle: '#cbd5e1',
     },
-    demoHeaderLeft: 'KUOTA KLOTER · SABTU_PAGI',
-    demoHeaderRight: '8 / 18 BOX BOCOR',
     chips: [
       { label: 'Klaim tanpa mutasi', value: 'Rp 350rb' },
       { label: 'Jatah dapur terpotong', value: '08 box' },
     ],
-    measureLabel: 'TITIK RAWAN TAHAP INI',
     measureText: 'Stok dapur berkurang sebelum uang benar-benar masuk rekening.',
   },
   {
@@ -100,50 +91,56 @@ export const PROBLEM_LAYERS: ProblemLayer[] = [
     isDarkPanel: true,
     activeDot: '#f87171',
     slab: {
-      topActive: ['#f87171', '#dc2626'],
-      leftActive: ['#b91c1c', '#7f1d1d'],
-      rightActive: ['#991b1b', '#5f1313'],
-      topIdle: ['#fff1f2', '#ffe0e2'],
-      leftIdle: '#fecaca',
-      rightIdle: '#fca5a5',
+      topActive: ['#f87171', '#ef4444'],
+      leftActive: ['#dc2626', '#b91c1c'],
+      rightActive: ['#b91c1c', '#991b1b'],
+      topIdle: ['#f8fafc', '#f1f5f9'],
+      leftIdle: '#e2e8f0',
+      rightIdle: '#cbd5e1',
     },
-    demoHeaderLeft: 'DAMPAK AKHIR · KERUGIAN GANDA',
-    demoHeaderRight: '5 BOX SAH DITOLAK',
     chips: [
       { label: 'Bahan fiktif terlanjur masak', value: '08 box' },
       { label: 'Pembeli sah tertolak', value: '05 box' },
     ],
-    measureLabel: 'TITIK RAWAN TAHAP INI',
     measureText: 'Biaya bahan hangus sekaligus omzet pelanggan asli melayang.',
   },
 ]
 
-export const FIELD_EVIDENCE = [
-  {
+export const FIELD_EVIDENCE = {
+  iasc: {
     source: 'OJK & IASC',
-    meta: 'iasc.ojk.go.id · Skala Nasional',
-    metric: '~800 ribu laporan',
-    subMetric: 'Kerugian > Rp 9,1 triliun',
-    detail:
-      'Laporan penipuan transaksi keuangan di Indonesia mendekati 800.000 kasus dengan nilai kerugian melampaui Rp9,1 triliun.',
+    period: '2024-2026',
+    metric: '~800 ribu',
+    metricUnit: 'Laporan penipuan',
+    lossMetric: '> Rp 9,1 T',
+    lossLabel: 'Total kerugian',
+    detail: 'Skala kasus penipuan transaksi keuangan nasional yang tercatat di IASC.',
+    blockedMetric: '> 790 ribu',
+    blockedLabel: 'Rekening penipuan diblokir',
+    blockedDetail: 'Rekening terkait penipuan yang telah ditindak sepanjang pencatatan IASC.',
+    links: [{ label: 'iasc.ojk.go.id', href: 'https://iasc.ojk.go.id/' }],
   },
-  {
-    source: 'Bank Indonesia & ASPI',
-    meta: 'Imbauan Resmi · 2024-2025',
+  biAspi: {
+    source: 'BI & ASPI',
+    period: '2024-2025',
     metric: 'Peringatan resmi',
-    subMetric: 'Modus struk transfer editan',
     detail:
-      'Imbauan kewaspadaan terhadap tangkapan layar bukti transfer editan yang menyasar pedagang kuliner saat antrean padat.',
+      'Imbauan waspada modus struk transfer editan pada pedagang kuliner saat antrean padat.',
+    links: [
+      { label: 'bi.go.id', href: 'https://www.bi.go.id/' },
+      { label: 'aspi-indonesia.or.id', href: 'https://www.aspi-indonesia.or.id/' },
+    ],
   },
-  {
-    source: 'Kasus PO Kuliner UMKM',
-    meta: 'Observasi Lapangan · 2024-2025',
+  umkmCase: {
+    source: 'PO Kuliner UMKM',
+    period: '2024-2025',
     metric: 'Kerugian ganda',
-    subMetric: 'Bahan hangus + kuota habis',
     detail:
-      'Bahan segar terlanjur dimasak untuk pesanan fiktif sekaligus menutup slot kuota pelanggan asli yang sudah transfer.',
+      'Bahan segar terlanjur dimasak untuk pesanan fiktif, sementara slot pembeli asli ikut tertutup.',
+    actionLabel: 'Simulasi 18 box',
+    actionHref: '#alur-verifikasi',
   },
-] as const
+} as const
 
 // Isometric diamond slab geometry (desktop viewBox 0 0 560 440; compact viewBox 228 18 312 408)
 export const SLAB_CX = 376

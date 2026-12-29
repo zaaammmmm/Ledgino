@@ -59,68 +59,6 @@ export function HeroIsometricScene({
           className="ledgino-iso-svg block h-auto w-full select-none lg:h-full lg:min-h-[540px] lg:object-cover"
         >
           <defs>
-            {/* Studio radial floor lighting */}
-            <radialGradient id="iso-stage-bg" cx="62%" cy="46%" r="58%">
-              <stop offset="0%" stopColor="#f6f9fc" />
-              <stop offset="68%" stopColor="#edf2f7" />
-              <stop offset="100%" stopColor="#e3eaf2" />
-            </radialGradient>
-
-            {/* Soft physical drop shadow for 3D blocks */}
-            <filter
-              id="iso-soft-shadow"
-              x="-25%"
-              y="-25%"
-              width="150%"
-              height="160%"
-            >
-              <feGaussianBlur in="SourceAlpha" stdDeviation="6.5" />
-              <feOffset dx="5" dy="9" result="offsetblur" />
-              <feComponentTransfer>
-                <feFuncA type="linear" slope="0.18" />
-              </feComponentTransfer>
-              <feMerge>
-                <feMergeNode />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-
-            {/* Per-station 3-face directional studio lighting gradients */}
-            {STAGE_NODES.map((node) => (
-              <g key={`grads-${node.id}`}>
-                <linearGradient
-                  id={`grad-top-${node.id}`}
-                  x1="0%"
-                  y1="0%"
-                  x2="100%"
-                  y2="100%"
-                >
-                  <stop offset="0%" stopColor={node.palette.topGrad[0]} />
-                  <stop offset="100%" stopColor={node.palette.topGrad[1]} />
-                </linearGradient>
-                <linearGradient
-                  id={`grad-left-${node.id}`}
-                  x1="0%"
-                  y1="0%"
-                  x2="0%"
-                  y2="100%"
-                >
-                  <stop offset="0%" stopColor={node.palette.leftGrad[0]} />
-                  <stop offset="100%" stopColor={node.palette.leftGrad[1]} />
-                </linearGradient>
-                <linearGradient
-                  id={`grad-right-${node.id}`}
-                  x1="0%"
-                  y1="0%"
-                  x2="0%"
-                  y2="100%"
-                >
-                  <stop offset="0%" stopColor={node.palette.rightGrad[0]} />
-                  <stop offset="100%" stopColor={node.palette.rightGrad[1]} />
-                </linearGradient>
-              </g>
-            ))}
-
             {/* Clips incoming receipt cubes flush at 01 Struk's portal wall AND along the treadmill belt floor deck */}
             <clipPath id="struk-intake-clip">
               <polygon
@@ -137,7 +75,7 @@ export function HeroIsometricScene({
               />
             </clipPath>
 
-            {/* Clips marching treadmill slats cleanly inside the dark rubber belt surface */}
+            {/* Clips marching treadmill slats cleanly inside the dark belt surface */}
             <clipPath id="intake-belt-surface-clip">
               <polygon
                 points={poly([
@@ -149,7 +87,7 @@ export function HeroIsometricScene({
               />
             </clipPath>
 
-            {/* Exact isometric floor-socket clip masks for the 9 satellite cubes (aifordevs.org press-into-floor effect) */}
+            {/* Isometric floor-socket clip masks for the 9 satellite cubes */}
             {FLOOR_CUBES.map((cube, idx) => {
               const t0 = iso(cube.u, cube.v, cube.h)
               const b1 = iso(cube.u + cube.size, cube.v, 0)
@@ -175,7 +113,7 @@ export function HeroIsometricScene({
           {/* Uniform gutter canvas behind full-bleed isometric floor tiles */}
           <rect width="1400" height="580" fill="#e6edf4" />
 
-          {/* Wide multi-tile isometric floor grid + 3-tier tinted station zones (aifordevs.org rhythm) */}
+          {/* Wide multi-tile isometric floor grid + 3-tier tinted station zones */}
           <g aria-hidden="true">
             {FLOOR_TILE_LAYERS.map((layer, i) => (
               <path key={`floor-layer-${i}`} d={layer.d} fill={layer.fill} />
@@ -195,7 +133,7 @@ export function HeroIsometricScene({
             ))}
           </g>
 
-          {/* 9 Auxiliary Satellite Cubes with aifordevs.org mechanical press-into-floor-socket animation */}
+          {/* 9 Auxiliary Satellite Cubes (clean architectural matte blocks, press animation preserved) */}
           <g aria-hidden="true">
             {FLOOR_CUBES.map((cube, idx) => {
               const t0 = iso(cube.u, cube.v, cube.h)
@@ -205,13 +143,8 @@ export function HeroIsometricScene({
               const b1 = iso(cube.u + cube.size, cube.v, 0)
               const b2 = iso(cube.u + cube.size, cube.v + cube.size, 0)
               const b3 = iso(cube.u, cube.v + cube.size, 0)
-              const isKitchenStack = idx === 3 || idx === 4
-              const topStripeA = iso(cube.u + cube.size * 0.25, cube.v + cube.size * 0.5, cube.h)
-              const topStripeB = iso(cube.u + cube.size * 0.75, cube.v + cube.size * 0.5, cube.h)
-              const topPip = iso(cube.u + cube.size * 0.5, cube.v + cube.size * 0.5, cube.h)
               return (
                 <g key={`floor-cube-${idx}`}>
-                  {/* Grounded floor socket shadow */}
                   <polygon
                     points={poly([
                       iso(cube.u + 0.08, cube.v + 0.08, 0),
@@ -219,9 +152,8 @@ export function HeroIsometricScene({
                       iso(cube.u + cube.size + 0.08, cube.v + cube.size + 0.08, 0),
                       iso(cube.u + 0.08, cube.v + cube.size + 0.08, 0),
                     ])}
-                    fill="rgba(15, 23, 42, 0.14)"
+                    fill="rgba(15, 23, 42, 0.1)"
                   />
-                  {/* Floor-socket clipped piston cube pressing cleanly down into the floor */}
                   <g clipPath={`url(#sat-socket-clip-${idx})`}>
                     <g
                       className="iso-floor-press"
@@ -230,41 +162,11 @@ export function HeroIsometricScene({
                       <polygon points={poly([t0, t1, t2, t3])} fill={cube.top} />
                       <polygon points={poly([t3, t2, b2, b3])} fill={cube.left} />
                       <polygon points={poly([t2, t1, b1, b2])} fill={cube.right} />
-                      {/* Machined top detail: seal tape on green quota boxes, status pip on bank/decision cubes */}
-                      {isKitchenStack ? (
-                        <line
-                          x1={topStripeA[0]}
-                          y1={topStripeA[1]}
-                          x2={topStripeB[0]}
-                          y2={topStripeB[1]}
-                          stroke="#ffffff"
-                          strokeOpacity="0.88"
-                          strokeWidth="2.2"
-                          strokeLinecap="round"
-                        />
-                      ) : (
-                        <circle
-                          cx={topPip[0]}
-                          cy={topPip[1]}
-                          r="2.1"
-                          fill="#ffffff"
-                          fillOpacity="0.78"
-                        />
-                      )}
-                      {/* Specular edge bevel */}
                       <polyline
                         points={poly([t3, t2, t1])}
                         fill="none"
-                        stroke="rgba(255, 255, 255, 0.62)"
-                        strokeWidth="0.85"
-                      />
-                      <line
-                        x1={t2[0]}
-                        y1={t2[1]}
-                        x2={b2[0]}
-                        y2={b2[1]}
-                        stroke="rgba(255, 255, 255, 0.25)"
-                        strokeWidth="0.75"
+                        stroke="rgba(255, 255, 255, 0.52)"
+                        strokeWidth="0.8"
                       />
                     </g>
                   </g>
@@ -273,33 +175,30 @@ export function HeroIsometricScene({
             })}
           </g>
 
-          {/* Continuous 3D recessed conveyor belt running beneath all 5 blocks + 12 traveling cubes */}
+          {/* Precision-profiled recessed conveyor belt + 12 traveling cubes */}
           <g aria-hidden="true">
-            {/* Soft floor drop shadow under main conveyor track */}
-            <g transform="translate(3, 5)" opacity="0.15">
+            <g transform="translate(2, 4)" opacity="0.11">
               <path
                 d={RAIL_FULL_PATH}
                 fill="none"
                 stroke="#0b1220"
-                strokeWidth="26"
+                strokeWidth="21"
                 strokeLinejoin="round"
                 strokeLinecap="round"
               />
             </g>
 
-            {/* True 3D isometric intake treadmill slab (exact 30° geometry, zero crooked butt-cap) */}
+            {/* True 3D isometric intake treadmill slab */}
             <g>
-              {/* Treadmill floor shadow */}
               <polygon
                 points={poly([
                   iso(BELT_U0 + 0.08, BELT_V0 + 0.08, 0),
-                  iso(BELT_U1 + 0.1, BELT_V0 + 0.08, 0),
-                  iso(BELT_U1 + 0.1, BELT_V1 + 0.1, 0),
-                  iso(BELT_U0 + 0.08, BELT_V1 + 0.1, 0),
+                  iso(BELT_U1 + 0.09, BELT_V0 + 0.08, 0),
+                  iso(BELT_U1 + 0.09, BELT_V1 + 0.09, 0),
+                  iso(BELT_U0 + 0.08, BELT_V1 + 0.09, 0),
                 ])}
-                fill="rgba(15, 23, 42, 0.15)"
+                fill="rgba(15, 23, 42, 0.11)"
               />
-              {/* Left steel side frame */}
               <polygon
                 points={poly([
                   iso(BELT_U0, BELT_V1, BELT_H),
@@ -309,7 +208,6 @@ export function HeroIsometricScene({
                 ])}
                 fill="#334155"
               />
-              {/* Tail-end 3D roller housing face */}
               <polygon
                 points={poly([
                   iso(BELT_U1, BELT_V1, BELT_H),
@@ -319,7 +217,6 @@ export function HeroIsometricScene({
                 ])}
                 fill="#1e293b"
               />
-              {/* Top metallic deck flange */}
               <polygon
                 points={poly([
                   iso(BELT_U0, BELT_V0, BELT_H),
@@ -329,7 +226,6 @@ export function HeroIsometricScene({
                 ])}
                 fill="#475569"
               />
-              {/* Inset dark rubber belt surface */}
               <polygon
                 points={poly([
                   iso(BELT_U0, BELT_V0 + 0.07, BELT_H),
@@ -339,7 +235,6 @@ export function HeroIsometricScene({
                 ])}
                 fill="#0f172a"
               />
-              {/* Continuously marching isometric belt slats synced to cube velocity */}
               <g clipPath="url(#intake-belt-surface-clip)">
                 <g className="iso-belt-slat-march">
                   {[...BELT_SLAT_US, 6.75, 7.15].map((uPos) => {
@@ -352,14 +247,13 @@ export function HeroIsometricScene({
                         y1={sA[1]}
                         x2={sB[0]}
                         y2={sB[1]}
-                        stroke="rgba(148, 163, 184, 0.3)"
-                        strokeWidth="1.25"
+                        stroke="rgba(148, 163, 184, 0.28)"
+                        strokeWidth="1.15"
                       />
                     )
                   })}
                 </g>
               </g>
-              {/* Specular front-tail ridge */}
               <polyline
                 points={poly([
                   iso(BELT_U0, BELT_V1, BELT_H),
@@ -367,17 +261,17 @@ export function HeroIsometricScene({
                   iso(BELT_U1, BELT_V0, BELT_H),
                 ])}
                 fill="none"
-                stroke="rgba(226, 232, 240, 0.4)"
-                strokeWidth="0.9"
+                stroke="rgba(226, 232, 240, 0.36)"
+                strokeWidth="0.85"
               />
             </g>
 
-            {/* Unified main rail bed: metallic guardrails + rubber belt + roller slats */}
+            {/* Sleek main conveyor track */}
             <path
               d={RAIL_FULL_PATH}
               fill="none"
               stroke="#475569"
-              strokeWidth="24"
+              strokeWidth="20"
               strokeLinejoin="round"
               strokeLinecap="round"
             />
@@ -385,15 +279,15 @@ export function HeroIsometricScene({
               d={RAIL_FULL_PATH}
               fill="none"
               stroke="#0f172a"
-              strokeWidth="18"
+              strokeWidth="14"
               strokeLinejoin="round"
               strokeLinecap="round"
             />
             <path
               d={RAIL_FULL_PATH}
               fill="none"
-              stroke="rgba(148, 163, 184, 0.32)"
-              strokeWidth="14"
+              stroke="rgba(148, 163, 184, 0.28)"
+              strokeWidth="10"
               strokeDasharray="2 7"
               strokeLinejoin="round"
               className="iso-rail-march"
@@ -417,7 +311,7 @@ export function HeroIsometricScene({
                     pathLength={1}
                     fill="none"
                     stroke="#38bdf8"
-                    strokeWidth="3.5"
+                    strokeWidth="3"
                     strokeLinecap="round"
                     strokeDasharray="1 1"
                     strokeDashoffset="1"
@@ -435,10 +329,9 @@ export function HeroIsometricScene({
                         } as CSSProperties
                       }
                     >
-                      {/* Contact shadow on belt */}
                       <polygon
-                        points={`${fx},${fy + 1} ${fx + 10.5},${fy + 6.5} ${fx},${fy + 11.5} ${fx - 10.5},${fy + 6.5}`}
-                        fill="rgba(2, 6, 23, 0.38)"
+                        points={`${fx},${fy + 1} ${fx + 10},${fy + 6} ${fx},${fy + 11} ${fx - 10},${fy + 6}`}
+                        fill="rgba(2, 6, 23, 0.32)"
                       />
                       <polygon
                         points={`${fx},${fy - 11} ${fx + 9.5},${fy - 5.5} ${fx},${fy} ${fx - 9.5},${fy - 5.5}`}
@@ -455,8 +348,8 @@ export function HeroIsometricScene({
                       <polyline
                         points={`${fx - 9.5},${fy - 5.5} ${fx},${fy} ${fx + 9.5},${fy - 5.5}`}
                         fill="none"
-                        stroke="rgba(255,255,255,0.55)"
-                        strokeWidth="0.7"
+                        stroke="rgba(255,255,255,0.5)"
+                        strokeWidth="0.65"
                       />
                     </g>
                   ))}
@@ -465,7 +358,7 @@ export function HeroIsometricScene({
             })}
           </g>
 
-          {/* 5 Interactive 3D Isometric Station Blocks */}
+          {/* 5 Interactive Architectural 3D Station Blocks (crisp Swiss matte finish) */}
           {DRAW_ORDER.map((idx) => {
             const node = STAGE_NODES[idx]
             const isActive = activeHighlight === idx
@@ -479,9 +372,9 @@ export function HeroIsometricScene({
             const b2 = iso(node.u1, node.v1, 0)
             const b3 = iso(node.u0, node.v1, 0)
 
-            const labelAnchor = iso(node.u0 + 0.3, node.v1 - 0.24, node.h)
-            const leftFaceOrigin = iso(node.u0 + 0.25, node.v1, node.h - 0.28)
-            const rightFaceOrigin = iso(node.u1, node.v1 - 0.25, node.h - 0.28)
+            const labelAnchor = iso(node.u0 + 0.36, node.v1 - 0.32, node.h)
+            const leftFaceOrigin = iso(node.u0 + 0.32, node.v1, node.h - 0.42)
+            const rightFaceOrigin = iso(node.u1, node.v1 - 0.28, node.h - 0.32)
 
             return (
               <g
@@ -503,49 +396,39 @@ export function HeroIsometricScene({
                   }
                 }}
               >
-                {/* Layered floor shadow: diffused cast shadow + tight ambient occlusion footprint */}
+                {/* Crisp flat architectural cast shadow */}
                 <polygon
                   points={poly([
-                    iso(node.u0 + 0.18, node.v0 + 0.18, 0),
-                    iso(node.u1 + 0.28, node.v0 + 0.18, 0),
-                    iso(node.u1 + 0.28, node.v1 + 0.28, 0),
-                    iso(node.u0 + 0.18, node.v1 + 0.28, 0),
+                    iso(node.u0 + 0.14, node.v0 + 0.14, 0),
+                    iso(node.u1 + 0.22, node.v0 + 0.14, 0),
+                    iso(node.u1 + 0.22, node.v1 + 0.22, 0),
+                    iso(node.u0 + 0.14, node.v1 + 0.22, 0),
                   ])}
-                  fill="rgba(15, 23, 42, 0.16)"
-                  filter="url(#iso-soft-shadow)"
+                  fill="rgba(15, 23, 42, 0.11)"
                 />
 
                 <g className="iso-block-lift">
-                  {/* Top face (directional studio gradient + neutral white active rim) */}
                   <polygon
                     points={poly([t0, t1, t2, t3])}
-                    fill={`url(#grad-top-${node.id})`}
-                    stroke={
-                      isActive
-                        ? node.variant === 'receipt'
-                          ? 'rgba(15, 23, 42, 0.24)'
-                          : 'rgba(255, 255, 255, 0.94)'
-                        : 'rgba(15, 23, 42, 0.12)'
-                    }
-                    strokeWidth={isActive ? '1.8' : '0.8'}
+                    fill={node.palette.top}
+                    stroke="rgba(15, 23, 42, 0.1)"
+                    strokeWidth="0.75"
                   />
-                  {/* Left-front face (key light + bottom ambient occlusion) */}
                   <polygon
                     points={poly([t3, t2, b2, b3])}
-                    fill={`url(#grad-left-${node.id})`}
+                    fill={node.palette.left}
                   />
-                  {/* Right-front face (deeper shadow + floor bounce) */}
                   <polygon
                     points={poly([t2, t1, b1, b2])}
-                    fill={`url(#grad-right-${node.id})`}
+                    fill={node.palette.right}
                   />
 
-                  {/* Machined specular bevel highlights & bottom occlusion edge */}
                   <g aria-hidden="true" fill="none">
                     <polyline
                       points={poly([t3, t2, t1])}
                       stroke={node.palette.rimLight}
-                      strokeWidth="1.25"
+                      strokeOpacity="0.7"
+                      strokeWidth="1"
                       strokeLinejoin="round"
                     />
                     <line
@@ -554,49 +437,27 @@ export function HeroIsometricScene({
                       x2={b2[0]}
                       y2={b2[1]}
                       stroke={node.palette.rimLight}
-                      strokeOpacity="0.4"
-                      strokeWidth="1"
+                      strokeOpacity="0.28"
+                      strokeWidth="0.9"
                     />
                     <polyline
                       points={poly([b3, b2, b1])}
-                      stroke="rgba(2, 6, 23, 0.26)"
-                      strokeWidth="1"
+                      stroke="rgba(2, 6, 23, 0.18)"
+                      strokeWidth="0.9"
                     />
                   </g>
 
-                  {/* 01 Struk hardware: sweeping optical scanner slit + live portal glow */}
                   {node.variant === 'receipt' && (
                     <g aria-hidden="true">
-                      <polygon
-                        points={poly([
-                          iso(node.u1 - 0.85, node.v0 + 0.3, node.h),
-                          iso(node.u1 - 0.32, node.v0 + 0.3, node.h),
-                          iso(node.u1 - 0.32, node.v1 - 0.3, node.h),
-                          iso(node.u1 - 0.85, node.v1 - 0.3, node.h),
-                        ])}
-                        fill="#0f172a"
-                        fillOpacity="0.08"
-                        stroke="rgba(15, 23, 42, 0.16)"
-                        strokeWidth="0.85"
-                      />
                       <line
-                        x1={iso(node.u1 - 0.82, node.v0 + 0.38, node.h)[0]}
-                        y1={iso(node.u1 - 0.82, node.v0 + 0.38, node.h)[1]}
-                        x2={iso(node.u1 - 0.82, node.v1 - 0.38, node.h)[0]}
-                        y2={iso(node.u1 - 0.82, node.v1 - 0.38, node.h)[1]}
+                        x1={iso(node.u1 - 0.72, node.v0 + 0.42, node.h)[0]}
+                        y1={iso(node.u1 - 0.72, node.v0 + 0.42, node.h)[1]}
+                        x2={iso(node.u1 - 0.72, node.v1 - 0.42, node.h)[0]}
+                        y2={iso(node.u1 - 0.72, node.v1 - 0.42, node.h)[1]}
                         stroke="#0284c7"
-                        strokeWidth="2"
+                        strokeWidth="1.75"
                         strokeLinecap="round"
                         className="iso-scan-sweep"
-                      />
-                      <polygon
-                        points={poly([
-                          iso(2.9, 2.15, BELT_H),
-                          iso(2.9, 2.15, BELT_H + 0.64),
-                          iso(2.9, 1.47, BELT_H + 0.64),
-                          iso(2.9, 1.47, BELT_H),
-                        ])}
-                        fill="#475569"
                       />
                       <polygon
                         points={poly([
@@ -605,131 +466,100 @@ export function HeroIsometricScene({
                           PORTAL_R_TOP,
                           PORTAL_R_BOT,
                         ])}
-                        fill="#060a12"
+                        fill="#0f172a"
                       />
                       <polyline
                         points={poly([PORTAL_L_TOP, PORTAL_R_TOP])}
                         fill="none"
                         stroke="#38bdf8"
-                        strokeWidth="1.4"
+                        strokeWidth="1.2"
                         className="iso-drawer-glow"
                       />
                     </g>
                   )}
 
-                  {/* 02 Mutasi hardware: 3D recessed drawer grooves + live bank-sync top bar */}
                   {node.variant === 'ledger' && (
                     <g aria-hidden="true" fill="none">
-                      {[0.74, 1.48].map((zLayer, zIdx) => {
+                      {[0.76, 1.52].map((zLayer) => {
                         const l0 = iso(node.u0, node.v1, zLayer)
                         const l1 = iso(node.u1, node.v1, zLayer)
                         const l2 = iso(node.u1, node.v0, zLayer)
-                        const hl0 = iso(node.u0, node.v1, zLayer - 0.04)
-                        const hl1 = iso(node.u1, node.v1, zLayer - 0.04)
-                        const hl2 = iso(node.u1, node.v0, zLayer - 0.04)
                         return (
-                          <g key={zLayer}>
-                            <polyline
-                              points={poly([l0, l1, l2])}
-                              stroke="rgba(3, 25, 46, 0.52)"
-                              strokeWidth="1.7"
-                            />
-                            <polyline
-                              points={poly([hl0, hl1, hl2])}
-                              stroke="#bae6fd"
-                              strokeWidth="1"
-                              className="iso-drawer-glow"
-                              style={{ animationDelay: `${zIdx * 0.9}s` }}
-                            />
-                          </g>
-                        )
-                      })}
-                      {/* Live 3-dot bank sync telemetry on top-right corner */}
-                      {[0, 1, 2].map((bIdx) => {
-                        const dot = iso(node.u1 - 0.45, node.v0 + 0.55 + bIdx * 0.42, node.h)
-                        return (
-                          <circle
-                            key={bIdx}
-                            cx={dot[0]}
-                            cy={dot[1]}
-                            r="2.4"
-                            fill="#ffffff"
-                            className="iso-led-chase"
-                            style={{ animationDelay: `${bIdx * 0.35}s` }}
+                          <polyline
+                            key={zLayer}
+                            points={poly([l0, l1, l2])}
+                            stroke="rgba(3, 25, 46, 0.28)"
+                            strokeWidth="1.1"
                           />
                         )
                       })}
                     </g>
                   )}
 
-                  {/* 03 Risiko hardware: active top-edge risk filter beacon strip */}
                   {node.variant === 'gate' && (
-                    <g aria-hidden="true">
-                      {[0, 1, 2].map((rIdx) => {
-                        const p0 = iso(node.u1 - 0.72, node.v0 + 0.45 + rIdx * 0.58, node.h)
-                        const p1 = iso(node.u1 - 0.34, node.v0 + 0.45 + rIdx * 0.58, node.h)
-                        const p2 = iso(node.u1 - 0.34, node.v0 + 0.8 + rIdx * 0.58, node.h)
-                        const p3 = iso(node.u1 - 0.72, node.v0 + 0.8 + rIdx * 0.58, node.h)
-                        return (
-                          <polygon
-                            key={rIdx}
-                            points={poly([p0, p1, p2, p3])}
-                            fill={rIdx === 1 ? '#dc2626' : '#92400e'}
-                            className={rIdx === 1 ? 'iso-risk-blink' : 'iso-led-chase'}
-                            style={{ animationDelay: `${rIdx * 0.45}s` }}
-                          />
-                        )
-                      })}
-                    </g>
+                    <polygon
+                      aria-hidden="true"
+                      points={poly([
+                        iso(node.u1 - 0.56, node.v0 + 0.55, node.h),
+                        iso(node.u1 - 0.34, node.v0 + 0.55, node.h),
+                        iso(node.u1 - 0.34, node.v0 + 1.25, node.h),
+                        iso(node.u1 - 0.56, node.v0 + 1.25, node.h),
+                      ])}
+                      fill="#dc2626"
+                      className="iso-risk-blink"
+                    />
                   )}
 
-                  {/* 04 Kuota Dapur hardware: animated vent louvers + pulsing capacity lock dot */}
                   {node.variant === 'quota' && (
-                    <g aria-hidden="true">
-                      {[0, 1, 2, 3].map((vIdx) => {
-                        const pA = iso(node.u1 - 1.35 + vIdx * 0.24, node.v0 + 0.55, node.h)
-                        const pB = iso(node.u1 - 1.35 + vIdx * 0.24, node.v0 + 1.35, node.h)
+                    <g
+                      transform={`matrix(0.866, -0.5, 0, 1, ${rightFaceOrigin[0]}, ${rightFaceOrigin[1]})`}
+                      aria-hidden="true"
+                    >
+                      {Array.from({ length: 18 }).map((_, cellIdx) => {
+                        const col = cellIdx % 6
+                        const row = Math.floor(cellIdx / 6)
                         return (
-                          <line
-                            key={vIdx}
-                            x1={pA[0]}
-                            y1={pA[1]}
-                            x2={pB[0]}
-                            y2={pB[1]}
-                            stroke="#052e16"
-                            strokeWidth="1.8"
-                            strokeLinecap="round"
-                            className="iso-vent-shimmer"
-                            style={{ animationDelay: `${vIdx * 0.32}s` }}
+                          <rect
+                            key={cellIdx}
+                            x={8 + col * 16}
+                            y={10 + row * 17}
+                            width="11"
+                            height="11"
+                            rx="1"
+                            fill={
+                              cellIdx === 17
+                                ? 'rgba(5, 46, 22, 0.35)'
+                                : node.palette.cellLit
+                            }
+                            fillOpacity={cellIdx === 17 ? 1 : 0.86}
+                            className={
+                              cellIdx < 17 ? 'iso-matrix-cell' : undefined
+                            }
+                            style={
+                              cellIdx < 17
+                                ? { animationDelay: `${(cellIdx % 6) * 0.45}s` }
+                                : undefined
+                            }
                           />
                         )
                       })}
-                      <circle
-                        cx={iso(node.u1 - 0.45, node.v0 + 0.95, node.h)[0]}
-                        cy={iso(node.u1 - 0.45, node.v0 + 0.95, node.h)[1]}
-                        r="3.2"
-                        fill="#dcfce7"
-                        className="iso-led-chase"
-                      />
                     </g>
                   )}
 
-                  {/* 05 Keputusan hardware: animated pressing confirmation keycap */}
                   {node.variant === 'decision' && (
                     <polygon
                       aria-hidden="true"
                       points={poly([
-                        iso(node.u1 - 0.9, node.v1 - 0.72, node.h),
-                        iso(node.u1 - 0.42, node.v1 - 0.72, node.h),
+                        iso(node.u1 - 0.85, node.v1 - 0.7, node.h),
+                        iso(node.u1 - 0.42, node.v1 - 0.7, node.h),
                         iso(node.u1 - 0.42, node.v1 - 0.42, node.h),
-                        iso(node.u1 - 0.9, node.v1 - 0.42, node.h),
+                        iso(node.u1 - 0.85, node.v1 - 0.42, node.h),
                       ])}
                       fill="#38bdf8"
                       className="iso-keycap-press"
                     />
                   )}
 
-                  {/* Top-face isometric title */}
                   <g
                     transform={`matrix(0.866, -0.5, 0.866, 0.5, ${labelAnchor[0]}, ${labelAnchor[1]})`}
                   >
@@ -737,9 +567,9 @@ export function HeroIsometricScene({
                       x="0"
                       y="0"
                       fill={node.palette.inkTop}
-                      opacity="0.7"
+                      opacity="0.6"
                       fontFamily="var(--font-code)"
-                      fontSize="11"
+                      fontSize="10.5"
                       fontWeight="600"
                       letterSpacing="0.08em"
                     >
@@ -747,10 +577,10 @@ export function HeroIsometricScene({
                     </text>
                     <text
                       x="0"
-                      y="21"
+                      y="20"
                       fill={node.palette.inkTop}
                       fontFamily="var(--font-head)"
-                      fontSize="18"
+                      fontSize="17.5"
                       fontWeight="600"
                       letterSpacing="-0.02em"
                     >
@@ -758,165 +588,21 @@ export function HeroIsometricScene({
                     </text>
                   </g>
 
-                  {/* Left-front face labels (for 02 Mutasi, centered individually inside each drawer tier) */}
                   <g
                     transform={`matrix(0.866, 0.5, 0, 1, ${leftFaceOrigin[0]}, ${leftFaceOrigin[1]})`}
                   >
-                    {node.subLines.map((line, lineIdx) => (
-                      <text
-                        key={line}
-                        x="0"
-                        y={
-                          node.variant === 'ledger'
-                            ? 8 + lineIdx * 24
-                            : 12 + lineIdx * 15
-                        }
-                        fill={node.palette.inkSide}
-                        fontFamily="var(--font-code)"
-                        fontSize="9.5"
-                        fontWeight="600"
-                        letterSpacing="0.07em"
-                      >
-                        {line}
-                      </text>
-                    ))}
-                  </g>
-
-                  {/* Right-front face live matrix (18-box quota grid on 04 Kuota, status bars on others) */}
-                  <g
-                    transform={`matrix(0.866, -0.5, 0, 1, ${rightFaceOrigin[0]}, ${rightFaceOrigin[1]})`}
-                    aria-hidden="true"
-                  >
-                    {node.variant === 'quota' ? (
-                      <>
-                        <rect
-                          x="1"
-                          y="5"
-                          width="107"
-                          height="58"
-                          rx="3"
-                          fill="rgba(5, 28, 14, 0.62)"
-                          stroke="rgba(187, 247, 208, 0.26)"
-                          strokeWidth="1"
-                        />
-                        {Array.from({ length: 18 }).map((_, cellIdx) => {
-                          const col = cellIdx % 6
-                          const row = Math.floor(cellIdx / 6)
-                          return (
-                            <rect
-                              key={cellIdx}
-                              x={6 + col * 17}
-                              y={10 + row * 18}
-                              width="12"
-                              height="12"
-                              rx="1.5"
-                              fill={
-                                cellIdx === 17
-                                  ? 'rgba(255,255,255,0.16)'
-                                  : node.palette.cellLit
-                              }
-                              className={
-                                cellIdx < 17 ? 'iso-matrix-cell' : undefined
-                              }
-                              style={
-                                cellIdx < 17
-                                  ? { animationDelay: `${(cellIdx % 6) * 0.45}s` }
-                                  : undefined
-                              }
-                            />
-                          )
-                        })}
-                      </>
-                    ) : node.variant === 'ledger' ? (
-                      <>
-                        <rect
-                          x="4"
-                          y="22"
-                          width="61"
-                          height="14"
-                          rx="2"
-                          fill="rgba(2, 6, 23, 0.36)"
-                          stroke="rgba(186, 230, 253, 0.2)"
-                          strokeWidth="0.8"
-                        />
-                        {[0, 1, 2, 3].map((col) => (
-                          <rect
-                            key={col}
-                            x={8 + col * 14}
-                            y={26}
-                            width="10"
-                            height="6"
-                            rx="1"
-                            fill={
-                              col < 3
-                                ? node.palette.cellLit
-                                : node.palette.cellFill
-                            }
-                            className="iso-led-chase"
-                            style={{ animationDelay: `${col * 0.35}s` }}
-                          />
-                        ))}
-                      </>
-                    ) : node.variant === 'receipt' ? (
-                      [0, 1, 2].map((ledIdx) => (
-                        <rect
-                          key={ledIdx}
-                          x={48 + ledIdx * 14}
-                          y={10}
-                          width="9"
-                          height="5"
-                          rx="1"
-                          fill={
-                            ledIdx === 0
-                              ? node.palette.cellLit
-                              : node.palette.cellFill
-                          }
-                          className="iso-led-chase"
-                          style={{ animationDelay: `${ledIdx * 0.32}s` }}
-                        />
-                      ))
-                    ) : (
-                      <>
-                        <rect
-                          x="2"
-                          y="6"
-                          width="63"
-                          height="27"
-                          rx="2"
-                          fill="rgba(2, 6, 23, 0.34)"
-                          stroke="rgba(255, 255, 255, 0.14)"
-                          strokeWidth="0.8"
-                        />
-                        {Array.from({ length: 8 }).map((_, cellIdx) => {
-                          const col = cellIdx % 4
-                          const row = Math.floor(cellIdx / 4)
-                          const isFlagged = cellIdx % 3 === 0
-                          return (
-                            <rect
-                              key={cellIdx}
-                              x={6 + col * 15}
-                              y={10 + row * 12}
-                              width="10"
-                              height="7"
-                              rx="1"
-                              fill={
-                                isFlagged
-                                  ? node.palette.cellLit
-                                  : node.palette.cellFill
-                              }
-                              className={
-                                node.variant === 'gate' && isFlagged
-                                  ? 'iso-risk-blink'
-                                  : 'iso-matrix-cell'
-                              }
-                              style={{
-                                animationDelay: `${col * 0.3 + row * 0.45}s`,
-                              }}
-                            />
-                          )
-                        })}
-                      </>
-                    )}
+                    <text
+                      x="0"
+                      y="10"
+                      fill={node.palette.inkSide}
+                      opacity="0.82"
+                      fontFamily="var(--font-code)"
+                      fontSize="8.5"
+                      fontWeight="600"
+                      letterSpacing="0.08em"
+                    >
+                      {node.subLines[0]}
+                    </text>
                   </g>
                 </g>
               </g>
@@ -952,7 +638,7 @@ export function HeroIsometricScene({
                       iso(INTAKE_START_U + INTAKE_SIZE + 0.03, INTAKE_V + INTAKE_SIZE + 0.03, BELT_H),
                       iso(INTAKE_START_U + 0.03, INTAKE_V + INTAKE_SIZE + 0.03, BELT_H),
                     ])}
-                    fill="rgba(2, 6, 23, 0.28)"
+                    fill="rgba(2, 6, 23, 0.24)"
                   />
                   <polygon points={poly([t0, t1, t2, t3])} fill={cube.top} />
                   <polygon points={poly([t3, t2, b2, b3])} fill={cube.left} />
@@ -960,8 +646,8 @@ export function HeroIsometricScene({
                   <polyline
                     points={poly([t3, t2, t1])}
                     fill="none"
-                    stroke="rgba(255, 255, 255, 0.65)"
-                    strokeWidth="0.8"
+                    stroke="rgba(255, 255, 255, 0.55)"
+                    strokeWidth="0.75"
                   />
                 </g>
               )

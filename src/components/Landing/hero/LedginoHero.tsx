@@ -124,8 +124,6 @@ export function LedginoHero() {
 
   function handleNodeClick(node: StageNode) {
     setBriefIndex(node.briefIndex)
-    const target = document.querySelector(node.targetHash)
-    target?.scrollIntoView({ behavior: 'smooth' })
   }
 
   return (
@@ -176,7 +174,7 @@ export function LedginoHero() {
                 to="/login"
                 className="hero-cta-primary group inline-flex min-h-11 items-center justify-between gap-2 bg-ink px-4 py-2.5 text-sm font-medium text-white transition-colors"
               >
-                <span className="relative z-10">Coba Akun Demo</span>
+                <span className="relative z-10">Daftar Sekarang</span>
                 <ArrowRight
                   className="relative z-10 size-4 transition-transform duration-300 group-hover:translate-x-0.5"
                   strokeWidth={1.75}
@@ -188,7 +186,7 @@ export function LedginoHero() {
                 to="/preview"
                 className="group inline-flex min-h-11 items-center justify-between gap-2 border border-hairline bg-surface px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-subtle"
               >
-                <span>Lihat Tinjauan</span>
+                <span>Lihat Simulasi</span>
                 <ArrowRight
                   className="size-4 text-ink-muted transition-transform duration-300 group-hover:translate-x-0.5 group-hover:text-ink"
                   strokeWidth={1.75}

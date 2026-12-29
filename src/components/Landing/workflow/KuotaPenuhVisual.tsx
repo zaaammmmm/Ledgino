@@ -1,282 +1,214 @@
-// Visual #2: Detailed Two-Batch Kitchen Warming Racks + Living Gliding Package Transfer
+// Visual #2: Tactile Paper & Stamp — Morning Order Ticket (PENUH) + Organic Transfer Curve + Evening Cardstock (GESER SORE)
 export function KuotaPenuhVisual() {
   return (
     <figure
-      aria-label="Ilustrasi rinci rak kloter pagi penuh 15 kotak makan dengan paket sah yang bergeser lewat jalur melengkung ke rak kloter sore yang masih longgar."
+      aria-label="Ilustrasi tiket kloter pagi penuh 15 dari 15 box yang menggeser 5 box pesanan sah lewat kurva ke kartu kloter sore dengan stempel GESER SORE."
       className="border border-hairline bg-canvas p-3 sm:p-5"
     >
       <svg
-        viewBox="0 0 460 290"
+        viewBox="0 0 460 280"
         className="block h-auto w-full select-none"
         role="img"
         aria-hidden="true"
       >
         <defs>
-          <radialGradient id="wf2-bg" cx="50%" cy="48%" r="62%">
-            <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="100%" stopColor="#eef2f6" />
-          </radialGradient>
-          <linearGradient id="wf2-night" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#131e33" />
-            <stop offset="100%" stopColor="#090f1c" />
-          </linearGradient>
-          <filter id="wf2-shadow" x="-15%" y="-15%" width="135%" height="140%">
-            <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#0f172a" floodOpacity="0.11" />
+          <filter id="tp2-paper" x="-16%" y="-14%" width="136%" height="140%">
+            <feDropShadow dx="0" dy="7" stdDeviation="7" floodColor="#0f172a" floodOpacity="0.1" />
+          </filter>
+          <filter id="tp2-tag" x="-20%" y="-20%" width="144%" height="150%">
+            <feDropShadow dx="0" dy="5" stdDeviation="5" floodColor="#0369a1" floodOpacity="0.22" />
           </filter>
         </defs>
 
-        {/* Studio backdrop + blueprint grid */}
-        <rect width="460" height="290" fill="url(#wf2-bg)" />
-        <g stroke="rgba(15, 23, 42, 0.045)" strokeWidth="1">
-          {[36, 72, 108, 144, 180, 216, 252].map((y) => (
-            <line key={y} x1="0" y1={y} x2="460" y2={y} />
-          ))}
-          {[56, 112, 168, 224, 280, 336, 392].map((x) => (
-            <line key={x} x1={x} y1="0" x2={x} y2="290" />
-          ))}
-        </g>
-
-        {/* Left Kitchen Shelf: KLOTER PAGI (Full 15/15) */}
-        <g>
+        {/* === LEFT: TACTILE MORNING ORDER TICKET (tilted -3deg) === */}
+        <g transform="translate(24 58) rotate(-3)" filter="url(#tp2-paper)">
           <rect
-            x="20"
-            y="58"
-            width="166"
-            height="178"
+            x="0"
+            y="0"
+            width="164"
+            height="172"
+            rx="6"
             fill="#ffffff"
-            stroke="rgba(15, 23, 42, 0.16)"
-            strokeWidth="1.2"
-            filter="url(#wf2-shadow)"
+            stroke="#cbd5e1"
+            strokeWidth="1"
           />
-          {/* Top steel header bar + slowly rotating sun */}
-          <rect x="20" y="58" width="166" height="32" fill="#0f172a" />
-          <g className="wf-v2-sun">
-            <circle cx="38" cy="74" r="4.5" fill="#fbbf24" />
-            <g stroke="#fbbf24" strokeWidth="1.4" strokeLinecap="round">
-              <line x1="38" y1="65" x2="38" y2="67" />
-              <line x1="38" y1="81" x2="38" y2="83" />
-              <line x1="29" y1="74" x2="31" y2="74" />
-              <line x1="45" y1="74" x2="47" y2="74" />
-              <line x1="31.5" y1="67.5" x2="33" y2="69" />
-              <line x1="43" y1="79" x2="44.5" y2="80.5" />
-              <line x1="44.5" y1="67.5" x2="43" y2="69" />
-              <line x1="33" y1="79" x2="31.5" y2="80.5" />
-            </g>
-          </g>
-          <text
-            x="53"
-            y="77.5"
-            fill="#ffffff"
-            fontFamily="var(--font-code)"
-            fontSize="9.5"
-            fontWeight="700"
-            letterSpacing="0.08em"
-          >
-            PAGI · 15/15
+          <line x1="14" y1="36" x2="150" y2="36" stroke="#e2e8f0" strokeWidth="1" strokeDasharray="3 3" />
+          <text x="14" y="23" fill="#0f172a" fontFamily="var(--font-body)" fontSize="10" fontWeight="700">
+            Kloter Pagi
+          </text>
+          <text x="150" y="23" textAnchor="end" fill="#0369a1" fontFamily="var(--font-body)" fontSize="9.5" fontWeight="700">
+            15 / 15
           </text>
 
-          {/* 3 Metallic horizontal shelf rails */}
-          {[128, 166, 204].map((sy) => (
-            <rect key={sy} x="27" y={sy} width="152" height="3.5" fill="#cbd5e1" />
-          ))}
-
-          {/* 3x5 Grid of 15 detailed blue takeaway boxes */}
+          {/* 3x5 tactile stamped order slots */}
           {Array.from({ length: 15 }).map((_, i) => {
             const col = i % 5
             const row = Math.floor(i / 5)
-            const bx = 32 + col * 29
-            const by = 101 + row * 38
             return (
-              <g key={i}>
-                <rect x={bx} y={by + 7} width="22" height="20" fill="#0369a1" stroke="#075985" strokeWidth="0.6" />
-                <rect x={bx - 1} y={by} width="24" height="8" fill="#38bdf8" stroke="#0284c7" strokeWidth="0.6" />
-                <rect x={bx + 8} y={by + 1} width="6" height="25" fill="#e0f2fe" fillOpacity="0.5" />
-                <rect x={bx + 7} y={by + 10} width="8" height="4" fill="#ffffff" fillOpacity="0.8" />
-              </g>
+              <rect
+                key={i}
+                x={14 + col * 28}
+                y={48 + row * 28}
+                width="22"
+                height="20"
+                rx="3"
+                fill="#0369a1"
+                fillOpacity="0.88"
+              />
             )
           })}
 
-          {/* Full capacity gauge */}
-          <rect x="30" y="216" width="146" height="9" fill="#e2e8f0" />
-          <rect x="30" y="216" width="146" height="9" fill="#0369a1" />
-        </g>
-
-        {/* Overhead Transfer Conveyor Arc + Continuously Moving Dashed Flow + Gliding Box */}
-        <g>
-          {/* Outer guide rail */}
-          <path
-            d="M 186 116 C 216 26, 244 26, 274 116"
-            fill="none"
-            stroke="rgba(3, 105, 161, 0.14)"
-            strokeWidth="8"
-            strokeLinecap="round"
-          />
-          {/* Primary curved transfer rail */}
-          <path
-            d="M 186 116 C 216 26, 244 26, 274 116"
-            fill="none"
-            stroke="#0369a1"
-            strokeWidth="2.4"
-            className="wf-v2-arc"
-          />
-          {/* Continuously marching cyan conveyor dashes along the arc */}
-          <path
-            d="M 186 116 C 216 26, 244 26, 274 116"
-            fill="none"
-            stroke="#7dd3fc"
-            strokeWidth="2"
-            strokeDasharray="6 10"
-            className="wf-v2-dash-flow"
-          />
-          <polygon
-            points="268,110 280,109 276,120"
-            fill="#0369a1"
-            className="wf-v2-arrow"
-          />
-
-          {/* Living gliding takeaway box carrier oscillating across the overhead arc */}
-          <g className="wf-v2-glider">
+          {/* Solid Slate Stamp: PENUH */}
+          <g transform="translate(114 148) rotate(-6)">
             <rect
-              x="207"
-              y="20"
-              width="46"
-              height="28"
-              fill="#ffffff"
-              stroke="#0369a1"
-              strokeWidth="1.3"
-              filter="url(#wf2-shadow)"
+              x="-34"
+              y="-11"
+              width="68"
+              height="22"
+              rx="3"
+              fill="#0f172a"
             />
-            {/* Mini bento box icon inside carrier */}
-            <rect x="213" y="30" width="14" height="12" fill="#0284c7" />
-            <rect x="212" y="26" width="16" height="5" fill="#7dd3fc" />
             <text
-              x="239"
-              y="38"
+              x="0"
+              y="3.5"
               textAnchor="middle"
-              fill="#0369a1"
-              fontFamily="var(--font-code)"
-              fontSize="10"
+              fill="#ffffff"
+              fontFamily="var(--font-head)"
+              fontSize="8.8"
               fontWeight="700"
+              letterSpacing="0.1em"
             >
-              +5
+              PENUH
             </text>
           </g>
         </g>
 
-        {/* Right Kitchen Shelf: KLOTER SORE (Dark night rack + twinkling stars + 5 snapping boxes) */}
-        <g>
+        {/* === RIGHT: EVENING CARDSTOCK TICKET (tilted +3deg, deep slate night paper) === */}
+        <g transform="translate(274 52) rotate(3)" filter="url(#tp2-paper)">
           <rect
-            x="274"
-            y="58"
+            x="0"
+            y="0"
             width="166"
-            height="178"
-            fill="url(#wf2-night)"
-            stroke="#334155"
-            strokeWidth="1.2"
-            filter="url(#wf2-shadow)"
+            height="174"
+            rx="6"
+            fill="#0f172a"
           />
-          {/* Night header bar with crescent moon & twinkling stars */}
-          <rect x="274" y="58" width="166" height="32" fill="#1e293b" />
-          <path
-            d="M 296.5 68.2 A 6 6 0 1 0 300.2 77 A 4.8 4.8 0 1 1 296.5 68.2 Z"
-            fill="#7dd3fc"
-          />
-          <circle cx="303" cy="68" r="1.4" fill="#e0f2fe" className="wf-v2-star" />
-          <circle cx="284" cy="70" r="1.1" fill="#7dd3fc" className="wf-v2-star" />
-          <text
-            x="312"
-            y="77.5"
-            fill="#f8fafc"
-            fontFamily="var(--font-code)"
-            fontSize="9.5"
-            fontWeight="700"
-            letterSpacing="0.08em"
-          >
-            SORE · +5 BOX
+          <line x1="14" y1="36" x2="152" y2="36" stroke="#334155" strokeWidth="1" strokeDasharray="3 3" />
+          <text x="14" y="23" fill="#ffffff" fontFamily="var(--font-body)" fontSize="10" fontWeight="700">
+            Kloter Sore
+          </text>
+          <text x="152" y="23" textAnchor="end" fill="#7dd3fc" fontFamily="var(--font-body)" fontSize="9.5" fontWeight="700">
+            5 / 12
           </text>
 
-          {/* 3 dark steel shelf rails */}
-          {[128, 166, 204].map((sy) => (
-            <rect key={sy} x="281" y={sy} width="152" height="3.5" fill="#334155" />
-          ))}
-
-          {/* 3x4 Grid of 12 slots: all 12 start as open dashed bays; first 5 pop in as blue boxes when +5 enters */}
+          {/* 3x4 slots: 12 recessed dark slots, first 5 illuminate sky blue when +5 box lands */}
           {Array.from({ length: 12 }).map((_, i) => {
             const col = i % 4
             const row = Math.floor(i / 4)
-            const bx = 290 + col * 35
-            const by = 101 + row * 38
+            const bx = 14 + col * 35.5
+            const by = 48 + row * 28
             const isShifted = i < 5
             return (
               <g key={i}>
-                {/* Underlying open dashed bay (visible while empty before +5 lands) */}
                 <rect
                   x={bx}
-                  y={by + 3}
-                  width="26"
-                  height="24"
-                  fill="rgba(56, 189, 248, 0.04)"
-                  stroke="rgba(148, 163, 184, 0.35)"
+                  y={by}
+                  width="30"
+                  height="20"
+                  rx="3"
+                  fill="#1e293b"
+                  stroke="#334155"
                   strokeWidth="1"
-                  strokeDasharray="3 2"
                 />
-                <line x1={bx + 9} y1={by + 15} x2={bx + 17} y2={by + 15} stroke="rgba(148, 163, 184, 0.25)" strokeWidth="1.2" />
-                <line x1={bx + 13} y1={by + 11} x2={bx + 13} y2={by + 19} stroke="rgba(148, 163, 184, 0.25)" strokeWidth="1.2" />
-
-                {/* Pop-in shifted box layered cleanly over bays 0..4 */}
                 {isShifted ? (
-                  <g
+                  <rect
+                    x={bx}
+                    y={by}
+                    width="30"
+                    height="20"
+                    rx="3"
+                    fill="#38bdf8"
                     className="wf-v2-slot"
-                    data-origin={`${bx + 13} ${by + 14}`}
-                  >
-                    <rect x={bx} y={by + 7} width="26" height="20" fill="#0284c7" stroke="#38bdf8" strokeWidth="0.7" />
-                    <rect x={bx - 1} y={by} width="28" height="8" fill="#7dd3fc" />
-                    <rect x={bx + 10} y={by + 1} width="6" height="25" fill="#ffffff" fillOpacity="0.4" />
-                    <rect x={bx + 8} y={by + 10} width="10" height="4" fill="#e0f2fe" />
-                  </g>
+                    data-origin={`${bx + 15} ${by + 10}`}
+                  />
                 ) : null}
               </g>
             )
           })}
 
-          {/* Animated capacity bar */}
-          <rect x="284" y="216" width="146" height="9" fill="rgba(255, 255, 255, 0.12)" />
-          <rect x="284" y="216" width="61" height="9" fill="#38bdf8" className="wf-v2-bar" />
+          {/* Solid Sky Stamp: GESER SORE */}
+          <g className="wf-v2-stamp" transform="translate(84 148) rotate(-4)">
+            <rect
+              x="-52"
+              y="-12"
+              width="104"
+              height="24"
+              rx="3"
+              fill="#38bdf8"
+            />
+            <text
+              x="0"
+              y="3.5"
+              textAnchor="middle"
+              fill="#0b1220"
+              fontFamily="var(--font-head)"
+              fontSize="8.8"
+              fontWeight="700"
+              letterSpacing="0.08em"
+            >
+              GESER SORE
+            </text>
+          </g>
         </g>
 
-        {/* Bottom Approval Pill with Living Ready Pulse */}
-        <g className="wf-v2-bubble">
-          <rect
-            x="142"
-            y="250"
-            width="176"
-            height="26"
-            fill="#ffffff"
-            stroke="rgba(3, 105, 161, 0.35)"
-            strokeWidth="1.1"
-            filter="url(#wf2-shadow)"
-          />
-          <circle cx="159" cy="263" r="6" fill="#16a34a" className="wf-v2-ready-dot" />
+        {/* === ORGANIC CURVED INK TRANSFER PATH + FOLDED +5 BOX SLIP === */}
+        <g>
           <path
-            d="M 156.4 263 l 1.8 1.8 l 3.5 -3.5"
+            d="M 184 96 C 216 26, 252 26, 282 94"
             fill="none"
-            stroke="#ffffff"
-            strokeWidth="1.4"
+            stroke="#0369a1"
+            strokeWidth="2"
+            strokeDasharray="5 5"
             strokeLinecap="round"
-            strokeLinejoin="round"
+            className="wf-v2-arc wf-v2-dash-flow"
           />
-          <text
-            x="172"
-            y="266.5"
-            fill="#0f172a"
-            fontFamily="var(--font-code)"
-            fontSize="9"
-            fontWeight="700"
-            letterSpacing="0.06em"
-          >
-            TAWARAN SIAP DISETUJUI
-          </text>
+          <polygon points="276,91 286,90 283,100" fill="#0369a1" />
+
+          {/* Tactile gliding order slip (+5 box) */}
+          <g className="wf-v2-glider" filter="url(#tp2-tag)">
+            <rect
+              x="203"
+              y="18"
+              width="58"
+              height="28"
+              rx="5"
+              fill="#0369a1"
+            />
+            <text
+              x="232"
+              y="35.5"
+              textAnchor="middle"
+              fill="#ffffff"
+              fontFamily="var(--font-head)"
+              fontSize="10"
+              fontWeight="700"
+            >
+              +5 box
+            </text>
+          </g>
         </g>
+
+        <text
+          x="230"
+          y="258"
+          textAnchor="middle"
+          fill="#475569"
+          fontFamily="var(--font-body)"
+          fontSize="9"
+          fontWeight="500"
+        >
+          Draf pindah 5 box disiapkan untuk disetujui pemilik
+        </text>
       </svg>
     </figure>
   )

@@ -110,7 +110,7 @@ export function PublicHeader() {
                 data-active={pathname === '/preview' ? 'true' : undefined}
                 className="nav-link-box"
               >
-                Tinjauan
+                Simulasi
               </Link>
             </div>
 
@@ -122,7 +122,7 @@ export function PublicHeader() {
                 className="nav-btn-wipe nav-btn-wipe-dark group inline-flex h-9 items-center justify-between gap-2.5 bg-ink px-3.5 text-[13px] font-medium tracking-[0.01em] text-white"
               >
                 <span className="relative z-10 whitespace-nowrap">
-                  Coba Akun Demo
+                  Daftar Akun
                 </span>
                 <ArrowRight
                   className="nav-btn-arrow relative z-10 size-3.5 shrink-0"
@@ -253,7 +253,7 @@ export function PublicHeader() {
                   }`}
                   style={{ '--sm-i': 3 } as CSSProperties}
                 >
-                  Tinjauan
+                  Simulasi
                 </span>
               </span>
             </Link>
@@ -266,7 +266,7 @@ export function PublicHeader() {
               onClick={() => setMenuOpen(false)}
               className="inline-flex h-11 items-center justify-center border border-hairline bg-subtle px-3 text-sm font-medium text-ink"
             >
-              Tinjauan
+              Lihat Simulasi
             </Link>
             <Link
               to="/login"
@@ -274,7 +274,7 @@ export function PublicHeader() {
               onClick={() => setMenuOpen(false)}
               className="inline-flex h-11 items-center justify-between gap-2 bg-ink px-3.5 text-sm font-medium text-white"
             >
-              <span>Coba Demo</span>
+              <span>Daftar Akun</span>
               <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden="true" />
             </Link>
           </div>
