@@ -76,6 +76,13 @@ impl FunctionCall {
     }
 }
 
+/// Tokens billed for one request; thinking counts as completion.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct TokenUsage {
+    pub prompt: u64,
+    pub completion: u64,
+}
+
 #[derive(Debug)]
 pub struct ModelTurn {
     /// Raw model content. Append it to `contents` unchanged: Gemini answers 400 when a
@@ -83,7 +90,7 @@ pub struct ModelTurn {
     pub content: Value,
     pub function_calls: Vec<FunctionCall>,
     pub text: String,
-    pub total_tokens: u64,
+    pub usage: TokenUsage,
 }
 
 impl GeminiClient {
@@ -96,27 +103,57 @@ impl GeminiClient {
         }
     }
 
-    /// Runs one model turn, retrying once on HTTP 429, 5xx, timeout, or a dropped connection.
+    /// Runs one agent model turn.
+    ///
+    /// Every request is retried once on HTTP 429, 5xx, timeout, or a dropped connection.
     pub async fn generate(
         &self,
         system_prompt: &str,
         contents: &[Value],
         function_declarations: &[Value],
     ) -> Result<ModelTurn, GeminiError> {
-        if self.api_key.trim().is_empty() {
-            return Err(GeminiError::MissingApiKey);
-        }
         let body = json!({
             "systemInstruction": { "parts": [{ "text": system_prompt }] },
             "contents": contents,
             "tools": [{ "functionDeclarations": function_declarations }],
         });
+        self.request(&body).await
+    }
 
-        match self.send(&body).await {
+    /// Reads one image and returns JSON that follows `schema`.
+    pub async fn extract_from_image(
+        &self,
+        instruction: &str,
+        mime_type: &str,
+        image_base64: &str,
+        schema: Value,
+    ) -> Result<(Value, TokenUsage), GeminiError> {
+        let body = json!({
+            "contents": [{ "role": "user", "parts": [
+                { "inlineData": { "mimeType": mime_type, "data": image_base64 } },
+                { "text": instruction }
+            ] }],
+            "generationConfig": {
+                "responseMimeType": "application/json",
+                "responseSchema": schema
+            }
+        });
+        let turn = self.request(&body).await?;
+        let value = serde_json::from_str(&turn.text).map_err(|_| GeminiError::EmptyResponse {
+            reason: "INVALID_JSON".to_string(),
+        })?;
+        Ok((value, turn.usage))
+    }
+
+    async fn request(&self, body: &Value) -> Result<ModelTurn, GeminiError> {
+        if self.api_key.trim().is_empty() {
+            return Err(GeminiError::MissingApiKey);
+        }
+        match self.send(body).await {
             Err(err) if err.is_transient() => {
                 tracing::warn!(error = %err, "Gemini transient error, retrying once");
                 tokio::time::sleep(RETRY_DELAY).await;
-                self.send(&body).await
+                self.send(body).await
             }
             result => result,
         }
@@ -179,13 +216,17 @@ fn parse_turn(payload: &Value) -> Result<ModelTurn, GeminiError> {
         .filter_map(|part| part["text"].as_str())
         .collect();
 
+    let usage = &payload["usageMetadata"];
+    let count = |key: &str| usage[key].as_u64().unwrap_or(0);
+
     Ok(ModelTurn {
         content: content.clone(),
         function_calls,
         text,
-        total_tokens: payload["usageMetadata"]["totalTokenCount"]
-            .as_u64()
-            .unwrap_or(0),
+        usage: TokenUsage {
+            prompt: count("promptTokenCount"),
+            completion: count("candidatesTokenCount") + count("thoughtsTokenCount"),
+        },
     })
 }
 
@@ -207,7 +248,7 @@ mod tests {
                 },
                 "finishReason": "STOP"
             }],
-            "usageMetadata": { "totalTokenCount": 78 }
+            "usageMetadata": { "promptTokenCount": 66, "candidatesTokenCount": 10, "thoughtsTokenCount": 2 }
         })
     }
 
@@ -239,7 +280,7 @@ mod tests {
         let turn = parse_turn(&call_payload()).unwrap();
         assert_eq!(turn.function_calls[0].name, "get_pending_chats");
         assert_eq!(turn.content["parts"][0]["thoughtSignature"], "sig");
-        assert_eq!(turn.total_tokens, 78);
+        assert_eq!(turn.usage, TokenUsage { prompt: 66, completion: 12 });
         let part = turn.function_calls[0].response_part(json!({ "chats": [] }));
         assert_eq!(part["functionResponse"]["id"], "call_1");
     }
@@ -318,7 +359,7 @@ mod tests {
         contents.push(json!({ "role": "user", "parts": [result] }));
         let second = client.generate(system, &contents, &tools).await.unwrap();
         println!("putaran 2: {}", second.text);
-        println!("token: {} + {}", first.total_tokens, second.total_tokens);
+        println!("token: {:?} + {:?}", first.usage, second.usage);
         assert!(!second.text.is_empty() || !second.function_calls.is_empty());
     }
 }

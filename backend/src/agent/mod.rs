@@ -4,6 +4,8 @@ mod gemini;
 #[allow(dead_code)]
 mod prompt;
 #[allow(dead_code)]
+mod read_tools;
+#[allow(dead_code)]
 mod tools;
 
 use axum::Router;
