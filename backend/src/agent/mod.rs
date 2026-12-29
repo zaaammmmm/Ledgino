@@ -1,3 +1,7 @@
+// Unused until the agent loop calls it.
+#[allow(dead_code)]
+mod gemini;
+
 use axum::Router;
 
 use crate::AppState;
