@@ -102,9 +102,12 @@ export function KitchenClayDiorama3D({
 
     const scene = new THREE.Scene()
 
-    // Isometric Orthographic Camera framed tightly so kitchen details stand out
-    const frustumSize = 4.65
+    // Isometric Orthographic Camera framed tightly; expands frustum on narrow mobile screens to avoid side cropping
+    const baseFrustum = 4.65
     const aspect = width / height
+    const getFrustum = (a: number) =>
+      a < 1.35 ? baseFrustum * (1.35 / Math.max(0.9, a)) : baseFrustum
+    const frustumSize = getFrustum(aspect)
     const camera = new THREE.OrthographicCamera(
       (-frustumSize * aspect) / 2,
       (frustumSize * aspect) / 2,
@@ -463,12 +466,13 @@ export function KitchenClayDiorama3D({
       const entry = entries[0]
       if (!entry) return
       const w = Math.max(220, entry.contentRect.width)
-      const h = Math.max(220, entry.contentRect.height)
+      const h = Math.max(200, entry.contentRect.height)
       const nextAspect = w / h
-      camera.left = (-frustumSize * nextAspect) / 2
-      camera.right = (frustumSize * nextAspect) / 2
-      camera.top = frustumSize / 2
-      camera.bottom = -frustumSize / 2
+      const nextFrustum = getFrustum(nextAspect)
+      camera.left = (-nextFrustum * nextAspect) / 2
+      camera.right = (nextFrustum * nextAspect) / 2
+      camera.top = nextFrustum / 2
+      camera.bottom = -nextFrustum / 2
       camera.updateProjectionMatrix()
       renderer.setSize(w, h)
     })
@@ -488,7 +492,7 @@ export function KitchenClayDiorama3D({
     <div
       ref={mountRef}
       aria-hidden="true"
-      className="h-[280px] sm:h-[330px] w-full select-none pointer-events-none"
+      className="h-[220px] sm:h-[280px] lg:h-[330px] w-full select-none pointer-events-none"
     />
   )
 }

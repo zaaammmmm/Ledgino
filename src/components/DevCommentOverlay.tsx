@@ -310,10 +310,10 @@ export function DevCommentOverlay() {
         </div>
       )}
 
-      {/* Floating Control Toolbar (Bottom Right) */}
+      {/* Floating Control Toolbar (Top-Right below header on mobile/tablet so bottom navbar is 100% clear; Bottom-Right on desktop) */}
       <div
         data-surface="dark"
-        className="fixed bottom-5 right-5 z-[9999] flex items-center gap-2 rounded-full border border-white/15 bg-night p-1.5 text-white shadow-[0_18px_40px_rgba(15,23,42,0.28)]"
+        className="fixed top-[calc(4.25rem+env(safe-area-inset-top,0px))] right-3 z-[9999] flex items-center gap-1.5 rounded-full border border-white/15 bg-night/95 p-1 text-white backdrop-blur-md shadow-[0_12px_28px_rgba(15,23,42,0.24)] lg:top-auto lg:bottom-5 lg:right-5 lg:gap-2 lg:p-1.5"
       >
         <button
           type="button"
@@ -322,14 +322,17 @@ export function DevCommentOverlay() {
             setDraftPin(null)
             setHoverRect(null)
           }}
-          className={`inline-flex min-h-10 items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+          className={`t-press inline-flex min-h-10 items-center gap-2 rounded-full px-3.5 sm:px-4 py-2 text-xs font-semibold ${
             active
               ? 'bg-accent text-white'
               : 'bg-white/10 text-white hover:bg-white/20'
           }`}
         >
-          <MessageSquarePlus className="size-4" strokeWidth={1.8} />
-          <span>{active ? 'Mode Komen Aktif (Klik Layar)' : 'Mode Komen'}</span>
+          <MessageSquarePlus className="size-4 shrink-0" strokeWidth={1.8} />
+          <span className="sm:hidden">{active ? 'Aktif' : 'Komen'}</span>
+          <span className="hidden sm:inline">
+            {active ? 'Mode Komen Aktif (Klik Layar)' : 'Mode Komen'}
+          </span>
         </button>
 
         {pins.length > 0 && (

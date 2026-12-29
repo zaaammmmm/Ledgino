@@ -1,5 +1,11 @@
 import { useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
+import {
+  ChefHat,
+  FileWarning,
+  History,
+  MessageSquareCheck,
+} from 'lucide-react'
 import type {
   ExecutedOrderAudit,
   IncomingChatSummary,
@@ -9,6 +15,7 @@ import { AuditLogTab } from './AuditLogTab'
 import { IascPdfTab } from './IascPdfTab'
 import { KitchenTicketsTab } from './KitchenTicketsTab'
 import { OutboxLogTab } from './OutboxLogTab'
+import { OriginSelect } from '../ui/OriginSelect'
 
 export type OutputTabId = 'tickets' | 'outbox' | 'iasc' | 'audit'
 const TAB_ORDER: OutputTabId[] = ['tickets', 'outbox', 'iasc', 'audit']
@@ -52,12 +59,50 @@ export function OutputTabsPanel({
     [auditLogs],
   )
 
-  const tabs: Array<{ id: OutputTabId; label: string; count: number }> = [
-    { id: 'tickets', label: 'Tiket Masak', count: tickets.length },
-    { id: 'outbox', label: 'Pesan Terkirim', count: auditLogs.length },
-    { id: 'iasc', label: 'Bukti PDF', count: iascReadyCount },
-    { id: 'audit', label: 'Riwayat', count: auditLogs.length },
+  const tabs: Array<{
+    id: OutputTabId
+    label: string
+    count: number
+    icon: typeof ChefHat
+    dotClass: string
+    iconChipClass: string
+  }> = [
+    {
+      id: 'tickets',
+      label: 'Tiket Masak',
+      count: tickets.length,
+      icon: ChefHat,
+      dotClass: 'bg-wait',
+      iconChipClass: 'border-wait-border bg-wait-bg text-wait',
+    },
+    {
+      id: 'outbox',
+      label: 'Pesan Terkirim',
+      count: auditLogs.length,
+      icon: MessageSquareCheck,
+      dotClass: 'bg-accent',
+      iconChipClass: 'border-accent/25 bg-accent-soft text-accent',
+    },
+    {
+      id: 'iasc',
+      label: 'Bukti PDF',
+      count: iascReadyCount,
+      icon: FileWarning,
+      dotClass: 'bg-risk',
+      iconChipClass: 'border-risk-border bg-risk-bg text-risk',
+    },
+    {
+      id: 'audit',
+      label: 'Jejak Putusan',
+      count: auditLogs.length,
+      icon: History,
+      dotClass: 'bg-safe',
+      iconChipClass: 'border-safe-border bg-safe-bg text-safe',
+    },
   ]
+
+  const currentTabMeta = tabs.find((t) => t.id === activeTab) ?? tabs[0]
+  const CurrentIcon = currentTabMeta.icon
 
   function handleTabKeyDown(
     event: KeyboardEvent<HTMLButtonElement>,
@@ -85,12 +130,47 @@ export function OutputTabsPanel({
   return (
     <section
       aria-label="Tab Luaran Operasional"
-      className="rounded-[22px] border border-hairline bg-surface overflow-hidden text-left"
+      className="rounded-[20px] sm:rounded-[22px] border border-hairline bg-surface text-left"
     >
+      {/* Mobile Header + Origin-Anchored Category Menu (< 640px: Zero Horizontal Scroll) */}
+      <div className="flex items-center justify-between gap-2 border-b border-hairline p-4 sm:hidden">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span
+            aria-hidden="true"
+            className={`flex size-9 shrink-0 items-center justify-center rounded-[10px] border ${currentTabMeta.iconChipClass}`}
+          >
+            <CurrentIcon className="size-4" strokeWidth={2} />
+          </span>
+          <div className="min-w-0">
+            <h2 className="truncate text-sm font-bold text-ink">
+              {currentTabMeta.label}
+            </h2>
+            <p className="text-[11px] font-medium text-ink-muted tabular-nums">
+              {currentTabMeta.count} data tercatat
+            </p>
+          </div>
+        </div>
+
+        <OriginSelect
+          ariaLabel="Pilih kategori laporan"
+          value={activeTab}
+          onChange={setActiveTab}
+          align="right"
+          className="shrink-0"
+          options={tabs.map((tab) => ({
+            value: tab.id,
+            label: tab.label,
+            count: tab.count,
+            dotClass: tab.dotClass,
+          }))}
+        />
+      </div>
+
+      {/* Tablet & Desktop 4-Column Equal Segmented Bar (sm+: Zero Overflow Scroll) */}
       <div
         role="tablist"
         aria-label="Kategori Laporan"
-        className="flex items-center gap-5 sm:gap-7 overflow-x-auto border-b border-hairline px-5 pt-4 sm:px-6"
+        className="hidden sm:grid grid-cols-4 border-b border-hairline rounded-t-[22px] bg-canvas/55 p-1.5 gap-1.5"
       >
         {tabs.map((tab, index) => {
           const isActive = activeTab === tab.id
@@ -108,28 +188,26 @@ export function OutputTabsPanel({
               id={`output-tab-${tab.id}`}
               onClick={() => setActiveTab(tab.id)}
               onKeyDown={(e) => handleTabKeyDown(e, index)}
-              className={`relative inline-flex min-h-11 shrink-0 items-center gap-2 pb-3.5 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
-                isActive ? 'text-ink' : 'text-ink-muted hover:text-ink'
+              className={`t-press inline-flex min-h-11 items-center justify-center gap-2 rounded-[14px] px-3 text-xs md:text-sm font-semibold whitespace-nowrap ${
+                isActive
+                  ? 'bg-surface text-ink shadow-[0_2px_8px_rgba(15,23,42,0.08)] border border-hairline'
+                  : 'text-ink-muted hover:text-ink hover:bg-surface/60 border border-transparent'
               }`}
             >
-              <span>{tab.label}</span>
+              <span
+                className={`size-2 shrink-0 rounded-full ${tab.dotClass}`}
+                aria-hidden="true"
+              />
+              <span className="truncate">{tab.label}</span>
               <span
                 className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
-                  tab.id === 'iasc' && tab.count > 0
-                    ? 'bg-risk-bg text-risk'
-                    : isActive
-                      ? 'bg-ink text-white'
-                      : 'bg-canvas text-ink-muted'
+                  isActive
+                    ? 'bg-ink text-white'
+                    : 'bg-surface text-ink-muted border border-hairline'
                 }`}
               >
                 {tab.count}
               </span>
-              {isActive && (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-accent"
-                />
-              )}
             </button>
           )
         })}
@@ -140,7 +218,7 @@ export function OutputTabsPanel({
         role="tabpanel"
         id={`output-tabpanel-${activeTab}`}
         aria-labelledby={`output-tab-${activeTab}`}
-        className="animate-page-enter p-5 sm:p-6"
+        className="t-panel-swap p-4 sm:p-6"
       >
         {activeTab === 'tickets' && <KitchenTicketsTab tickets={tickets} />}
         {activeTab === 'outbox' && (

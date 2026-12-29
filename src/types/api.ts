@@ -1,4 +1,4 @@
-﻿// Shared API contract for Ledgino (17 endpoints).
+// Shared API contract for Ledgino (17 endpoints).
 // Source of truth: plan/PRD.md (Chapters 4-9). Locked on 25 Dec 2026 [M1].
 
 export type UUID = string;
@@ -116,6 +116,7 @@ export interface KitchenStock {
   id: UUID;
   sku_code: string;
   menu_name: string;
+  category?: string;
   po_slot: string;
   unit_price_idr: number;
   quota_total: number;

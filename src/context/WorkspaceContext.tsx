@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { clearJudgeCode, getJudgeCode, setJudgeCode } from '../lib/auth'
 import { ApiError, apiFetch } from '../lib/http'
@@ -30,6 +30,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const [selectedScenario, setSelectedScenarioState] =
     useState<ScenarioTag>('SCENARIO_A')
+  const selectedScenarioRef = useRef<ScenarioTag>('SCENARIO_A')
   const [goalPrompt, setGoalPrompt] = useState<string>(
     DEFAULT_SCENARIO_PROMPTS.SCENARIO_A,
   )
@@ -60,6 +61,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const setSelectedScenario = useCallback((scenario: ScenarioTag) => {
+    selectedScenarioRef.current = scenario
     setSelectedScenarioState(scenario)
     setGoalPrompt(DEFAULT_SCENARIO_PROMPTS[scenario])
   }, [])
@@ -91,11 +93,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           setSelectedScenarioState(data.active_scenario)
         }
       })
-      .catch((err: unknown) => {
+      .catch(async (err: unknown) => {
         if (cancelled) return
         if (import.meta.env.DEV) {
+          // Brief 280ms settle in dev mock fallback so section skeletons never flash abruptly
+          await new Promise((resolve) => window.setTimeout(resolve, 280))
+          if (cancelled) return
           setIsMockMode(true)
-          setWorkspace(getMockWorkspace('SCENARIO_A'))
+          setWorkspace(getMockWorkspace(selectedScenarioRef.current))
           setErrorMessage(null)
           return
         }
@@ -145,7 +150,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         })
         setActionMessage({
           type: 'success',
-          text: 'Pengecekan pesanan dan mutasi bank dimulai. Pantau progres di bawah.',
+          text: 'Pengecekan pesanan dan mutasi e-wallet dimulai. Pantau progres di bawah.',
         })
         refreshWorkspace()
       } catch (err: unknown) {

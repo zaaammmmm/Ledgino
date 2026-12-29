@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { CSSProperties } from 'react'
 import {
   ChefHat,
   FileWarning,
@@ -9,6 +10,8 @@ import {
   OutputTabsPanel,
   type OutputTabId,
 } from '../components/OutputTabsPanel/OutputTabsPanel'
+import { CountUpNumber } from '../components/ui/CountUpNumber'
+import { ReportsSkeleton } from '../components/ui/SectionSkeletons'
 import { useWorkspace } from '../context/workspace-context'
 
 export function ReportsPage() {
@@ -48,70 +51,99 @@ export function ReportsPage() {
   const summaryCards: Array<{
     tab: OutputTabId
     title: string
-    value: string
+    count: number
+    unit: string
     sub: string
     icon: typeof ChefHat
-    alert?: boolean
+    badgeClass: string
+    activeBorderClass: string
+    activeBgClass: string
+    valueClass: string
   }> = [
     {
       tab: 'tickets',
-      title: 'Tiket Siap Masak',
-      value: `${tickets.length} tiket`,
-      sub: `${stats.totalBoxes} total box masuk dapur`,
+      title: 'Tiket Masak',
+      count: tickets.length,
+      unit: 'tiket',
+      sub: `${stats.totalBoxes} box masuk dapur`,
       icon: ChefHat,
+      badgeClass: 'border-wait-border bg-wait-bg text-wait',
+      activeBorderClass: 'border-wait',
+      activeBgClass: 'bg-wait-bg/45',
+      valueClass: 'text-ink',
     },
     {
       tab: 'outbox',
       title: 'Pesan Terkirim',
-      value: `${auditLogs.length} pesan`,
+      count: auditLogs.length,
+      unit: 'pesan',
       sub:
         stats.failedOutbox > 0
-          ? `${stats.failedOutbox} gagal kirim · perlu ulang`
-          : 'Semua balasan tercatat rapi',
+          ? `${stats.failedOutbox} gagal kirim`
+          : 'Semua balasan tercatat',
       icon: MessageSquareCheck,
-      alert: stats.failedOutbox > 0,
+      badgeClass:
+        stats.failedOutbox > 0
+          ? 'border-risk-border bg-risk-bg text-risk'
+          : 'border-accent/25 bg-accent-soft text-accent',
+      activeBorderClass:
+        stats.failedOutbox > 0 ? 'border-risk' : 'border-accent',
+      activeBgClass:
+        stats.failedOutbox > 0 ? 'bg-risk-bg/50' : 'bg-accent-soft/35',
+      valueClass: stats.failedOutbox > 0 ? 'text-risk' : 'text-ink',
     },
     {
       tab: 'iasc',
-      title: 'Bukti PDF Siap Lapor',
-      value: `${stats.iascReady} berkas`,
+      title: 'Bukti PDF',
+      count: stats.iascReady,
+      unit: 'berkas',
       sub:
-        stats.iascReady > 0
-          ? 'Siap diunduh untuk pelaporan'
-          : 'Belum ada laporan penipuan',
+        stats.iascReady > 0 ? 'Siap diunduh' : 'Belum ada laporan',
       icon: FileWarning,
-      alert: stats.iascReady > 0,
+      badgeClass: 'border-risk-border bg-risk-bg text-risk',
+      activeBorderClass: 'border-risk',
+      activeBgClass: 'bg-risk-bg/50',
+      valueClass: stats.iascReady > 0 ? 'text-risk' : 'text-ink',
     },
     {
       tab: 'audit',
-      title: 'Jejak Keputusan',
-      value: `${auditLogs.length} riwayat`,
+      title: 'Jejak Putusan',
+      count: auditLogs.length,
+      unit: 'riwayat',
       sub:
         stats.editedByHuman > 0
-          ? `${stats.editedByHuman} disesuaikan pemilik`
-          : 'Semua tercatat transparan',
+          ? `${stats.editedByHuman} diubah pemilik`
+          : 'Tercatat transparan',
       icon: History,
+      badgeClass: 'border-safe-border bg-safe-bg text-safe',
+      activeBorderClass: 'border-safe',
+      activeBgClass: 'bg-safe-bg/45',
+      valueClass: 'text-ink',
     },
   ]
 
   return (
-    <div className="space-y-6 text-left">
+    <div className="space-y-4 lg:space-y-6 text-left">
       {/* 1. Page Header */}
-      <header className="space-y-1.5 border-b border-hairline pb-6">
-        <h1 className="font-sans text-[clamp(1.85rem,3.4vw,2.65rem)] font-bold leading-[1.06] tracking-[-0.03em] text-ink text-balance">
+      <header className="space-y-1 border-b border-hairline pb-4 lg:pb-6">
+        <h1 className="font-sans text-[clamp(1.65rem,3.4vw,2.65rem)] font-bold leading-[1.08] tracking-[-0.03em] text-ink text-balance">
           Rekap Dapur &amp; Berkas Bukti.
         </h1>
-        <p className="max-w-[54ch] text-sm sm:text-base font-medium text-ink-muted leading-relaxed">
-          Ketuk salah satu ringkasan di bawah untuk membuka bon masak, pesan terkirim, atau unduh bukti PDF.
+        <p className="max-w-[54ch] text-xs sm:text-base font-medium text-ink-muted leading-relaxed">
+          Ketuk salah satu kartu berwarna di bawah untuk membuka bon masak, pesan terkirim, atau unduh bukti PDF.
         </p>
       </header>
 
-      {/* 2. Tactile Clickable Summary Jump Strip */}
+      {isLoading ? (
+        <ReportsSkeleton />
+      ) : (
+        <>
+      {/* 2. Distinct Color-Coded Section Cards (2x2 thumb grid on mobile, 4-col on desktop) */}
       <section
         aria-label="Ringkasan Cepat Rekap"
-        className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4"
       >
-        {summaryCards.map((card) => {
+        {summaryCards.map((card, idx) => {
           const Icon = card.icon
           const isSelected = activeTab === card.tab
           return (
@@ -119,46 +151,40 @@ export function ReportsPage() {
               key={card.tab}
               type="button"
               onClick={() => setActiveTab(card.tab)}
-              className={`flex flex-col justify-between gap-3 rounded-[20px] border p-5 text-left transition-all active:translate-y-[1px] ${
-                card.alert
-                  ? isSelected
-                    ? 'border-risk bg-risk-bg shadow-[0_3px_0_rgba(150,56,62,0.2)]'
-                    : 'border-risk-border bg-risk-bg/70 hover:border-risk'
-                  : isSelected
-                    ? 'border-ink bg-surface shadow-[0_3px_0_rgba(15,23,42,0.14)]'
-                    : 'border-hairline bg-surface hover:border-ink/35'
+              style={{ '--stagger-i': idx } as CSSProperties}
+              className={`t-stagger-item t-press flex flex-col justify-between gap-3 rounded-[18px] sm:rounded-[20px] border p-4 text-left ${
+                isSelected
+                  ? `${card.activeBorderClass} ${card.activeBgClass} shadow-[0_3px_0_rgba(15,23,42,0.1)]`
+                  : 'border-hairline bg-surface hover:border-ink/30'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <span
-                  className={`text-xs font-semibold ${
-                    card.alert ? 'text-risk' : 'text-ink-muted'
-                  }`}
-                >
-                  {card.title}
-                </span>
-                <Icon
-                  className={`size-4 shrink-0 ${
-                    card.alert
-                      ? 'text-risk'
-                      : isSelected
-                        ? 'text-accent'
-                        : 'text-ink-muted'
-                  }`}
-                  strokeWidth={1.85}
                   aria-hidden="true"
-                />
+                  className={`flex size-9 shrink-0 items-center justify-center rounded-[12px] border ${card.badgeClass}`}
+                >
+                  <Icon className="size-4" strokeWidth={2} />
+                </span>
+                {isSelected && (
+                  <span className="rounded-full bg-ink px-2 py-0.5 text-[10px] font-bold text-white">
+                    Aktif
+                  </span>
+                )}
               </div>
 
-              <div>
+              <div className="space-y-0.5">
+                <span className="block truncate text-xs font-bold text-ink">
+                  {card.title}
+                </span>
                 <p
-                  className={`font-sans text-2xl font-bold tracking-[-0.02em] tabular-nums ${
-                    card.alert ? 'text-risk' : 'text-ink'
-                  }`}
+                  className={`font-sans text-xl sm:text-2xl font-bold leading-tight tracking-[-0.02em] tabular-nums ${card.valueClass}`}
                 >
-                  {card.value}
+                  <CountUpNumber value={card.count} />{' '}
+                  <span className="text-xs sm:text-sm font-semibold text-ink-muted">
+                    {card.unit}
+                  </span>
                 </p>
-                <p className="mt-0.5 text-xs font-medium text-ink-muted">
+                <p className="truncate text-[11px] font-medium text-ink-muted">
                   {card.sub}
                 </p>
               </div>
@@ -166,15 +192,6 @@ export function ReportsPage() {
           )
         })}
       </section>
-
-      {isLoading && !workspace && (
-        <div
-          aria-live="polite"
-          className="rounded-[18px] border border-hairline bg-surface px-5 py-4 text-sm text-ink-muted"
-        >
-          Memuat rekap dapur...
-        </div>
-      )}
 
       {errorMessage && (
         <div
@@ -201,6 +218,8 @@ export function ReportsPage() {
         onTabChange={setActiveTab}
         onRefreshWorkspace={refreshWorkspace}
       />
+        </>
+      )}
     </div>
   )
 }
