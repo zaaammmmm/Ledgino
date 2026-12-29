@@ -1,6 +1,10 @@
 // Unused until the agent loop calls it.
 #[allow(dead_code)]
 mod gemini;
+#[allow(dead_code)]
+mod prompt;
+#[allow(dead_code)]
+mod tools;
 
 use axum::Router;
 
