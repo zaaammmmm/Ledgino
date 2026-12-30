@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { isAuthenticated } from '@/lib/auth'
+import { isOnboardingPending } from '@/lib/umkmProfile'
 import { AuthVisualPanel, type AuthVisualMode } from './AuthVisualPanel'
 import { LoginForm } from './LoginForm'
 import { RegisterForm } from './RegisterForm'
@@ -80,7 +81,7 @@ export function LoginPage() {
   }, [isRegister])
 
   if (isAuthenticated()) {
-    return <Navigate to="/dashboard" replace />
+    return <Navigate to={isOnboardingPending() ? '/onboarding' : '/dashboard'} replace />
   }
 
   function handleModeChange(nextMode: AuthVisualMode) {

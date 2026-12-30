@@ -37,8 +37,32 @@ export const EWALLET_PROVIDERS: EwalletProvider[] = [
 ]
 
 export const PROFILE_STORAGE_KEY = 'ledgino_umkm_profile_v1'
+export const ONBOARDING_PENDING_KEY = 'ledgino_onboarding_pending_v1'
 export const UMKM_PROFILE_UPDATED_EVENT = 'ledgino:umkm-profile-updated'
-export const OPEN_UMKM_SETUP_EVENT = 'ledgino:open-umkm-setup'
+
+export function markOnboardingPending(): void {
+  try {
+    sessionStorage.setItem(ONBOARDING_PENDING_KEY, '1')
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function clearOnboardingPending(): void {
+  try {
+    sessionStorage.removeItem(ONBOARDING_PENDING_KEY)
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function isOnboardingPending(): boolean {
+  try {
+    return sessionStorage.getItem(ONBOARDING_PENDING_KEY) === '1'
+  } catch {
+    return false
+  }
+}
 
 export const DEFAULT_UMKM_PROFILE: UmkmSetupProfile = {
   businessName: 'Dapur Kebuli Ibu Sari',

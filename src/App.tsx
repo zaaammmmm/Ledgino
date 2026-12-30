@@ -14,6 +14,7 @@ import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { AppShell } from '@/features/dashboard/layout/AppShell'
 import { LandingPage } from '@/features/landing/LandingPage'
 import { TermsPage } from '@/features/legal/TermsPage'
+import { OnboardingPage } from '@/features/onboarding/OnboardingPage'
 import { OrdersPage } from '@/features/orders/OrdersPage'
 import { PreviewPage } from '@/features/preview/PreviewPage'
 import { ProfilePage } from '@/features/profile/ProfilePage'
@@ -38,6 +39,7 @@ function AppRoutes() {
       <Route path="/preview" element={<PreviewPage />} />
 
       <Route element={<ProtectedRoute />}>
+        <Route path="/onboarding" element={<OnboardingPage />} />
         <Route element={<AppShell />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/pesanan" element={<OrdersPage />} />

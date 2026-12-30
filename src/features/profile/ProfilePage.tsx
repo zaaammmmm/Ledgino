@@ -7,7 +7,6 @@ import { clearToken } from '@/lib/auth'
 import {
   DEFAULT_UMKM_PROFILE,
   loadUmkmProfile,
-  OPEN_UMKM_SETUP_EVENT,
   saveUmkmProfile,
   UMKM_PROFILE_UPDATED_EVENT,
   type UmkmSetupProfile,
@@ -113,9 +112,7 @@ export function ProfilePage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() =>
-              window.dispatchEvent(new Event(OPEN_UMKM_SETUP_EVENT))
-            }
+            onClick={() => navigate('/onboarding')}
             className="t-press inline-flex min-h-12 flex-1 sm:flex-none items-center justify-center gap-2 rounded-full border border-hairline bg-surface px-5 text-xs sm:text-sm font-semibold text-ink hover:border-ink whitespace-nowrap"
           >
             <Store

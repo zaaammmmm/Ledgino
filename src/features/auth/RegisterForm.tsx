@@ -3,6 +3,7 @@ import type { FormEvent, RefObject } from 'react'
 import { ArrowRight, Mail, User } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { markAccountCreated, setToken } from '@/lib/auth'
+import { markOnboardingPending } from '@/lib/umkmProfile'
 import { BrandMark } from '@/components/BrandMark'
 import { PasswordInputField } from './PasswordInputField'
 import { PasswordStrengthMeter } from './PasswordStrengthMeter'
@@ -60,11 +61,12 @@ export function RegisterForm({
       return
     }
 
-    // Local signup until backend POST /api/auth/register exists; launches 4-step UMKM setup wizard
+    // Local signup until backend POST /api/auth/register exists; routes to dedicated 4-step onboarding page
     markAccountCreated()
+    markOnboardingPending()
     setToken('local-owner-session')
     setIsSubmitting(false)
-    navigate('/dashboard?setup=1', { replace: true })
+    navigate('/onboarding', { replace: true })
   }
 
   return (

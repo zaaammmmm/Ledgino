@@ -3,6 +3,7 @@ import type { FormEvent, RefObject } from 'react'
 import { ArrowRight, Mail } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { isAuthGuardBypassed, markAccountCreated, setToken } from '@/lib/auth'
+import { clearOnboardingPending } from '@/lib/umkmProfile'
 import { ApiError, apiFetch } from '@/lib/http'
 import type { LoginRequest, LoginResponse } from '@/types/api'
 import { BrandMark } from '@/components/BrandMark'
@@ -60,6 +61,7 @@ export function LoginForm({
         body: JSON.stringify(payload),
       })
       if (rememberAccount) markAccountCreated()
+      clearOnboardingPending()
       setToken(data.token, data.expires_at)
       const target = fromPath && fromPath !== '/login' ? fromPath : '/dashboard'
       navigate(target, { replace: true })
@@ -72,6 +74,7 @@ export function LoginForm({
         onError(err.message)
       } else if (isAuthGuardBypassed()) {
         if (rememberAccount) markAccountCreated()
+        clearOnboardingPending()
         setToken('offline-demo-session')
         const target =
           fromPath && fromPath !== '/login' ? fromPath : '/dashboard'

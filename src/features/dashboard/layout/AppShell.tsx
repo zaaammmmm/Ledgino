@@ -1,26 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
 import { HelpCircle, RefreshCw } from 'lucide-react'
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { WorkspaceProvider } from '@/context/WorkspaceContext'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { usePullToRefresh } from '@/hooks/dashboard/usePullToRefresh'
 import {
   DEFAULT_UMKM_PROFILE,
-  hasSavedUmkmProfile,
+  isOnboardingPending,
   loadUmkmProfile,
-  OPEN_UMKM_SETUP_EVENT,
-  saveUmkmProfile,
   UMKM_PROFILE_UPDATED_EVENT,
   type UmkmSetupProfile,
 } from '@/lib/umkmProfile'
 import { BrandMark } from '@/components/BrandMark'
 import { OnboardingTourModal } from '@/features/dashboard/onboarding/OnboardingTourModal'
-import { UmkmSetupModal } from '@/features/dashboard/onboarding/UmkmSetupModal'
 import { DesktopNavRail, MobileBottomDock } from './AppNavBars'
 import { NotificationBell } from './NotificationBell'
 
 function AppShellInner() {
-  const { pathname, search } = useLocation()
+  const { pathname } = useLocation()
   const navigate = useNavigate()
   const navigateToTourRoute = useCallback(
     (route: string) => {
@@ -33,11 +30,6 @@ function AppShellInner() {
   const [umkmProfile, setUmkmProfile] = useState<UmkmSetupProfile | null>(() =>
     loadUmkmProfile(),
   )
-  const [showUmkmSetup, setShowUmkmSetup] = useState<boolean>(
-    () =>
-      !hasSavedUmkmProfile() ||
-      new URLSearchParams(search).get('setup') === '1',
-  )
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
     try {
       return localStorage.getItem('ledgino_coachmark_seen_v1') !== '1'
@@ -46,20 +38,15 @@ function AppShellInner() {
     }
   })
 
-  // Sync header profile live on save & support opening the first-login wizard on demand
+  // Sync header profile live when updated from /onboarding or /profil
   useEffect(() => {
     const onProfileUpdated = (e: Event) => {
       const detail = (e as CustomEvent<UmkmSetupProfile>).detail
       setUmkmProfile(detail ?? loadUmkmProfile())
     }
-    const onOpenSetup = () => {
-      setShowUmkmSetup(true)
-    }
     window.addEventListener(UMKM_PROFILE_UPDATED_EVENT, onProfileUpdated)
-    window.addEventListener(OPEN_UMKM_SETUP_EVENT, onOpenSetup)
     return () => {
       window.removeEventListener(UMKM_PROFILE_UPDATED_EVENT, onProfileUpdated)
-      window.removeEventListener(OPEN_UMKM_SETUP_EVENT, onOpenSetup)
     }
   }, [])
 
@@ -70,6 +57,11 @@ function AppShellInner() {
     pullReady,
     showPullIndicator,
   } = usePullToRefresh(refreshWorkspace)
+
+  // Newly registered users must finish /onboarding before accessing dashboard
+  if (isOnboardingPending()) {
+    return <Navigate to="/onboarding" replace />
+  }
 
   const pendingCount =
     workspace?.pending_approvals.filter((p) => p.approval_status === 'PENDING')
@@ -228,39 +220,9 @@ function AppShellInner() {
         highRiskCount={highRiskCount}
       />
 
-      {/* Post-Login First-Time Step-by-Step UMKM Wizard */}
-      <UmkmSetupModal
-        key={showUmkmSetup ? 'setup-open' : 'setup-closed'}
-        open={showUmkmSetup}
-        initialProfile={umkmProfile}
-        onSave={(profile) => {
-          setUmkmProfile(profile)
-          setShowUmkmSetup(false)
-          if (
-            pathname !== '/dashboard' ||
-            new URLSearchParams(search).get('setup') === '1'
-          ) {
-            navigate('/dashboard', { replace: true })
-          }
-          setShowOnboarding(true)
-        }}
-        onSkip={() => {
-          if (!hasSavedUmkmProfile()) {
-            saveUmkmProfile(DEFAULT_UMKM_PROFILE)
-          }
-          if (!umkmProfile) {
-            setUmkmProfile(DEFAULT_UMKM_PROFILE)
-          }
-          setShowUmkmSetup(false)
-          if (new URLSearchParams(search).get('setup') === '1') {
-            navigate(pathname, { replace: true })
-          }
-        }}
-      />
-
-      {/* First-Login Static Cross-Page Coachmark Tour */}
+      {/* Dashboard Cross-Page Coachmark Tour */}
       <OnboardingTourModal
-        open={!showUmkmSetup && showOnboarding && !isLoading}
+        open={showOnboarding && !isLoading}
         currentPath={pathname}
         onNavigate={navigateToTourRoute}
         onClose={() => setShowOnboarding(false)}
