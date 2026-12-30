@@ -4,8 +4,10 @@ import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-d
 import { WorkspaceProvider } from '@/context/WorkspaceContext'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { usePullToRefresh } from '@/hooks/dashboard/usePullToRefresh'
+import { isAuthenticated } from '@/lib/auth'
 import {
   DEFAULT_UMKM_PROFILE,
+  fetchUmkmProfileFromApi,
   isOnboardingPending,
   loadUmkmProfile,
   UMKM_PROFILE_UPDATED_EVENT,
@@ -38,13 +40,16 @@ function AppShellInner() {
     }
   })
 
-  // Sync header profile live when updated from /onboarding or /profil
+  // Sync header profile live when updated from /onboarding, /profil, or backend GET /api/profile
   useEffect(() => {
     const onProfileUpdated = (e: Event) => {
       const detail = (e as CustomEvent<UmkmSetupProfile>).detail
       setUmkmProfile(detail ?? loadUmkmProfile())
     }
     window.addEventListener(UMKM_PROFILE_UPDATED_EVENT, onProfileUpdated)
+    if (!isOnboardingPending() && isAuthenticated()) {
+      void fetchUmkmProfileFromApi()
+    }
     return () => {
       window.removeEventListener(UMKM_PROFILE_UPDATED_EVENT, onProfileUpdated)
     }

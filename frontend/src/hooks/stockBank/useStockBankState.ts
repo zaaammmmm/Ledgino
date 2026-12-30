@@ -161,8 +161,8 @@ export function useStockBankState(
     )
   }, [selectedDayKey, activeDateInputValue, scheduleContainerRef])
 
-  function handleCreateStock(newStock: KitchenStock, feedback: string) {
-    addStock(newStock)
+  async function handleCreateStock(newStock: KitchenStock, feedback: string) {
+    await addStock(newStock)
     setShowAddStock(false)
     setSelectedCategory('ALL')
     setStockFeedback(feedback)
