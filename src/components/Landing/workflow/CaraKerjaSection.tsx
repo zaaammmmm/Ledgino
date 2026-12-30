@@ -26,7 +26,7 @@ export function CaraKerjaSection() {
       id="cara-kerja"
       ref={sectionRef}
       aria-labelledby="workbench-heading"
-      className="border-t border-hairline bg-surface py-16 lg:py-24"
+      className="bg-canvas py-12 lg:py-20"
     >
       <div className="mx-auto max-w-[1440px] space-y-12 px-4 sm:px-6 lg:space-y-16 lg:px-8">
         <header
@@ -39,7 +39,7 @@ export function CaraKerjaSection() {
             </div>
             <h2
               id="workbench-heading"
-              className="font-display text-[clamp(1.85rem,3.4vw,2.75rem)] font-medium leading-[1.1] tracking-[-0.03em] text-ink"
+              className="font-display text-[clamp(1.85rem,3.4vw,2.75rem)] font-bold leading-[1.1] tracking-[-0.03em] text-ink"
             >
               <SplitText text="Lihat cara Ledgino menyaring" />{' '}
               <span
@@ -93,7 +93,7 @@ export function CaraKerjaSection() {
                     nodeRefs.current[idx] = el
                   }}
                   data-lit="false"
-                  className="pointer-events-none absolute top-1/2 left-1/2 z-10 hidden size-3 -translate-x-1/2 -translate-y-1/2 border border-hairline bg-surface transition-colors duration-300 data-[lit=true]:border-accent data-[lit=true]:bg-accent lg:block"
+                  className="pointer-events-none absolute top-1/2 left-1/2 z-10 hidden size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-hairline bg-surface ring-4 ring-canvas transition-colors duration-300 data-[lit=true]:border-accent data-[lit=true]:bg-accent lg:block"
                 />
 
                 <div
@@ -105,7 +105,9 @@ export function CaraKerjaSection() {
                       : 'lg:order-2 lg:col-span-6 lg:col-start-7 lg:pl-6'
                   }`}
                 >
-                  {renderVisual(scenario.id)}
+                  <div className="rounded-[22px] border border-hairline bg-surface p-4 sm:p-6">
+                    {renderVisual(scenario.id)}
+                  </div>
                 </div>
 
                 <div
@@ -125,7 +127,7 @@ export function CaraKerjaSection() {
 
                   <h3
                     data-wf-copy
-                    className="font-display text-2xl font-medium leading-[1.15] tracking-[-0.025em] text-ink sm:text-[2rem]"
+                    className="font-display text-2xl font-bold leading-[1.15] tracking-[-0.025em] text-ink sm:text-[2rem]"
                   >
                     {scenario.title}
                   </h3>
@@ -139,7 +141,7 @@ export function CaraKerjaSection() {
 
                   <p
                     data-wf-copy
-                    className="border-t border-hairline pt-3 text-xs font-semibold text-ink tabular-nums"
+                    className="inline-flex rounded-full border border-hairline bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink tabular-nums"
                   >
                     {scenario.outcome}
                   </p>

@@ -150,107 +150,103 @@ export function LedginoHero() {
     <section
       ref={sectionRef}
       aria-labelledby="hero-title"
-      className={`bg-surface pt-6 lg:pt-8 ${heroOffscreen ? 'ledgino-hero-offscreen' : ''}`}
+      className={`bg-canvas pt-5 pb-6 lg:pt-7 lg:pb-10 ${heroOffscreen ? 'ledgino-hero-offscreen' : ''}`}
     >
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-        {/* 1. Full-width 2-line architectural display headline (GPU-only SplitText per-word rise) */}
-        <div className="pb-5 lg:pb-7">
-          <h1
-            id="hero-title"
-            className="font-display text-[clamp(2.35rem,5.8vw,4.9rem)] font-medium leading-[1.06] tracking-[-0.035em] text-ink"
-          >
-            <SplitText
-              text="Cocokkan struk bank."
-              immediate
-              delay={0.12}
-              stagger={0.095}
-              duration={1.15}
-              className="block"
-            />
-            <span
-              className="block"
-              style={{
-                color:
-                  'color-mix(in srgb, var(--ink-primary) 50%, transparent)',
-              }}
+        <div className="rounded-[22px] border border-hairline bg-surface p-5 sm:p-7 lg:rounded-[28px] lg:p-10">
+          {/* 1. Full-width 2-line display headline (GPU-only SplitText per-word rise) */}
+          <div className="pb-5 lg:pb-7">
+            <h1
+              id="hero-title"
+              className="font-display text-[clamp(2.25rem,5.4vw,4.6rem)] font-bold leading-[1.06] tracking-[-0.035em] text-ink"
             >
               <SplitText
-                text="Sebelum kuota dapur terpotong."
+                text="Cocokkan struk bank."
                 immediate
-                delay={0.34}
+                delay={0.12}
                 stagger={0.095}
                 duration={1.15}
+                className="block"
               />
-            </span>
-          </h1>
-        </div>
-
-        {/* 2. Layered Architectural Stage Grid */}
-        <div className="relative grid grid-cols-1 gap-4 lg:min-h-[540px] lg:grid-cols-12 lg:grid-rows-[auto_1fr_auto] lg:gap-0">
-          <HeroIsometricScene
-            sceneWrapRef={sceneWrapRef}
-            traceRefs={traceRefs}
-            activeHighlight={activeHighlight}
-            onHoverStage={handleHoverStage}
-            onSelectNode={handleNodeClick}
-          />
-
-          {/* Top-left White Editorial Cutout (.heroIntro) */}
-          <div className="order-2 bg-surface pt-2 lg:z-10 lg:order-none lg:col-[1/span_5] lg:row-[1/2] lg:pt-0 lg:pr-6 lg:pb-6 xl:col-[1/span_4]">
-            <p
-              data-reveal
-              className="max-w-[44ch] text-base leading-relaxed text-ink-muted"
-            >
-              Ledgino membaca foto bukti bayar, mencocokkan mutasi bank, dan
-              menahan pesanan bermasalah agar pemilik usaha memutuskan alokasi
-              kuota dengan tenang.
-            </p>
-
-            <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Link
-                to="/login"
-                data-reveal
-                className="hero-cta-primary group inline-flex min-h-11 items-center justify-between gap-2 bg-ink px-4 py-2.5 text-sm font-medium text-white transition-colors"
+              <span
+                className="block"
+                style={{
+                  color:
+                    'color-mix(in srgb, var(--ink-primary) 50%, transparent)',
+                }}
               >
-                <span className="relative z-10">Daftar Sekarang</span>
-                <ArrowRight
-                  className="relative z-10 size-4 transition-transform duration-300 group-hover:translate-x-0.5"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
+                <SplitText
+                  text="Sebelum kuota dapur terpotong."
+                  immediate
+                  delay={0.34}
+                  stagger={0.095}
+                  duration={1.15}
                 />
-              </Link>
-
-              <a
-                href="#cara-kerja"
-                data-reveal
-                className="group inline-flex min-h-11 items-center justify-between gap-2 border border-hairline bg-surface px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-subtle"
-              >
-                <span>Lihat Cara Kerja</span>
-                <ArrowRight
-                  className="size-4 text-ink-muted transition-transform duration-300 group-hover:translate-x-0.5 group-hover:text-ink"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-              </a>
-            </div>
+              </span>
+            </h1>
           </div>
 
-          <HeroLedgerSlip
-            briefIndex={briefIndex}
-            isPaused={isPaused}
-            tickerPaused={tickerPaused}
-            onSelectBrief={setBriefIndex}
-            onTogglePause={() => setIsPaused((prev) => !prev)}
-            onHoverChange={setIsCardHovered}
-          />
+          {/* 2. Layered Stage Grid (exact layout preserved, illustrations untouched) */}
+          <div className="relative grid grid-cols-1 gap-4 lg:min-h-[540px] lg:grid-cols-12 lg:grid-rows-[auto_1fr_auto] lg:gap-0">
+            <HeroIsometricScene
+              sceneWrapRef={sceneWrapRef}
+              traceRefs={traceRefs}
+              activeHighlight={activeHighlight}
+              onHoverStage={handleHoverStage}
+              onSelectNode={handleNodeClick}
+            />
+
+            {/* Top-left White Editorial Cutout (rounded inner corner matching Hero bezel) */}
+            <div className="order-2 bg-surface pt-2 lg:z-10 lg:order-none lg:col-[1/span_5] lg:row-[1/2] lg:rounded-br-[24px] lg:pt-0 lg:pr-6 lg:pb-6 xl:col-[1/span_4]">
+              <p
+                data-reveal
+                className="max-w-[44ch] text-base leading-relaxed text-ink-muted"
+              >
+                Ledgino membaca foto bukti bayar, mencocokkan mutasi bank, dan
+                menahan pesanan bermasalah agar pemilik usaha memutuskan alokasi
+                kuota dengan tenang.
+              </p>
+
+              <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-nowrap sm:items-center sm:gap-2.5">
+                <Link
+                  to="/login"
+                  data-reveal
+                  className="nav-btn-wipe t-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-ink px-3 text-xs font-semibold whitespace-nowrap text-white no-underline sm:min-h-12 sm:gap-2 sm:px-5 sm:text-sm"
+                >
+                  <span>Daftar Sekarang</span>
+                  <ArrowRight
+                    className="nav-btn-arrow size-3.5 shrink-0 sm:size-4"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                </Link>
+
+                <a
+                  href="#cara-kerja"
+                  data-reveal
+                  className="nav-btn-wipe nav-btn-wipe-soft t-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-hairline bg-canvas px-3 text-xs font-semibold whitespace-nowrap text-ink no-underline hover:border-accent/40 sm:min-h-12 sm:gap-2 sm:px-5 sm:text-sm"
+                >
+                  <span>Lihat Cara Kerja</span>
+                  <ArrowRight
+                    className="nav-btn-arrow size-3.5 shrink-0 text-ink-muted sm:size-4"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                </a>
+              </div>
+            </div>
+
+            <HeroLedgerSlip
+              briefIndex={briefIndex}
+              isPaused={isPaused}
+              tickerPaused={tickerPaused}
+              onSelectBrief={setBriefIndex}
+              onTogglePause={() => setIsPaused((prev) => !prev)}
+              onHoverChange={setIsCardHovered}
+            />
+          </div>
         </div>
       </div>
-
-      {/* Stippled architectural divider band (aifordevs.org --paper rhythm) */}
-      <div
-        aria-hidden="true"
-        className="hero-stipple-band mt-6 h-12 border-y border-hairline lg:mt-8 lg:h-16"
-      />
     </section>
   )
 }

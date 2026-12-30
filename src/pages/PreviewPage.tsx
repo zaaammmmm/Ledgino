@@ -468,11 +468,11 @@ export function PreviewPage() {
 
             <Link
               to="/dashboard"
-              className="t-press inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 text-xs sm:text-sm font-semibold text-white no-underline hover:bg-ink-hover"
+              className="nav-btn-wipe t-press inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 text-xs sm:text-sm font-semibold text-white no-underline"
             >
               <span>Buka Dashboard</span>
               <ArrowRight
-                className="size-4 shrink-0"
+                className="nav-btn-arrow size-4 shrink-0"
                 strokeWidth={2}
                 aria-hidden="true"
               />
@@ -535,11 +535,11 @@ export function PreviewPage() {
 
               <Link
                 to="/dashboard"
-                className="t-press inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-ink px-6 py-2.5 text-sm font-semibold text-white no-underline hover:bg-ink-hover whitespace-nowrap"
+                className="nav-btn-wipe t-press inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-ink px-6 py-2.5 text-sm font-semibold text-white no-underline whitespace-nowrap"
               >
                 <span>Uji Langsung</span>
                 <ArrowRight
-                  className="size-4"
+                  className="nav-btn-arrow size-4"
                   strokeWidth={2}
                   aria-hidden="true"
                 />

@@ -72,10 +72,10 @@ export function VerificationGateSection() {
       id="alur-verifikasi"
       ref={sectionRef}
       aria-labelledby="gate-heading"
-      className="border-t border-hairline bg-canvas py-16 lg:py-24"
+      className="bg-canvas py-12 lg:py-20"
     >
-      <div className="mx-auto max-w-[1440px] space-y-8 px-4 sm:px-6 lg:px-8">
-        {/* Header split: concise thesis + interactive toggle */}
+      <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:space-y-8 lg:px-8">
+        {/* Header split: concise thesis + dashboard segmented pill toggle */}
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div className="max-w-2xl space-y-3">
             <div data-reveal>
@@ -83,7 +83,7 @@ export function VerificationGateSection() {
             </div>
             <h2
               id="gate-heading"
-              className="font-display text-[clamp(1.75rem,3.2vw,2.65rem)] font-medium leading-[1.1] tracking-[-0.03em] text-ink"
+              className="font-display text-[clamp(1.75rem,3.2vw,2.65rem)] font-bold leading-[1.1] tracking-[-0.03em] text-ink"
             >
               <SplitText text="Agen AI bekerja di belakang." />{' '}
               <span
@@ -111,16 +111,16 @@ export function VerificationGateSection() {
             data-reveal
             role="group"
             aria-label="Bandingkan alur dengan Agen AI Ledgino versus pencatatan manual"
-            className="inline-grid grid-cols-2 border border-hairline bg-surface p-1"
+            className="inline-grid grid-cols-2 gap-1 rounded-full border border-hairline bg-surface p-1"
           >
             <button
               type="button"
               aria-pressed={agentEnabled}
               onClick={() => setAgentEnabled(true)}
-              className={`min-h-11 px-4 py-2 text-xs font-semibold tracking-[0.01em] transition-colors ${
+              className={`t-press min-h-11 rounded-full px-5 py-2 text-xs font-semibold tracking-[0.01em] ${
                 agentEnabled
                   ? 'bg-ink text-white'
-                  : 'text-ink-muted hover:bg-subtle hover:text-ink'
+                  : 'text-ink-muted hover:bg-canvas hover:text-ink'
               }`}
             >
               Pakai Agen AI Ledgino
@@ -129,10 +129,10 @@ export function VerificationGateSection() {
               type="button"
               aria-pressed={!agentEnabled}
               onClick={() => setAgentEnabled(false)}
-              className={`min-h-11 px-4 py-2 text-xs font-semibold tracking-[0.01em] transition-colors ${
+              className={`t-press min-h-11 rounded-full px-5 py-2 text-xs font-semibold tracking-[0.01em] ${
                 !agentEnabled
                   ? 'bg-risk text-white'
-                  : 'text-ink-muted hover:bg-subtle hover:text-ink'
+                  : 'text-ink-muted hover:bg-canvas hover:text-ink'
               }`}
             >
               Tanpa Agen AI
@@ -140,8 +140,8 @@ export function VerificationGateSection() {
           </div>
         </div>
 
-        {/* Unified frame: Tactile Sorting Desk + Integrated 18-Box Quota Strip */}
-        <div className="border border-hairline bg-surface">
+        {/* Unified bento frame: Tactile Sorting Desk + Integrated 18-Box Quota Strip */}
+        <div className="overflow-hidden rounded-[22px] border border-hairline bg-surface lg:rounded-[26px]">
           <VerificationDeskVisual agentEnabled={agentEnabled} />
 
           <div
@@ -166,17 +166,17 @@ export function VerificationGateSection() {
 
               <div className="flex items-center gap-4 text-xs text-ink-muted">
                 <span className="inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className="size-2 bg-safe" />
+                  <span aria-hidden="true" className="size-2 rounded-full bg-safe" />
                   Sah
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className="size-2 bg-risk" />
+                  <span aria-hidden="true" className="size-2 rounded-full bg-risk" />
                   Terbuang
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span
                     aria-hidden="true"
-                    className="size-2 border border-hairline bg-subtle"
+                    className="size-2 rounded-full border border-hairline bg-subtle"
                   />
                   Sisa
                 </span>
@@ -197,7 +197,7 @@ export function VerificationGateSection() {
                 return (
                   <div
                     key={idx}
-                    className={`vg-meter-cell h-5 border transition-colors duration-300 ${tone}`}
+                    className={`vg-meter-cell h-5 rounded-[6px] border transition-colors duration-300 ${tone}`}
                   />
                 )
               })}
@@ -205,17 +205,17 @@ export function VerificationGateSection() {
           </div>
         </div>
 
-        {/* Minimal 2-column owner decision rules */}
-        <div className="grid grid-cols-1 border border-hairline md:grid-cols-2 md:divide-x md:divide-hairline">
+        {/* Separated Dashboard Bento 2-column owner decision rules */}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-5">
           <article
             data-reveal
             data-surface="dark"
-            className="space-y-2 bg-night p-6 text-on-night sm:p-7"
+            className="space-y-2 rounded-[20px] border border-white/10 bg-night p-6 text-on-night shadow-[0_18px_40px_rgba(15,23,42,0.14)] sm:rounded-[22px] sm:p-7"
           >
             <p className="text-xs font-semibold text-rose-300">
               01 · Pesanan rawan
             </p>
-            <h3 className="font-display text-lg font-semibold tracking-[-0.02em] text-white">
+            <h3 className="font-display text-lg font-bold tracking-[-0.02em] text-white">
               Tinjau 1-per-1, tanpa setuju massal
             </h3>
             <p className="max-w-[52ch] text-sm leading-relaxed text-white/75">
@@ -226,12 +226,12 @@ export function VerificationGateSection() {
 
           <article
             data-reveal
-            className="space-y-2 bg-surface p-6 text-ink sm:p-7"
+            className="space-y-2 rounded-[20px] border border-hairline bg-surface p-6 text-ink sm:rounded-[22px] sm:p-7"
           >
             <p className="text-xs font-semibold text-safe">
               02 · Pesanan sah
             </p>
-            <h3 className="font-display text-lg font-semibold tracking-[-0.02em] text-ink">
+            <h3 className="font-display text-lg font-bold tracking-[-0.02em] text-ink">
               Setujui sekaligus dan kunci kuota
             </h3>
             <p className="max-w-[52ch] text-sm leading-relaxed text-ink-muted">

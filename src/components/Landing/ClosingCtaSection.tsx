@@ -291,130 +291,131 @@ export function ClosingCtaSection() {
       id="coba-sekarang"
       ref={sectionRef}
       aria-labelledby="closing-cta-heading"
-      className="border-t border-ink/15 bg-[#38bdf8] py-16 text-ink lg:py-20"
+      className="bg-canvas pt-6 pb-14 text-ink lg:pt-8 lg:pb-20"
     >
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-        {/* Main CTA + 4x4 Black-Tray Isometric Matrix */}
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center lg:gap-8">
-          {/* Left: Editorial headline with architectural rules + CTA + white preview strip */}
-          <div className="space-y-6 lg:col-span-5">
-            <div className="space-y-4">
-              <div data-reveal>
-                <SectionBadge label="Coba Sekarang" />
+        <div className="rounded-[24px] bg-[#38bdf8] px-6 py-12 sm:px-10 sm:py-14 lg:rounded-[32px] lg:px-12 lg:py-16">
+          {/* Main CTA + 4x4 Black-Tray Isometric Matrix (exact layout preserved) */}
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center lg:gap-8">
+            {/* Left: Headline + pill CTAs + rounded white preview strip */}
+            <div className="space-y-6 lg:col-span-5">
+              <div className="space-y-4">
+                <div data-reveal>
+                  <SectionBadge label="Coba Sekarang" tone="dark" />
+                </div>
+
+                <h2
+                  id="closing-cta-heading"
+                  className="font-display text-[clamp(2rem,3.9vw,3.4rem)] font-bold leading-[1.12] tracking-[-0.032em] text-ink"
+                >
+                  <span className="block overflow-hidden">
+                    <span data-reveal-line className="inline-block pb-0.5">
+                      <VariableProximity
+                        label="Uji setiap kloter PO"
+                        containerRef={sectionRef}
+                        fromWeight={520}
+                        toWeight={820}
+                        radius={140}
+                      />
+                    </span>
+                  </span>
+                  <span className="block overflow-hidden">
+                    <span data-reveal-line className="inline-block pb-0.5">
+                      <VariableProximity
+                        label="di buku kas demo."
+                        containerRef={sectionRef}
+                        fromWeight={520}
+                        toWeight={820}
+                        radius={140}
+                      />
+                    </span>
+                  </span>
+                </h2>
+
+                <p
+                  data-reveal
+                  className="max-w-[50ch] text-base leading-relaxed text-ink/85"
+                >
+                  Akun demo sudah memuat skenario struk editan, kuota penuh, dan
+                  klaim ganda. Tanpa daftar, langsung pakai.
+                </p>
               </div>
 
-              <h2
-                id="closing-cta-heading"
-                className="font-display text-[clamp(2rem,3.9vw,3.4rem)] font-medium leading-[1.12] tracking-[-0.032em] text-ink"
-              >
-                <span className="block overflow-hidden">
-                  <span
-                    data-reveal-line
-                    className="inline-block border-b border-ink/25 pb-1"
-                  >
-                    <VariableProximity
-                      label="Uji setiap kloter PO"
-                      containerRef={sectionRef}
-                      fromWeight={480}
-                      toWeight={800}
-                      radius={140}
-                    />
-                  </span>
-                </span>
-                <span className="block overflow-hidden">
-                  <span
-                    data-reveal-line
-                    className="inline-block border-b border-ink/25 pb-1"
-                  >
-                    <VariableProximity
-                      label="di buku kas demo."
-                      containerRef={sectionRef}
-                      fromWeight={480}
-                      toWeight={800}
-                      radius={140}
-                    />
-                  </span>
-                </span>
-              </h2>
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-nowrap sm:items-center sm:gap-2.5">
+                <Link
+                  to="/login"
+                  data-reveal
+                  className="nav-btn-wipe t-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-ink px-3 text-xs font-semibold whitespace-nowrap text-white no-underline sm:min-h-12 sm:gap-2 sm:px-6 sm:text-sm"
+                >
+                  <span>Daftar Sekarang</span>
+                  <ArrowRight
+                    className="nav-btn-arrow size-3.5 shrink-0 sm:size-4"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                </Link>
 
-              <p
-                data-reveal
-                className="max-w-[50ch] text-base leading-relaxed text-ink/85"
-              >
-                Akun demo sudah memuat skenario struk editan, kuota penuh, dan
-                klaim ganda. Tanpa daftar, langsung pakai.
-              </p>
-            </div>
+                <a
+                  href="#cara-kerja"
+                  data-reveal
+                  className="nav-btn-wipe nav-btn-wipe-soft t-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-surface px-3 text-xs font-semibold whitespace-nowrap text-ink no-underline sm:min-h-12 sm:gap-2 sm:px-5 sm:text-sm"
+                >
+                  <span>Lihat Cara Kerja</span>
+                  <ArrowRight
+                    className="nav-btn-arrow size-3.5 shrink-0 text-ink-muted sm:size-4"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                </a>
+              </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+              {/* White interactive preview strip synced to the 16 isometric tiles */}
               <Link
                 to="/login"
                 data-reveal
-                className="hero-cta-primary inline-flex min-h-11 items-center gap-2 bg-ink px-5 py-2.5 text-sm font-medium text-white transition-colors"
+                aria-live="polite"
+                className="t-press group block rounded-[18px] border border-ink/10 bg-surface p-4 shadow-[0_10px_28px_rgba(15,23,42,0.10)] no-underline hover:bg-canvas sm:p-5"
               >
-                <span className="relative z-10">Daftar Sekarang</span>
-              </Link>
+                <div className="flex items-center justify-between gap-3 text-xs tabular-nums">
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span
+                      className={`font-semibold ${TONE_TEXT[activeTile.tone]}`}
+                    >
+                      {activeTile.category}
+                    </span>
+                    <span aria-hidden="true" className="text-ink/25">
+                      ·
+                    </span>
+                    <span className="font-medium text-ink-muted">
+                      <DecryptedText
+                        text={activeTile.meta}
+                        trigger="change"
+                        durationMs={620}
+                      />
+                    </span>
+                  </p>
 
-              <a
-                href="#cara-kerja"
-                data-reveal
-                className="group inline-flex min-h-11 items-center gap-2 bg-surface px-5 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-canvas"
-              >
-                <span>Lihat Cara Kerja</span>
-                <ArrowRight
-                  className="size-4 text-ink-muted transition-transform duration-300 group-hover:translate-x-0.5 group-hover:text-ink"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-              </a>
+                  <ArrowUpRight
+                    className="size-4 shrink-0 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-ink"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </div>
+
+                <p className="mt-2 min-h-[2.75rem] line-clamp-2 text-sm font-medium leading-snug text-ink sm:text-[15px]">
+                  {activeTile.summary}
+                </p>
+              </Link>
             </div>
 
-            {/* White interactive preview strip synced to the 16 isometric tiles */}
-            <Link
-              to="/login"
-              data-reveal
-              aria-live="polite"
-              className="group block bg-surface p-4 shadow-[0_6px_20px_rgba(15,23,42,0.08)] transition-colors hover:bg-canvas sm:p-5"
-            >
-              <div className="flex items-center justify-between gap-3 text-xs tabular-nums">
-                <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span
-                    className={`font-semibold ${TONE_TEXT[activeTile.tone]}`}
-                  >
-                    {activeTile.category}
-                  </span>
-                  <span aria-hidden="true" className="text-ink/25">
-                    ·
-                  </span>
-                  <span className="font-medium text-ink-muted">
-                    <DecryptedText
-                      text={activeTile.meta}
-                      trigger="change"
-                      durationMs={620}
-                    />
-                  </span>
-                </p>
-
-                <ArrowUpRight
-                  className="size-4 shrink-0 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-ink"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-              </div>
-
-              <p className="mt-2 min-h-[2.75rem] line-clamp-2 text-sm font-medium leading-snug text-ink sm:text-[15px]">
-                {activeTile.summary}
-              </p>
-            </Link>
-          </div>
-
-          {/* Right / Bottom: 4x4 Black-Tray Isometric Matrix */}
-          <div className="lg:col-span-7">
-            <ClosingIsometricGrid
-              tiles={CLOSING_DEMO_TILES}
-              activeIndex={activeIndex}
-              onSelect={setActiveIndex}
-            />
+            {/* Right / Bottom: 4x4 Black-Tray Isometric Matrix (untouched) */}
+            <div className="lg:col-span-7">
+              <ClosingIsometricGrid
+                tiles={CLOSING_DEMO_TILES}
+                activeIndex={activeIndex}
+                onSelect={setActiveIndex}
+              />
+            </div>
           </div>
         </div>
       </div>

@@ -38,7 +38,7 @@ export function HeroLedgerSlip({
         aria-label="Slip rekonsiliasi buku kas"
         onMouseEnter={() => onHoverChange(true)}
         onMouseLeave={() => onHoverChange(false)}
-        className="overflow-hidden border border-hairline bg-surface shadow-[0_8px_24px_rgba(15,23,42,0.06)]"
+        className="overflow-hidden rounded-[18px] border border-hairline bg-surface shadow-[0_12px_30px_rgba(15,23,42,0.08)]"
       >
         {/* Minimal top bar: step + status on left, subtle progress segments + pause on right */}
         <div className="flex items-center justify-between gap-3 border-b border-hairline px-4 py-2.5 tabular-nums">
@@ -72,16 +72,16 @@ export function HeroLedgerSlip({
                   onClick={() => onSelectBrief(idx)}
                   className="relative flex h-5 w-3.5 items-center"
                 >
-                  <span className="relative block h-[2px] w-full overflow-hidden bg-ink/15">
+                  <span className="relative block h-[3px] w-full overflow-hidden rounded-full bg-ink/15">
                     {idx === briefIndex && (
                       <span
                         key={`seg-${briefIndex}`}
                         data-paused={tickerPaused ? 'true' : undefined}
-                        className="hero-ticker-bar absolute inset-0 origin-left bg-ink"
+                        className="hero-ticker-bar absolute inset-0 origin-left rounded-full bg-ink"
                       />
                     )}
                     {idx < briefIndex && (
-                      <span className="absolute inset-0 bg-ink/50" />
+                      <span className="absolute inset-0 rounded-full bg-ink/50" />
                     )}
                   </span>
                 </button>
@@ -93,7 +93,7 @@ export function HeroLedgerSlip({
               aria-label={isPaused ? 'Lanjutkan rotasi slip' : 'Jeda rotasi slip'}
               aria-pressed={isPaused}
               onClick={onTogglePause}
-              className="inline-flex size-6 items-center justify-center text-ink-muted transition-colors hover:text-ink"
+              className="t-press inline-flex size-6 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-canvas hover:text-ink"
             >
               {isPaused ? (
                 <Play className="size-3" strokeWidth={2} aria-hidden="true" />

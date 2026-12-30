@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
+import { BrandMark } from './BrandMark'
 
 const SECTION_LINKS = [
   { num: '01', hash: '#masalah', label: 'Masalah' },
@@ -15,7 +16,7 @@ export function PublicHeader() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [hidden, setHidden] = useState(false)
 
-  // Auto-hide header on scroll down, reveal on scroll up (aifordevs.org pattern)
+  // Auto-hide header on scroll down, reveal on scroll up
   useEffect(() => {
     let lastY = window.scrollY
     const onScroll = () => {
@@ -50,7 +51,7 @@ export function PublicHeader() {
   return (
     <>
       <header
-        className={`sticky top-0 z-50 border-b border-hairline bg-surface transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`sticky top-0 z-50 border-b border-hairline bg-canvas/92 backdrop-blur-md transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isHeaderHidden ? '-translate-y-full' : 'translate-y-0'
         }`}
       >
@@ -59,71 +60,66 @@ export function PublicHeader() {
             aria-label="Navigasi Utama"
             className="grid h-16 grid-cols-6 items-center gap-3 lg:h-[72px] lg:grid-cols-12"
           >
-            {/* Brand: sharp square prompt-style ledger emblem + crisp wordmark */}
+            {/* Brand: Wayfarer 4-point star BrandMark matching dashboard AppShell */}
             <div className="col-span-4 lg:col-span-3">
               <Link
                 to="/"
                 onClick={() => setMenuOpen(false)}
-                className="inline-flex min-h-11 items-center gap-2.5 no-underline"
+                className="inline-flex min-h-11 items-center no-underline"
               >
-                <span
-                  aria-hidden="true"
-                  className="inline-flex h-[26px] w-[32px] shrink-0 items-center justify-center gap-1 bg-ink px-1.5"
-                >
-                  <span className="wayfarer-star size-3 bg-white" />
-                  <span className="nav-brand-caret h-3.5 w-1 bg-[#38bdf8]" />
-                </span>
-                <span className="font-display text-[17px] font-medium tracking-[-0.02em] text-ink whitespace-nowrap">
-                  Ledgino
-                </span>
+                <BrandMark tone="light" size="sm" />
               </Link>
             </div>
 
-            {/* Desktop Center Nav: sharp rectangular links with left-to-right fill wipe + sibling dim */}
-            <div className="nav-links-group hidden lg:col-span-6 lg:flex lg:items-center lg:gap-1">
+            {/* Desktop Center Nav: dashboard pill links with smooth left-to-right swipe fill + sibling dim */}
+            <div className="nav-links-group hidden lg:col-span-6 lg:flex lg:items-center lg:justify-center lg:gap-1.5">
               {SECTION_LINKS.map((item) => {
                 const isActive = isHome && hash === item.hash
+                const linkClass = `nav-link-box t-press min-h-10 px-4 text-sm font-medium ${
+                  isActive
+                    ? 'border border-hairline font-semibold text-ink shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
+                    : 'text-ink-muted hover:text-ink'
+                }`
+
                 return isHome ? (
                   <a
                     key={item.hash}
                     href={item.hash}
                     data-active={isActive ? 'true' : undefined}
-                    className="nav-link-box"
+                    className={linkClass}
                   >
-                    {item.label}
+                    <span>{item.label}</span>
                   </a>
                 ) : (
                   <Link
                     key={item.hash}
                     to={`/${item.hash}`}
                     data-active={isActive ? 'true' : undefined}
-                    className="nav-link-box"
+                    className={linkClass}
                   >
-                    {item.label}
+                    <span>{item.label}</span>
                   </Link>
                 )
               })}
             </div>
 
-            {/* Desktop Right Actions: crisp sharp-cornered button with wipe hover */}
+            {/* Desktop Right Actions: tactile dashboard full-pill CTA */}
             <div className="hidden lg:col-span-3 lg:flex lg:items-center lg:justify-end lg:gap-2">
               <Link
                 to="/login"
                 aria-current={pathname === '/login' ? 'page' : undefined}
-                className="nav-btn-wipe nav-btn-wipe-dark group inline-flex h-9 items-center justify-between gap-2.5 bg-ink px-3.5 text-[13px] font-medium tracking-[0.01em] text-white"
+                className="nav-btn-wipe t-press inline-flex min-h-11 items-center justify-between gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white no-underline"
               >
-                <span className="relative z-10 whitespace-nowrap">
-                  Daftar Akun
-                </span>
+                <span className="whitespace-nowrap">Daftar Akun</span>
                 <ArrowRight
-                  className="nav-btn-arrow relative z-10 size-3.5 shrink-0"
-                  strokeWidth={1.75}
+                  className="nav-btn-arrow size-4 shrink-0"
+                  strokeWidth={2}
                   aria-hidden="true"
                 />
               </Link>
             </div>
 
-            {/* Mobile Menu Toggle: sharp 56x40 dark rectangle */}
+            {/* Mobile Menu Toggle: circular tactile pill matching dashboard controls */}
             <div className="col-span-2 flex justify-end lg:hidden">
               <button
                 type="button"
@@ -131,7 +127,7 @@ export function PublicHeader() {
                 aria-controls="mobile-nav-drawer"
                 aria-label={menuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
                 onClick={() => setMenuOpen((prev) => !prev)}
-                className="inline-grid h-10 w-14 place-content-center gap-[5px] bg-ink text-white"
+                className="t-press inline-grid size-11 place-content-center gap-[5px] rounded-full bg-ink text-white"
               >
                 <span
                   aria-hidden="true"
@@ -157,7 +153,7 @@ export function PublicHeader() {
         </div>
       </header>
 
-      {/* Mobile Staggered Menu Drawer (2 underlay pre-layers + masked rotated label stagger) */}
+      {/* Mobile Staggered Menu Drawer */}
       <div
         data-open={menuOpen ? 'true' : 'false'}
         aria-hidden={!menuOpen}
@@ -165,7 +161,6 @@ export function PublicHeader() {
           menuOpen ? 'pointer-events-auto' : 'pointer-events-none'
         }`}
       >
-        {/* Staggered underlay layers (Ledgino night ink -> trust blue accent) */}
         <div
           aria-hidden="true"
           className="sm-prelayer sm-prelayer-1 absolute inset-0 bg-night"
@@ -175,12 +170,11 @@ export function PublicHeader() {
           className="sm-prelayer sm-prelayer-2 absolute inset-0 bg-accent"
         />
 
-        {/* Main crisp white panel */}
         <aside
           id="mobile-nav-drawer"
-          className="sm-panel absolute inset-0 flex flex-col justify-between overflow-y-auto bg-surface px-4 pt-2 pb-6"
+          className="sm-panel absolute inset-0 flex flex-col justify-between overflow-y-auto bg-canvas px-4 pt-4 pb-6"
         >
-          <div className="divide-y divide-hairline border-b border-hairline">
+          <div className="divide-y divide-hairline overflow-hidden rounded-[20px] border border-hairline bg-surface px-4">
             {SECTION_LINKS.map((item, idx) => {
               const rowStyle = { '--sm-i': idx } as CSSProperties
               const inner = (
@@ -193,7 +187,7 @@ export function PublicHeader() {
                   </span>
                   <span className="sm-item-mask">
                     <span
-                      className="sm-item-label font-display text-xl font-normal tracking-[-0.015em]"
+                      className="sm-item-label font-display text-lg font-semibold tracking-[-0.015em]"
                       style={rowStyle}
                     >
                       {item.label}
@@ -231,10 +225,10 @@ export function PublicHeader() {
               to="/login"
               tabIndex={drawerTabIndex}
               onClick={() => setMenuOpen(false)}
-              className="inline-flex h-11 w-full items-center justify-between gap-2 bg-ink px-4 text-sm font-medium text-white"
+              className="nav-btn-wipe t-press inline-flex min-h-12 w-full items-center justify-between gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white no-underline"
             >
               <span>Daftar Akun</span>
-              <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden="true" />
+              <ArrowRight className="nav-btn-arrow size-4" strokeWidth={2} aria-hidden="true" />
             </Link>
           </div>
         </aside>

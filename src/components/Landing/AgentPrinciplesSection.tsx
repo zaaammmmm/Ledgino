@@ -72,7 +72,7 @@ export function AgentPrinciplesSection() {
       ref={sectionRef}
       id="prinsip-agen"
       aria-labelledby="prinsip-agen-label"
-      className="bg-surface py-10 lg:py-14"
+      className="bg-canvas py-8 lg:py-12"
     >
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         <div className="max-w-[44rem] lg:max-w-[64rem]">
@@ -83,7 +83,7 @@ export function AgentPrinciplesSection() {
             />
           </div>
 
-          <p className="mt-4 font-display text-[clamp(1.45rem,2.6vw,2.25rem)] font-normal leading-[1.24] tracking-[-0.025em] text-ink">
+          <p className="mt-4 font-display text-[clamp(1.45rem,2.6vw,2.25rem)] font-medium leading-[1.24] tracking-[-0.025em] text-ink">
             {PRINCIPLE_SENTENCES.map((sentence, idx) => (
               <span
                 key={idx}

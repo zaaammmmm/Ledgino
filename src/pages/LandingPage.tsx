@@ -19,7 +19,7 @@ export function LandingPage() {
   }, [])
 
   return (
-    <div className="landing-font-unified flex min-h-dvh flex-col bg-surface text-ink">
+    <div className="landing-font-unified flex min-h-dvh flex-col bg-canvas text-ink">
       <PublicHeader />
 
       <main className="flex-1">

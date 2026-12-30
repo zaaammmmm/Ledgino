@@ -16,7 +16,7 @@ export function ProblemLayerCard({
         backgroundColor: layer.panelBg,
         color: layer.panelFg,
       }}
-      className="relative flex flex-col justify-between border border-hairline transition-colors duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] lg:min-h-[360px]"
+      className="relative flex flex-col justify-between overflow-hidden rounded-[20px] border border-hairline transition-colors duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] lg:min-h-[360px]"
     >
       <div
         key={stacked ? undefined : `panel-${layer.id}`}
@@ -31,7 +31,7 @@ export function ProblemLayerCard({
             {layer.num} / 03
           </p>
 
-          <h3 className="font-display text-2xl font-medium leading-[1.15] tracking-[-0.025em] sm:text-[2.15rem]">
+          <h3 className="font-display text-2xl font-bold leading-[1.15] tracking-[-0.025em] sm:text-[2.1rem]">
             {layer.title}
           </h3>
 

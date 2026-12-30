@@ -312,47 +312,55 @@
 .nav-link-box {
   position: relative;
   isolation: isolate;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
-  padding: 8px 11px;
-  font-size: 15px;
-  font-weight: 400;
-  line-height: 1.2;
-  color: var(--ink-primary);
+  border-radius: 9999px;
   text-decoration: none;
-  transition: color 300ms ease-out, opacity 300ms ease-out;
+  transition: color 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-link-box > * {
+  position: relative;
+  z-index: 1;
 }
 
 .nav-link-box::before {
   content: "";
   position: absolute;
-  inset: 3px 0;
-  z-index: -1;
+  inset: 0;
+  z-index: 0;
+  border-radius: 9999px;
   background-color: var(--accent-soft);
-  transform-origin: left center;
+  transform-origin: right center;
   transform: scaleX(0);
-  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.nav-link-box[data-active="true"] {
-  font-weight: 500;
+  transition: transform 540ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .nav-link-box[data-active="true"]::before {
-  background-color: #bae6fd;
+  background-color: #ffffff;
+  transform-origin: left center;
   transform: scaleX(1);
 }
 
 @media (hover: hover) {
   .nav-link-box:hover::before,
   .nav-link-box:focus-visible::before {
+    transform-origin: left center;
     transform: scaleX(1);
   }
 
   .nav-links-group:has(.nav-link-box:hover)
     .nav-link-box:not(:hover):not([data-active="true"]) {
     color: var(--ink-secondary);
-    opacity: 0.65;
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-link-box::before {
+    transition-duration: 0ms;
   }
 }
 
@@ -360,7 +368,13 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  transition: color 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: color 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-btn-wipe > * {
+  position: relative;
+  z-index: 1;
 }
 
 .nav-btn-wipe::before {
@@ -371,7 +385,11 @@
   background-color: var(--accent);
   transform-origin: right center;
   transform: scaleX(0);
-  transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 760ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-btn-wipe-soft::before {
+  background-color: var(--accent-soft);
 }
 
 .nav-btn-wipe:hover::before,
@@ -381,12 +399,19 @@
 }
 
 .nav-btn-arrow {
-  transition: transform 400ms cubic-bezier(0.75, 0, 0.1, 0.99);
+  transition: transform 740ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .nav-btn-wipe:hover .nav-btn-arrow,
 .nav-btn-wipe:focus-visible .nav-btn-arrow {
-  transform: translateX(3px);
+  transform: translateX(4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-btn-wipe::before,
+  .nav-btn-arrow {
+    transition-duration: 0ms;
+  }
 }
 
 /* Mobile Staggered Menu choreography (pure CSS — zero GSAP dependency) */

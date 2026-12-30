@@ -30,10 +30,13 @@ export function ProblemSection() {
       id="masalah"
       ref={sectionRef}
       aria-labelledby="problem-heading"
-      className="border-t border-hairline bg-surface py-16 lg:py-24"
+      className="bg-canvas py-12 lg:py-20"
     >
-      <div className="mx-auto max-w-[1440px] space-y-12 px-4 sm:px-6 lg:px-8">
-        <div ref={stageRef} className="space-y-8 bg-surface lg:space-y-10">
+      <div className="mx-auto max-w-[1440px] space-y-10 px-4 sm:px-6 lg:space-y-12 lg:px-8">
+        <div
+          ref={stageRef}
+          className="space-y-8 rounded-[22px] border border-hairline bg-surface p-5 sm:p-7 lg:space-y-10 lg:rounded-[28px] lg:p-10"
+        >
           {/* 1. Editorial 12-col Header */}
           <header
             ref={headerRef}
@@ -47,7 +50,7 @@ export function ProblemSection() {
               <h2
                 id="problem-heading"
                 data-reveal
-                className="font-display text-[clamp(1.85rem,3.6vw,2.75rem)] font-medium leading-[1.1] tracking-[-0.03em] text-ink"
+                className="font-display text-[clamp(1.85rem,3.6vw,2.75rem)] font-bold leading-[1.1] tracking-[-0.03em] text-ink"
               >
                 <span>Kuota bocor di jam sibuk. </span>
                 <span
@@ -80,13 +83,13 @@ export function ProblemSection() {
             {/* Left 5fr: Sticky visual stage on mobile (<1024px), centered pinned column on desktop */}
             <div
               ref={stickyVisualRef}
-              className="sticky top-0 z-20 -mx-4 space-y-2 border-b border-hairline bg-surface px-4 pt-2.5 pb-2.5 sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:space-y-4 lg:border-b-0 lg:bg-transparent lg:p-0"
+              className="sticky top-0 z-20 -mx-5 space-y-2.5 border-b border-hairline bg-surface/95 px-5 pt-3 pb-3 backdrop-blur-md sm:-mx-7 sm:px-7 lg:static lg:mx-0 lg:space-y-4 lg:border-b-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none"
             >
-              {/* Interactive mobile step selector (below lg) */}
+              {/* Interactive mobile step selector (Dashboard segmented pill bar) */}
               <div
                 role="tablist"
                 aria-label="Pilih lapis masalah"
-                className="grid grid-cols-3 border border-hairline lg:hidden"
+                className="grid grid-cols-3 gap-1 rounded-full border border-hairline bg-canvas p-1 lg:hidden"
               >
                 {PROBLEM_LAYERS.map((layer, idx) => (
                   <button
@@ -95,10 +98,10 @@ export function ProblemSection() {
                     role="tab"
                     aria-selected={activeIdx === idx}
                     onClick={() => scrollToLayer(idx)}
-                    className={`flex min-h-11 items-center justify-center px-2 py-1.5 text-[11px] font-semibold tracking-[0.04em] transition-colors ${
+                    className={`t-press flex min-h-10 items-center justify-center rounded-full px-2 py-1.5 text-[11px] font-semibold tracking-[0.02em] ${
                       activeIdx === idx
                         ? 'bg-ink text-white'
-                        : 'bg-canvas text-ink-muted hover:text-ink'
+                        : 'text-ink-muted hover:text-ink'
                     }`}
                   >
                     {layer.num} · {layer.shortLabel.split(' ')[0]}
