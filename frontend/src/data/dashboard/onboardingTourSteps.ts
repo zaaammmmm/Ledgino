@@ -144,6 +144,14 @@ export function markTourSeen(): void {
   }
 }
 
+export function resetTourSeen(): void {
+  try {
+    localStorage.removeItem(ONBOARDING_STORAGE_KEY)
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function computeCoachmarkLayout(
   rect: TargetRect,
   vw: number,

@@ -1,5 +1,6 @@
-import { Phone, Tag, Wallet } from 'lucide-react'
+import { Phone, Tag } from 'lucide-react'
 import { CountUpNumber } from '@/components/ui/CountUpNumber'
+import { EWALLET_LOGOS } from '@/lib/ewalletLogos'
 import {
   getBusinessInitials,
   type EwalletProvider,
@@ -27,6 +28,9 @@ export function ProfileIdentityCard({
   remainingStockCount,
   mutationCount,
 }: ProfileIdentityCardProps) {
+  const ewalletLogo = EWALLET_LOGOS[ewalletProvider]
+  const isEwalletFilled = ewalletNumber.trim().length > 0
+
   return (
     <aside
       data-surface="dark"
@@ -54,8 +58,20 @@ export function ProfileIdentityCard({
       <div className="space-y-2.5 tabular-nums">
         <div className="flex items-center justify-between gap-3 rounded-[16px] border border-white/14 bg-white/6 px-4 py-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-focus-dark">
-              <Wallet className="size-4" aria-hidden="true" />
+            <span className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[12px] bg-white px-2.5">
+              <img
+                src={ewalletLogo.src}
+                alt={ewalletProvider}
+                width={84}
+                height={24}
+                draggable={false}
+                className={`${ewalletLogo.heightClass} w-auto object-contain select-none`}
+              />
+              {ewalletLogo.showLabel && (
+                <span className="text-xs font-bold tracking-[-0.01em] text-ink">
+                  {ewalletProvider}
+                </span>
+              )}
             </span>
             <div className="min-w-0">
               <p className="text-[11px] font-semibold text-on-night-muted">
@@ -66,8 +82,14 @@ export function ProfileIdentityCard({
               </p>
             </div>
           </div>
-          <span className="shrink-0 rounded-full bg-emerald-400/15 px-2.5 py-1 text-[10px] font-bold text-emerald-300">
-            Aktif
+          <span
+            className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${
+              isEwalletFilled
+                ? 'bg-emerald-400/15 text-emerald-300'
+                : 'bg-red-400/15 text-red-200'
+            }`}
+          >
+            {isEwalletFilled ? 'Aktif' : 'Belum diisi'}
           </span>
         </div>
 

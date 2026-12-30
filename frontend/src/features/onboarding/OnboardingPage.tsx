@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
+import { resetTourSeen } from '@/data/dashboard/onboardingTourSteps'
 import { ONBOARDING_STEPS } from '@/data/onboardingSteps'
 import {
   appendCustomStocks,
@@ -228,9 +229,16 @@ export function OnboardingPage() {
       }
     }
 
+    const wasInitialOnboarding = isOnboardingPending()
     clearOnboardingPending()
+    if (wasInitialOnboarding) {
+      resetTourSeen()
+    }
     setIsSaving(false)
-    navigate('/dashboard', { replace: true })
+    navigate('/dashboard', {
+      replace: true,
+      state: wasInitialOnboarding ? { startTour: true } : undefined,
+    })
   }
 
   function handleBack() {

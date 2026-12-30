@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent, RefObject } from 'react'
 import { ArrowRight, Mail, User } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
+import { resetTourSeen } from '@/data/dashboard/onboardingTourSteps'
 import { isAuthGuardBypassed, markAccountCreated, setToken } from '@/lib/auth'
 import { ApiError, apiFetch } from '@/lib/http'
 import { markOnboardingPending } from '@/lib/umkmProfile'
@@ -76,6 +77,7 @@ export function RegisterForm({
       })
       markAccountCreated()
       markOnboardingPending()
+      resetTourSeen()
       setToken(data.token, data.expires_at)
       navigate('/onboarding', { replace: true })
     } catch (err) {
@@ -84,6 +86,7 @@ export function RegisterForm({
       } else if (isAuthGuardBypassed()) {
         markAccountCreated()
         markOnboardingPending()
+        resetTourSeen()
         setToken('local-owner-session')
         navigate('/onboarding', { replace: true })
         return

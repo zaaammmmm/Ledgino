@@ -1,9 +1,9 @@
 import type { FormEvent } from 'react'
-import { Save, Wallet } from 'lucide-react'
+import { Check, Save, Wallet } from 'lucide-react'
+import { EWALLET_LOGOS } from '@/lib/ewalletLogos'
 import {
   EWALLET_PROVIDERS,
   UMKM_CATEGORIES,
-  type EwalletProvider,
   type UmkmCategory,
   type UmkmSetupProfile,
 } from '@/lib/umkmProfile'
@@ -85,36 +85,67 @@ export function ProfileEditForm({
         />
       </div>
 
-      <div className="rounded-[16px] border border-hairline bg-canvas/70 p-4 space-y-3">
+      <div className="rounded-[16px] border border-hairline bg-canvas/70 p-4 space-y-3.5">
         <div className="flex items-center gap-2 text-xs font-bold text-ink">
           <Wallet className="size-4 text-accent shrink-0" aria-hidden="true" />
           <span>Mutasi E-Wallet Usaha</span>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="profile-ewallet-provider"
+        <div className="space-y-3">
+          <div className="space-y-2">
+            <span
+              id="profile-ewallet-provider-label"
               className="block text-xs font-semibold text-ink-muted"
             >
               Pilih E-Wallet *
-            </label>
-            <select
-              id="profile-ewallet-provider"
-              value={draft.ewalletProvider}
-              onChange={(e) =>
-                onChange({
-                  ewalletProvider: e.target.value as EwalletProvider,
-                })
-              }
-              className="min-h-12 w-full rounded-[14px] border border-hairline bg-surface px-4 text-sm font-semibold text-ink focus:border-ink focus:outline-none"
+            </span>
+            <div
+              role="radiogroup"
+              aria-labelledby="profile-ewallet-provider-label"
+              className="grid grid-cols-2 gap-2 sm:grid-cols-3"
             >
-              {EWALLET_PROVIDERS.map((ew) => (
-                <option key={ew} value={ew}>
-                  {ew}
-                </option>
-              ))}
-            </select>
+              {EWALLET_PROVIDERS.map((ew) => {
+                const isSelected = draft.ewalletProvider === ew
+                const logo = EWALLET_LOGOS[ew]
+                return (
+                  <button
+                    key={ew}
+                    type="button"
+                    role="radio"
+                    aria-label={ew}
+                    aria-checked={isSelected}
+                    onClick={() => onChange({ ewalletProvider: ew })}
+                    className={`t-press relative flex min-h-12 items-center justify-center gap-2 rounded-[14px] border bg-surface px-3 py-2 transition-all ${
+                      isSelected
+                        ? 'border-ink ring-1 ring-ink'
+                        : 'border-hairline hover:border-ink/40'
+                    }`}
+                  >
+                    <img
+                      src={logo.src}
+                      alt={ew}
+                      width={84}
+                      height={24}
+                      draggable={false}
+                      className={`${logo.heightClass} w-auto object-contain select-none`}
+                    />
+                    {logo.showLabel && (
+                      <span className="text-xs font-bold tracking-[-0.01em] text-ink">
+                        {ew}
+                      </span>
+                    )}
+                    {isSelected && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-1.5 -right-1.5 inline-flex size-4.5 items-center justify-center rounded-full bg-ink text-white"
+                      >
+                        <Check className="size-2.5" strokeWidth={3} />
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
           </div>
 
           <div className="space-y-1.5">

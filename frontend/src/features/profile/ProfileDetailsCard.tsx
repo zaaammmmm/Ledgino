@@ -1,5 +1,6 @@
 import type { FormEvent } from 'react'
 import { CheckCircle2, Pencil, Tag, X } from 'lucide-react'
+import { EWALLET_LOGOS } from '@/lib/ewalletLogos'
 import type { UmkmSetupProfile } from '@/lib/umkmProfile'
 import { ProfileEditForm } from './ProfileEditForm'
 
@@ -24,6 +25,8 @@ export function ProfileDetailsCard({
   onChangeDraft,
   onSubmit,
 }: ProfileDetailsCardProps) {
+  const savedEwalletLogo = EWALLET_LOGOS[savedProfile.ewalletProvider]
+
   return (
     <section
       data-tour="profile-card"
@@ -120,9 +123,21 @@ export function ProfileDetailsCard({
             <dt className="text-xs font-semibold text-ink-muted">
               Mutasi E-Wallet
             </dt>
-            <dd className="flex flex-wrap items-center gap-2 tabular-nums">
-              <span className="rounded-full border border-hairline bg-surface px-2.5 py-0.5 text-xs font-bold text-ink">
-                {savedProfile.ewalletProvider}
+            <dd className="flex flex-wrap items-center gap-2.5 tabular-nums">
+              <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-hairline bg-surface px-3">
+                <img
+                  src={savedEwalletLogo.src}
+                  alt={savedProfile.ewalletProvider}
+                  width={84}
+                  height={24}
+                  draggable={false}
+                  className={`${savedEwalletLogo.heightClass} w-auto object-contain select-none`}
+                />
+                {savedEwalletLogo.showLabel && (
+                  <span className="text-xs font-bold text-ink">
+                    {savedProfile.ewalletProvider}
+                  </span>
+                )}
               </span>
               <span className="text-sm sm:text-base font-bold text-ink">
                 {savedProfile.ewalletNumber || 'Belum diisi'}

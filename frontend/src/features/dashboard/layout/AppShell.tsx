@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { HelpCircle, RefreshCw } from 'lucide-react'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { ONBOARDING_STORAGE_KEY } from '@/data/dashboard/onboardingTourSteps'
 import { WorkspaceProvider } from '@/context/WorkspaceContext'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { usePullToRefresh } from '@/hooks/dashboard/usePullToRefresh'
@@ -19,7 +20,7 @@ import { DesktopNavRail, MobileBottomDock } from './AppNavBars'
 import { NotificationBell } from './NotificationBell'
 
 function AppShellInner() {
-  const { pathname } = useLocation()
+  const { pathname, state } = useLocation()
   const navigate = useNavigate()
   const navigateToTourRoute = useCallback(
     (route: string) => {
@@ -32,9 +33,13 @@ function AppShellInner() {
   const [umkmProfile, setUmkmProfile] = useState<UmkmSetupProfile | null>(() =>
     loadUmkmProfile(),
   )
+  const shouldStartTourFromState = Boolean(
+    (state as { startTour?: boolean } | null)?.startTour,
+  )
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
+    if (shouldStartTourFromState) return true
     try {
-      return localStorage.getItem('ledgino_coachmark_seen_v1') !== '1'
+      return localStorage.getItem(ONBOARDING_STORAGE_KEY) !== '1'
     } catch {
       return false
     }
