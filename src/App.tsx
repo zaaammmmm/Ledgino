@@ -13,6 +13,7 @@ import { LoginPage } from '@/features/auth/LoginPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { AppShell } from '@/features/dashboard/layout/AppShell'
 import { LandingPage } from '@/features/landing/LandingPage'
+import { TermsPage } from '@/features/legal/TermsPage'
 import { OrdersPage } from '@/features/orders/OrdersPage'
 import { PreviewPage } from '@/features/preview/PreviewPage'
 import { ProfilePage } from '@/features/profile/ProfilePage'
@@ -33,6 +34,7 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/syarat-ketentuan" element={<TermsPage />} />
       <Route path="/preview" element={<PreviewPage />} />
 
       <Route element={<ProtectedRoute />}>

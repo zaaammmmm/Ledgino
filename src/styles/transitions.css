@@ -234,6 +234,19 @@
   animation: t-kf-shimmer 1.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
+/* Sliding Split-Screen Auth Curtain (Right on Login -> Left on Register) */
+.t-auth-curtain {
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.t-auth-form-pane {
+  transition:
+    opacity 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .t-page-enter,
   .t-panel-swap,
@@ -255,7 +268,9 @@
   .t-dock-pill,
   .t-dock-item,
   .t-gooey-lead,
-  .t-gooey-trail {
+  .t-gooey-trail,
+  .t-auth-curtain,
+  .t-auth-form-pane {
     transition: none;
   }
 

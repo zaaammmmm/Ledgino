@@ -12,7 +12,7 @@ export const AUTH_SLIDES: readonly AuthSlide[] = [
     titleLine1: 'Cocokkan Struk.',
     titleLine2: 'Kunci Kuota Dapur.',
     caption:
-      'Baca foto bukti transfer dan cocokkan mutasi bank sebelum bahan segar terlanjur dimasak.',
+      'Baca foto bukti transfer dan cocokkan mutasi e-wallet sebelum bahan segar terlanjur dimasak.',
     accent: '#38bdf8',
     chip: '01 · Cek Mutasi',
     metric: '17 / 18 box sah',
