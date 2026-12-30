@@ -17,6 +17,7 @@ import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { PreviewPage } from './pages/PreviewPage'
+import { ProfilePage } from './pages/ProfilePage'
 import { ReportsPage } from './pages/ReportsPage'
 import { StockBankPage } from './pages/StockBankPage'
 
@@ -42,6 +43,7 @@ function AppRoutes() {
           <Route path="/persetujuan" element={<ApprovalsPage />} />
           <Route path="/stok" element={<StockBankPage />} />
           <Route path="/laporan" element={<ReportsPage />} />
+          <Route path="/profil" element={<ProfilePage />} />
         </Route>
       </Route>
 

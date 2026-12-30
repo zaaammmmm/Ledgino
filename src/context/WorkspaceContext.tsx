@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { clearJudgeCode, getJudgeCode, setJudgeCode } from '../lib/auth'
 import { ApiError, apiFetch } from '../lib/http'
 import { getMockWorkspace } from '../lib/mockWorkspace'
 import type {
   DemoResetResponse,
+  KitchenStock,
   ScenarioTag,
   StartAgentRunResponse,
   WorkspaceStateResponse,
@@ -15,9 +16,25 @@ import {
   type WorkspaceContextValue,
 } from './workspace-context'
 
+const CUSTOM_STOCKS_KEY = 'ledgino_custom_stocks_v1'
+
+function loadCustomStocks(): KitchenStock[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_STOCKS_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? (parsed as KitchenStock[]) : []
+  } catch {
+    return []
+  }
+}
+
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
-  const [workspace, setWorkspace] = useState<WorkspaceStateResponse | null>(
+  const [rawWorkspace, setWorkspace] = useState<WorkspaceStateResponse | null>(
     null,
+  )
+  const [customStocks, setCustomStocks] = useState<KitchenStock[]>(() =>
+    loadCustomStocks(),
   )
   const [isLoading, setIsLoading] = useState(true)
   const [isMockMode, setIsMockMode] = useState(false)
@@ -30,6 +47,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const [selectedScenario, setSelectedScenarioState] =
     useState<ScenarioTag>('SCENARIO_A')
+  const selectedScenarioRef = useRef<ScenarioTag>('SCENARIO_A')
   const [goalPrompt, setGoalPrompt] = useState<string>(
     DEFAULT_SCENARIO_PROMPTS.SCENARIO_A,
   )
@@ -60,6 +78,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const setSelectedScenario = useCallback((scenario: ScenarioTag) => {
+    selectedScenarioRef.current = scenario
     setSelectedScenarioState(scenario)
     setGoalPrompt(DEFAULT_SCENARIO_PROMPTS[scenario])
   }, [])
@@ -91,11 +110,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           setSelectedScenarioState(data.active_scenario)
         }
       })
-      .catch((err: unknown) => {
+      .catch(async (err: unknown) => {
         if (cancelled) return
         if (import.meta.env.DEV) {
+          // Brief 280ms settle in dev mock fallback so section skeletons never flash abruptly
+          await new Promise((resolve) => window.setTimeout(resolve, 280))
+          if (cancelled) return
           setIsMockMode(true)
-          setWorkspace(getMockWorkspace('SCENARIO_A'))
+          setWorkspace(getMockWorkspace(selectedScenarioRef.current))
           setErrorMessage(null)
           return
         }
@@ -145,7 +167,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         })
         setActionMessage({
           type: 'success',
-          text: 'Pengecekan pesanan dan mutasi bank dimulai. Pantau progres di bawah.',
+          text: 'Pengecekan pesanan dan mutasi e-wallet dimulai. Pantau progres di bawah.',
         })
         refreshWorkspace()
       } catch (err: unknown) {
@@ -220,6 +242,29 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     [isMockMode, isResetting, refreshWorkspace],
   )
 
+  const addStock = useCallback((stock: KitchenStock) => {
+    setCustomStocks((prev) => {
+      const next = [stock, ...prev]
+      try {
+        localStorage.setItem(CUSTOM_STOCKS_KEY, JSON.stringify(next))
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next
+    })
+  }, [])
+
+  const workspace = useMemo<WorkspaceStateResponse | null>(() => {
+    if (!rawWorkspace) return null
+    if (customStocks.length === 0) return rawWorkspace
+    const existingIds = new Set(rawWorkspace.stocks.map((s) => s.id))
+    const merged = [
+      ...rawWorkspace.stocks,
+      ...customStocks.filter((s) => !existingIds.has(s.id)),
+    ]
+    return { ...rawWorkspace, stocks: merged }
+  }, [rawWorkspace, customStocks])
+
   const value = useMemo<WorkspaceContextValue>(
     () => ({
       workspace,
@@ -240,6 +285,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       refreshWorkspace,
       runAgent,
       resetScenario,
+      addStock,
     }),
     [
       workspace,
@@ -259,6 +305,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       refreshWorkspace,
       runAgent,
       resetScenario,
+      addStock,
     ],
   )
 

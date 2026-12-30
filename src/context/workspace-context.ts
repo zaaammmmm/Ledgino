@@ -1,9 +1,13 @@
 import { createContext, useContext } from 'react'
-import type { ScenarioTag, WorkspaceStateResponse } from '../types/api'
+import type {
+  KitchenStock,
+  ScenarioTag,
+  WorkspaceStateResponse,
+} from '../types/api'
 
 export const DEFAULT_SCENARIO_PROMPTS: Record<ScenarioTag, string> = {
   SCENARIO_A:
-    'Rekonsiliasi seluruh pesanan kloter SABTU_PAGI: periksa bukti transfer terhadap mutasi bank, cegah struk tidak cocok memotong kuota, lalu ajukan alokasi yang valid.',
+    'Rekonsiliasi seluruh pesanan kloter SABTU_PAGI: periksa bukti transfer terhadap mutasi e-wallet, cegah struk tidak cocok memotong kuota, lalu ajukan alokasi yang valid.',
   SCENARIO_B:
     'Verifikasi pesanan kloter MINGGU_PAGI: bila permintaan valid melebihi sisa stok, cari slot atau menu pengganti dan siapkan penawaran jadwal ulang.',
   SCENARIO_C:
@@ -32,6 +36,7 @@ export interface WorkspaceContextValue {
   refreshWorkspace: () => void
   runAgent: (customPrompt?: string) => Promise<void>
   resetScenario: (scenario: ScenarioTag) => Promise<void>
+  addStock: (stock: KitchenStock) => void
 }
 
 export const WorkspaceContext = createContext<WorkspaceContextValue | null>(

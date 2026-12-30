@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { CSSProperties } from 'react'
 import {
   AlertTriangle,
   Building2,
+  Check,
   CheckCircle2,
   Minus,
   Plus,
@@ -9,7 +11,8 @@ import {
   ShieldAlert,
 } from 'lucide-react'
 import { formatIdr, formatSlotLabel } from '../components/DashboardBento/helpers'
-import { CheckOrdersSubNav } from '../components/Layout/CheckOrdersSubNav'
+import { CountUpNumber } from '../components/ui/CountUpNumber'
+import { ApprovalsSkeleton } from '../components/ui/SectionSkeletons'
 import { useWorkspace } from '../context/workspace-context'
 import { apiFetch } from '../lib/http'
 import type {
@@ -42,13 +45,13 @@ function readNumber(
 function friendlyAnomalyLabel(code: string): string {
   switch (code) {
     case 'AMOUNT_DISCREPANCY':
-      return 'Nominal tidak sama'
+      return 'Nominal selisih'
     case 'DUPLICATE_CLAIM':
-      return 'Struk sudah dipakai pesanan lain'
+      return 'Struk ganda'
     case 'SUSPECTED_TAMPERING':
-      return 'Foto struk perlu diperiksa ulang'
+      return 'Struk mencurigakan'
     default:
-      return 'Uang belum masuk di rekening'
+      return 'Belum masuk e-wallet'
   }
 }
 
@@ -161,7 +164,7 @@ export function ApprovalsPage() {
         type: 'success',
         text:
           action === 'APPROVE_HOLD'
-            ? 'Pesanan ditahan agar kuota aman dan bukti PDF siap diunduh di Rekap.'
+            ? 'Pesanan ditahan agar kuota aman dan bukti PDF siap diunduh di halaman Laporan.'
             : 'Saran penahanan diabaikan. Kuota dapur tidak berubah.',
       })
       setBusyId(null)
@@ -183,7 +186,7 @@ export function ApprovalsPage() {
         type: 'success',
         text:
           action === 'APPROVE_HOLD'
-            ? 'Pesanan ditahan untuk verifikasi dan bukti PDF telah disiapkan di halaman Rekap.'
+            ? 'Pesanan ditahan untuk verifikasi dan bukti PDF telah disiapkan di halaman Laporan.'
             : 'Saran penahanan diabaikan. Kuota stok tidak berubah.',
       })
       refreshWorkspace()
@@ -208,7 +211,7 @@ export function ApprovalsPage() {
     if (selectedItems.length === 0) {
       setFeedback({
         type: 'error',
-        text: 'Centang minimal satu pesanan terlebih dahulu.',
+        text: 'Pilih minimal satu pesanan terlebih dahulu.',
       })
       return
     }
@@ -225,7 +228,7 @@ export function ApprovalsPage() {
         type: 'success',
         text:
           action === 'APPROVE'
-            ? `${selectedItems.length} pesanan disetujui dan masuk ke Bon Masak di halaman Rekap.`
+            ? `${selectedItems.length} pesanan disetujui dan masuk ke Bon Masak di halaman Laporan.`
             : `${selectedItems.length} pesanan ditolak. Kuota dapur tetap utuh.`,
       })
       setBatchBusy(false)
@@ -276,391 +279,491 @@ export function ApprovalsPage() {
     (item) => getMediumEdit(item).selected,
   ).length
 
+  const totalRemainingQuota = useMemo(
+    () => (workspace?.stocks ?? []).reduce((sum, s) => sum + s.quota_remaining, 0),
+    [workspace?.stocks],
+  )
+
+  const highPct =
+    pendingItems.length > 0
+      ? Math.round((highRiskItems.length / pendingItems.length) * 100)
+      : 0
+  const mediumPct = Math.max(0, 100 - highPct)
+
   return (
-    <div className="space-y-5">
-      <header className="space-y-1">
-        <h1 className="text-[clamp(1.5rem,2.2vw,1.875rem)] font-bold leading-tight tracking-[-0.02em] text-ink">
-          Cek &amp; Pesan
+    <div className="space-y-4 lg:space-y-6 text-left">
+      {/* 1. Compact Page Header + Quiet Remaining Box Badge */}
+      <header className="flex items-center justify-between gap-3 border-b border-hairline pb-3 lg:pb-5">
+        <h1 className="font-sans text-[clamp(1.55rem,3.2vw,2.5rem)] font-bold leading-[1.08] tracking-[-0.03em] text-ink">
+          Meja Putusan.
         </h1>
-        <p className="text-sm text-ink-muted">
-          Bandingkan foto struk dengan rekening bank sebelum pesanan masuk ke
-          dapur.
-        </p>
+        <span className="shrink-0 rounded-full border border-hairline bg-surface px-3 py-1 text-xs font-bold text-ink tabular-nums">
+          <CountUpNumber value={totalRemainingQuota} /> box sisa
+        </span>
       </header>
 
-      <CheckOrdersSubNav />
-
-      {isLoading && !workspace && (
-        <div
-          aria-live="polite"
-          className="rounded-[14px] border border-hairline bg-surface px-4 py-3 text-sm text-ink-muted"
-        >
-          Memuat daftar yang perlu dicek...
-        </div>
-      )}
-
-      {errorMessage && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-risk-border bg-risk-bg px-4 py-3.5 text-sm text-risk"
-        >
-          <span>{errorMessage}</span>
-          <button
-            type="button"
-            onClick={refreshWorkspace}
-            className="min-h-11 rounded-[10px] bg-risk px-4 py-2 text-xs font-semibold text-white hover:bg-risk-hover"
-          >
-            Muat Ulang
-          </button>
-        </div>
-      )}
-
-      {feedback && (
-        <div
-          role={feedback.type === 'error' ? 'alert' : 'status'}
-          aria-live="polite"
-          className={`flex items-start gap-2 rounded-[14px] border px-4 py-3.5 text-sm font-medium ${
-            feedback.type === 'error'
-              ? 'border-risk-border bg-risk-bg text-risk'
-              : 'border-safe-border bg-safe-bg text-safe'
-          }`}
-        >
-          {feedback.type === 'error' ? (
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          ) : (
-            <CheckCircle2 className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          )}
-          <span>{feedback.text}</span>
-        </div>
-      )}
-
-      {!isLoading && pendingItems.length === 0 ? (
-        <div
-          role="status"
-          className="rounded-[18px] border border-hairline bg-surface px-6 py-12 text-center space-y-2"
-        >
-          <p className="text-base font-semibold text-ink">
-            Semua pesanan sudah beres dicek
-          </p>
-          <p className="text-sm text-ink-muted">
-            Jika ada pesan baru masuk, buka Beranda lalu tekan tombol cepat
-            Asisten untuk mengeceknya.
-          </p>
-        </div>
+      {isLoading ? (
+        <ApprovalsSkeleton />
       ) : (
-        <div className="space-y-6">
-          {/* 1. Exception-First: High-Risk Visual Struk vs M-Banking Cards (1-per-1, NO Approve All) */}
-          {highRiskItems.length > 0 && (
-            <section aria-labelledby="high-risk-heading" className="space-y-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <h2
-                  id="high-risk-heading"
-                  className="inline-flex items-center gap-2 text-base sm:text-lg font-bold text-risk"
-                >
-                  <ShieldAlert className="size-5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
-                  <span>Perlu Dicek Satu per Satu</span>
-                </h2>
-                <span className="rounded-full bg-risk px-2.5 py-0.5 text-xs font-bold tabular-nums text-white">
-                  {highRiskItems.length}
-                </span>
+        <>
+          {/* 2. Minimal Visual Queue Proportion Bar + 2 Tactile Jump Chips */}
+          {pendingItems.length > 0 && (
+            <section
+              aria-label="Ringkasan Antrean Putusan"
+              className="rounded-[20px] border border-hairline bg-surface p-4 space-y-3"
+            >
+              {/* Visual 2-Tone Proportional Queue Track */}
+              <div
+                aria-hidden="true"
+                className="flex h-2.5 w-full gap-1 overflow-hidden rounded-full bg-canvas p-[2px]"
+              >
+                {highRiskItems.length > 0 && (
+                  <span
+                    style={{ width: `${highPct}%` }}
+                    className="h-full rounded-full bg-risk transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  />
+                )}
+                {mediumRiskItems.length > 0 && (
+                  <span
+                    style={{ width: `${mediumPct}%` }}
+                    className="h-full rounded-full bg-safe transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  />
+                )}
               </div>
 
-              <ul className="space-y-4">
-                {highRiskItems.map((item) => {
-                  const chat = chatsById.get(item.chat_id)
-                  const payload = item.agent_proposed_payload
-                  const claimedAmount =
-                    readNumber(payload, 'claimed_amount_idr', 0) ||
-                    chat?.extracted_receipt_cache?.claimed_amount_idr ||
-                    0
-                  const anomalyCode =
-                    readString(payload, 'anomaly_category') ||
-                    'UNVERIFIED_MUTATION'
-                  const discrepancyEvidence =
-                    readString(payload, 'discrepancy_evidence') ||
-                    item.agent_reasoning
-                  const isBusy = busyId === item.id
+              {/* 2 Clean Icon + Number Chips (48px tall, 8px gap, minimal text) */}
+              <div className="grid grid-cols-2 gap-2 tabular-nums">
+                <a
+                  href="#high-risk-heading"
+                  className="t-press flex min-h-12 items-center justify-between gap-2 rounded-[14px] border border-risk-border bg-risk-bg/65 px-3.5 text-risk no-underline hover:bg-risk-bg"
+                >
+                  <span className="inline-flex items-center gap-2 text-xs font-bold">
+                    <ShieldAlert className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                    <span>Ditahan</span>
+                  </span>
+                  <span className="font-sans text-xl font-bold leading-none">
+                    <CountUpNumber value={highRiskItems.length} />
+                  </span>
+                </a>
 
-                  return (
-                    <li
-                      key={item.id}
-                      className="rounded-[18px] border border-risk-border bg-risk-bg p-4 sm:p-5 space-y-4"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                          <p className="text-base font-bold text-ink">
-                            {chat?.sender_display_name ?? 'Pelanggan'}
-                          </p>
-                          <p className="text-xs text-ink-muted">
-                            Perlu dipastikan dulu, belum tentu penipuan
-                          </p>
-                        </div>
-                        <span className="rounded-[6px] bg-risk px-2.5 py-1 text-xs font-semibold text-white">
-                          {friendlyAnomalyLabel(anomalyCode)}
-                        </span>
-                      </div>
-
-                      {/* Visual side-by-side comparison: Foto Struk vs Rekening Bank */}
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div className="rounded-[14px] border border-hairline bg-surface p-4 space-y-1.5">
-                          <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
-                            <ReceiptText className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                            <span>Di Foto Struk</span>
-                          </p>
-                          <p className="font-display text-2xl font-bold tabular-nums text-ink">
-                            {claimedAmount > 0
-                              ? formatIdr(claimedAmount)
-                              : 'Belum terbaca'}
-                          </p>
-                          {chat?.extracted_receipt_cache
-                            ?.claimed_reference_code && (
-                            <p className="font-mono text-xs text-ink-muted">
-                              Kode:{' '}
-                              {
-                                chat.extracted_receipt_cache
-                                  .claimed_reference_code
-                              }
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="rounded-[14px] border border-risk-border bg-surface p-4 space-y-1.5">
-                          <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-risk">
-                            <Building2 className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                            <span>Di Rekening Bank</span>
-                          </p>
-                          <p className="font-display text-xl font-bold text-risk">
-                            Tidak Cocok
-                          </p>
-                          <p className="text-sm leading-relaxed text-ink">
-                            {discrepancyEvidence}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label
-                          htmlFor={`high-reply-${item.id}`}
-                          className="block text-xs font-semibold text-ink"
-                        >
-                          Pesan sopan yang akan dikirim ke pembeli
-                        </label>
-                        <textarea
-                          id={`high-reply-${item.id}`}
-                          rows={2}
-                          value={getHighReply(item)}
-                          onChange={(e) =>
-                            setHighReplies((prev) => ({
-                              ...prev,
-                              [item.id]: e.target.value,
-                            }))
-                          }
-                          className="w-full rounded-[10px] border border-input-border bg-surface px-3.5 py-2.5 text-sm text-ink leading-relaxed"
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                        <button
-                          type="button"
-                          disabled={busyId !== null}
-                          onClick={() =>
-                            void decideHighRisk(item, 'APPROVE_HOLD')
-                          }
-                          className="inline-flex min-h-12 w-full items-center justify-center rounded-[10px] bg-risk px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-risk-hover disabled:opacity-60"
-                        >
-                          {isBusy
-                            ? 'Menyimpan...'
-                            : 'Tahan Pesanan & Buat Bukti PDF'}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busyId !== null}
-                          onClick={() => void decideHighRisk(item, 'REJECT')}
-                          className="inline-flex min-h-12 w-full items-center justify-center rounded-[10px] border border-input-border bg-surface px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-subtle disabled:opacity-60"
-                        >
-                          Abaikan Saran
-                        </button>
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
+                <a
+                  href="#medium-risk-heading"
+                  className="t-press flex min-h-12 items-center justify-between gap-2 rounded-[14px] border border-safe-border bg-safe-bg/65 px-3.5 text-safe no-underline hover:bg-safe-bg"
+                >
+                  <span className="inline-flex items-center gap-2 text-xs font-bold">
+                    <CheckCircle2 className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                    <span>Siap Masak</span>
+                  </span>
+                  <span className="font-sans text-xl font-bold leading-none">
+                    <CountUpNumber value={mediumRiskItems.length} />
+                  </span>
+                </a>
+              </div>
             </section>
           )}
 
-          {/* 2. Medium-Risk Batch Cards (Ready to Cook) */}
-          {mediumRiskItems.length > 0 && (
-            <section
-              aria-labelledby="medium-risk-heading"
-              className="space-y-3.5"
+          {errorMessage && (
+            <div
+              role="alert"
+              className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-[18px] border border-risk-border bg-risk-bg px-5 py-4 text-sm text-risk"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2
-                  id="medium-risk-heading"
-                  className="text-base sm:text-lg font-bold text-ink"
+              <span>{errorMessage}</span>
+              <button
+                type="button"
+                onClick={refreshWorkspace}
+                className="min-h-11 w-full sm:w-auto rounded-full bg-ink px-5 py-2 text-xs font-semibold text-white shadow-[0_2px_0_rgba(2,6,23,0.3)] active:translate-y-[1px] active:shadow-none transition-all whitespace-nowrap"
+              >
+                Muat Ulang
+              </button>
+            </div>
+          )}
+
+          {feedback && (
+            <div
+              role="status"
+              className={`rounded-[16px] border px-4 py-3 text-sm font-semibold ${
+                feedback.type === 'success'
+                  ? 'border-safe-border bg-safe-bg text-safe'
+                  : 'border-risk-border bg-risk-bg text-risk'
+              }`}
+            >
+              {feedback.text}
+            </div>
+          )}
+
+          {pendingItems.length === 0 ? (
+            <div
+              role="status"
+              className="rounded-[20px] border border-hairline bg-surface p-6 text-center space-y-2"
+            >
+              <CheckCircle2
+                className="mx-auto size-8 text-safe"
+                strokeWidth={1.9}
+                aria-hidden="true"
+              />
+              <p className="text-base font-bold text-ink">
+                Semua pesanan sudah diputuskan
+              </p>
+              <p className="text-xs text-ink-muted">
+                Tidak ada struk bermasalah atau tiket yang menunggu persetujuan.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {highRiskItems.length > 0 && (
+                <section
+                  aria-labelledby="high-risk-heading"
+                  className="space-y-3"
                 >
-                  Uang Sudah Cocok (Siap Dimasak)
-                </h2>
-                <span className="rounded-full border border-safe-border bg-safe-bg px-2.5 py-0.5 text-xs font-bold tabular-nums text-safe">
-                  {mediumRiskItems.length} pesanan
-                </span>
-              </div>
+                  <h2
+                    id="high-risk-heading"
+                    className="inline-flex items-center gap-2 text-base sm:text-lg font-bold text-risk"
+                  >
+                    <ShieldAlert className="size-4 sm:size-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                    <span>Struk Bermasalah ({highRiskItems.length})</span>
+                  </h2>
 
-              <ul className="space-y-3.5">
-                {mediumRiskItems.map((item) => {
-                  const chat = chatsById.get(item.chat_id)
-                  const stock = item.target_stock_id
-                    ? stocksById.get(item.target_stock_id)
-                    : undefined
-                  const mutation = item.matched_mutation_id
-                    ? mutationsById.get(item.matched_mutation_id)
-                    : undefined
-                  const edit = getMediumEdit(item)
+                  <ul className="space-y-4">
+                    {highRiskItems.map((item, idx) => {
+                      const chat = chatsById.get(item.chat_id)
+                      const payload = item.agent_proposed_payload
+                      const claimedAmount =
+                        readNumber(payload, 'claimed_amount_idr', 0) ||
+                        chat?.extracted_receipt_cache?.claimed_amount_idr ||
+                        0
+                      const anomalyCode =
+                        readString(payload, 'anomaly_category') ||
+                        'UNVERIFIED_MUTATION'
+                      const isBusy = busyId === item.id
+                      const cleanName = (chat?.sender_display_name ?? 'Pelanggan')
+                        .replace(/\[.*?\]/g, '')
+                        .trim()
 
-                  return (
-                    <li
-                      key={item.id}
-                      className="rounded-[18px] border border-hairline bg-surface p-4 sm:p-5 space-y-4"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <label className="inline-flex items-start gap-3">
-                          <input
-                            type="checkbox"
-                            checked={edit.selected}
-                            onChange={(e) =>
-                              updateMediumEdit(item, {
-                                selected: e.target.checked,
-                              })
-                            }
-                            className="mt-1 size-5 accent-accent"
-                          />
-                          <div>
-                            <p className="text-base font-bold text-ink">
-                              {chat?.sender_display_name ?? 'Pelanggan'}
+                      return (
+                        <li
+                          key={item.id}
+                          style={{ '--stagger-i': Math.min(idx, 8) } as CSSProperties}
+                          className="t-stagger-item rounded-[20px] sm:rounded-[22px] border border-risk-border bg-surface overflow-hidden shadow-[0_10px_26px_rgba(15,23,42,0.05)]"
+                        >
+                          {/* Compact Single-Line Header */}
+                          <div className="flex items-center justify-between gap-2 border-b border-risk-border bg-risk-bg px-4 py-3 sm:px-6">
+                            <p className="truncate text-sm sm:text-base font-bold text-ink">
+                              {cleanName}
                             </p>
-                            <p className="text-sm text-ink-muted">
-                              {stock
-                                ? `${stock.menu_name} · ${formatSlotLabel(stock.po_slot)}`
-                                : 'Jadwal PO'}
-                            </p>
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-risk-border bg-surface px-2.5 py-0.5 text-[11px] font-bold text-risk">
+                              <AlertTriangle className="size-3" aria-hidden="true" />
+                              {friendlyAnomalyLabel(anomalyCode)}
+                            </span>
+                          </div>
+
+                          <div className="p-4 sm:p-6 space-y-4">
+                            {/* Side-by-Side 2-Col Visual Comparator + 1-Line Selisih Bar */}
+                            <div className="overflow-hidden rounded-[16px] border border-hairline bg-surface">
+                              <div className="grid grid-cols-2 divide-x divide-hairline tabular-nums">
+                                {/* Left: Foto Struk */}
+                                <div className="p-3.5 sm:p-4 space-y-1">
+                                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-ink-muted">
+                                    <ReceiptText className="size-3.5 shrink-0 text-ink" strokeWidth={1.9} aria-hidden="true" />
+                                    Foto Struk
+                                  </span>
+                                  <p className="text-lg sm:text-xl font-bold leading-tight text-ink">
+                                    {claimedAmount > 0
+                                      ? formatIdr(claimedAmount)
+                                      : '—'}
+                                  </p>
+                                  {chat?.extracted_receipt_cache
+                                    ?.claimed_reference_code && (
+                                    <p className="truncate text-[10px] font-medium text-ink-muted">
+                                      {
+                                        chat.extracted_receipt_cache
+                                          .claimed_reference_code
+                                      }
+                                    </p>
+                                  )}
+                                </div>
+
+                                {/* Right: Mutasi E-Wallet */}
+                                <div className="p-3.5 sm:p-4 space-y-1 bg-risk-bg/35">
+                                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-risk">
+                                    <Building2 className="size-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
+                                    Mutasi E-Wallet
+                                  </span>
+                                  <p className="text-lg sm:text-xl font-bold leading-tight text-risk">
+                                    Rp 0
+                                  </p>
+                                  <p className="truncate text-[10px] font-semibold text-risk/85">
+                                    Tidak tercatat
+                                  </p>
+                                </div>
+                              </div>
+
+                              {/* 1-Line Selisih Footer */}
+                              {claimedAmount > 0 && (
+                                <div className="flex items-center justify-between gap-2 border-t border-risk-border bg-risk-bg px-3.5 py-2.5 sm:px-4 tabular-nums">
+                                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-risk">
+                                    <AlertTriangle className="size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                                    Selisih
+                                  </span>
+                                  <span className="text-sm font-bold text-risk">
+                                    −{formatIdr(claimedAmount)}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Editable Reply */}
+                            <div className="space-y-1.5">
+                              <label
+                                htmlFor={`high-reply-${item.id}`}
+                                className="block text-xs font-semibold text-ink-muted"
+                              >
+                                Balasan ke Pembeli
+                              </label>
+                              <textarea
+                                id={`high-reply-${item.id}`}
+                                rows={2}
+                                value={getHighReply(item)}
+                                onChange={(e) =>
+                                  setHighReplies((prev) => ({
+                                    ...prev,
+                                    [item.id]: e.target.value,
+                                  }))
+                                }
+                                className="w-full rounded-[14px] border border-hairline bg-canvas px-3.5 py-2.5 text-xs sm:text-sm text-ink leading-relaxed focus:border-ink focus:bg-surface focus:outline-none"
+                              />
+                            </div>
+
+                            {/* Tactile Click-Feel Decision Buttons (48px tall, 8px gap, scale 0.96 spring) */}
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                              <button
+                                type="button"
+                                disabled={busyId !== null}
+                                onClick={() =>
+                                  void decideHighRisk(item, 'APPROVE_HOLD')
+                                }
+                                className="t-press inline-flex min-h-12 flex-1 items-center justify-center rounded-full bg-ink px-5 text-sm font-semibold text-white shadow-[0_3px_0_rgba(2,6,23,0.3)] hover:bg-ink-hover active:shadow-none disabled:opacity-55"
+                              >
+                                {isBusy
+                                  ? 'Menyimpan...'
+                                  : 'Tahan & Buat Bukti PDF'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busyId !== null}
+                                onClick={() => void decideHighRisk(item, 'REJECT')}
+                                className="t-press inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-full border border-hairline bg-surface px-5 text-sm font-semibold text-ink shadow-[0_2px_0_rgba(15,23,42,0.08)] hover:border-ink/40 hover:bg-canvas active:shadow-none disabled:opacity-55 whitespace-nowrap"
+                              >
+                                Abaikan
+                              </button>
+                            </div>
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </section>
+              )}
+
+              {mediumRiskItems.length > 0 && (
+                <section
+                  aria-labelledby="medium-risk-heading"
+                  className="space-y-3"
+                >
+                  <h2
+                    id="medium-risk-heading"
+                    className="text-base sm:text-lg font-bold text-ink"
+                  >
+                    Siap Dimasak ({mediumRiskItems.length})
+                  </h2>
+
+                  <ul className="space-y-4">
+                    {mediumRiskItems.map((item, idx) => {
+                      const chat = chatsById.get(item.chat_id)
+                      const stock = item.target_stock_id
+                        ? stocksById.get(item.target_stock_id)
+                        : undefined
+                      const mutation = item.matched_mutation_id
+                        ? mutationsById.get(item.matched_mutation_id)
+                        : undefined
+                      const edit = getMediumEdit(item)
+                      const cleanName = (chat?.sender_display_name ?? 'Pelanggan')
+                        .replace(/\[.*?\]/g, '')
+                        .trim()
+
+                      return (
+                        <li
+                          key={item.id}
+                          style={{
+                            '--stagger-i': Math.min(idx + highRiskItems.length, 8),
+                          } as CSSProperties}
+                          className={`t-stagger-item overflow-hidden rounded-[20px] sm:rounded-[22px] border bg-surface transition-colors ${
+                            edit.selected
+                              ? 'border-safe-border shadow-[0_10px_26px_rgba(15,23,42,0.04)]'
+                              : 'border-hairline opacity-75'
+                          }`}
+                        >
+                          {/* Green Header Bar + Checkbox Toggle */}
+                          <div className="flex items-center justify-between gap-3 border-b border-safe-border/60 bg-safe-bg/65 px-4 py-3 sm:px-6">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateMediumEdit(item, { selected: !edit.selected })
+                              }
+                              className="flex min-w-0 items-center gap-3 text-left"
+                            >
+                              <span
+                                className={`flex size-6 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+                                  edit.selected
+                                    ? 'border-safe bg-safe text-white'
+                                    : 'border-hairline bg-surface text-transparent'
+                                }`}
+                              >
+                                <Check className="size-3.5" strokeWidth={2.5} aria-hidden="true" />
+                              </span>
+                              <div className="min-w-0">
+                                <p className="truncate text-sm sm:text-base font-bold text-ink">
+                                  {cleanName}
+                                </p>
+                                <p className="truncate text-xs font-medium text-ink-muted">
+                                  {stock
+                                    ? `${stock.menu_name} · ${formatSlotLabel(stock.po_slot)}`
+                                    : 'Pesanan Siap Masak'}
+                                </p>
+                              </div>
+                            </button>
+
                             {mutation && (
-                              <p className="mt-0.5 text-xs font-semibold text-safe tabular-nums">
-                                Uang masuk cocok: {formatIdr(mutation.amount_idr)}
-                              </p>
+                              <div className="shrink-0 text-right tabular-nums">
+                                <span className="block text-sm font-bold text-safe">
+                                  +{formatIdr(mutation.amount_idr)}
+                                </span>
+                                <span className="block text-[10px] font-semibold text-ink-muted">
+                                  Cocok e-wallet
+                                </span>
+                              </div>
                             )}
                           </div>
-                        </label>
 
-                        <span className="rounded-[6px] border border-safe-border bg-safe-bg px-2.5 py-1 text-xs font-semibold text-safe">
-                          {item.tool_name === 'propose_reschedule_offer'
-                            ? 'Tawarkan Pindah Jadwal'
-                            : 'Siap Masak'}
-                        </span>
-                      </div>
+                          <div className="p-4 sm:p-6 space-y-4">
+                            {/* Inline Quantity Stepper (48px thumb targets) */}
+                            <div className="flex items-center justify-between gap-3 rounded-[14px] border border-hairline bg-canvas px-4 py-2.5">
+                              <span className="text-xs sm:text-sm font-semibold text-ink">
+                                Jumlah Porsi (Box)
+                              </span>
+                              <div className="flex items-center gap-2 tabular-nums">
+                                <button
+                                  type="button"
+                                  aria-label="Kurangi jumlah box"
+                                  onClick={() =>
+                                    updateMediumEdit(item, {
+                                      qty: Math.max(1, edit.qty - 1),
+                                    })
+                                  }
+                                  className="t-press inline-flex size-12 items-center justify-center rounded-full border border-hairline bg-surface text-ink hover:border-ink"
+                                >
+                                  <Minus className="size-4" strokeWidth={2} aria-hidden="true" />
+                                </button>
+                                <span className="min-w-8 text-center text-base font-bold text-ink">
+                                  {edit.qty}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label="Tambah jumlah box"
+                                  onClick={() =>
+                                    updateMediumEdit(item, { qty: edit.qty + 1 })
+                                  }
+                                  className="t-press inline-flex size-12 items-center justify-center rounded-full border border-hairline bg-surface text-ink hover:border-ink"
+                                >
+                                  <Plus className="size-4" strokeWidth={2} aria-hidden="true" />
+                                </button>
+                              </div>
+                            </div>
 
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
-                        <div className="sm:col-span-5 space-y-1.5">
-                          <span className="block text-xs font-semibold text-ink">
-                            Jumlah Porsi (Box)
-                          </span>
-                          <div className="inline-flex items-center gap-3">
-                            <button
-                              type="button"
-                              aria-label="Kurangi jumlah box"
-                              onClick={() =>
-                                updateMediumEdit(item, {
-                                  qty: Math.max(1, edit.qty - 1),
-                                })
-                              }
-                              className="inline-flex min-h-12 min-w-12 items-center justify-center rounded-[10px] border border-input-border bg-canvas text-ink hover:bg-subtle"
-                            >
-                              <Minus className="size-4" strokeWidth={2} aria-hidden="true" />
-                            </button>
-                            <span className="min-w-10 text-center font-display text-2xl font-bold tabular-nums text-ink">
-                              {edit.qty}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label="Tambah jumlah box"
-                              onClick={() =>
-                                updateMediumEdit(item, { qty: edit.qty + 1 })
-                              }
-                              className="inline-flex min-h-12 min-w-12 items-center justify-center rounded-[10px] border border-input-border bg-canvas text-ink hover:bg-subtle"
-                            >
-                              <Plus className="size-4" strokeWidth={2} aria-hidden="true" />
-                            </button>
+                            {/* Clean 2-Column Kitchen Note & Buyer Reply */}
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                              <div className="space-y-1.5">
+                                <label
+                                  htmlFor={`note-${item.id}`}
+                                  className="block text-xs font-semibold text-ink"
+                                >
+                                  Catatan untuk Dapur
+                                </label>
+                                <input
+                                  id={`note-${item.id}`}
+                                  type="text"
+                                  value={edit.kitchenNote}
+                                  onChange={(e) =>
+                                    updateMediumEdit(item, {
+                                      kitchenNote: e.target.value,
+                                    })
+                                  }
+                                  placeholder="Contoh: Sambal dipisah"
+                                  className="w-full min-h-12 rounded-[14px] border border-hairline bg-canvas px-4 py-2 text-sm text-ink focus:border-ink focus:bg-surface focus:outline-none"
+                                />
+                              </div>
+
+                              <div className="space-y-1.5">
+                                <label
+                                  htmlFor={`reply-${item.id}`}
+                                  className="block text-xs font-semibold text-ink"
+                                >
+                                  Pesan Balasan ke Pembeli
+                                </label>
+                                <textarea
+                                  id={`reply-${item.id}`}
+                                  rows={2}
+                                  value={edit.replyDraft}
+                                  onChange={(e) =>
+                                    updateMediumEdit(item, {
+                                      replyDraft: e.target.value,
+                                    })
+                                  }
+                                  className="w-full rounded-[14px] border border-hairline bg-canvas px-4 py-2.5 text-sm text-ink focus:border-ink focus:bg-surface focus:outline-none"
+                                />
+                              </div>
+                            </div>
                           </div>
-                        </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
 
-                        <div className="sm:col-span-7 space-y-1.5">
-                          <label
-                            htmlFor={`note-${item.id}`}
-                            className="block text-xs font-semibold text-ink"
-                          >
-                            Catatan untuk Dapur
-                          </label>
-                          <input
-                            id={`note-${item.id}`}
-                            type="text"
-                            value={edit.kitchenNote}
-                            onChange={(e) =>
-                              updateMediumEdit(item, {
-                                kitchenNote: e.target.value,
-                              })
-                            }
-                            placeholder="Contoh: Sambal dipisah"
-                            className="w-full min-h-12 rounded-[10px] border border-input-border bg-surface px-3.5 py-2 text-sm text-ink"
-                          />
-                        </div>
-                      </div>
+                  {/* Tactile Batch Confirmation Bar */}
+                  <div className="rounded-[20px] sm:rounded-[22px] border border-hairline bg-surface p-4 sm:p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-sm font-semibold text-ink">
+                      Terpilih{' '}
+                      <strong className="text-safe tabular-nums">
+                        {selectedMediumCount} dari {mediumRiskItems.length}
+                      </strong>{' '}
+                      pesanan siap dimasak
+                    </p>
 
-                      <div className="space-y-1.5">
-                        <label
-                          htmlFor={`reply-${item.id}`}
-                          className="block text-xs font-semibold text-ink"
-                        >
-                          Pesan Balasan ke Pembeli
-                        </label>
-                        <textarea
-                          id={`reply-${item.id}`}
-                          rows={2}
-                          value={edit.replyDraft}
-                          onChange={(e) =>
-                            updateMediumEdit(item, {
-                              replyDraft: e.target.value,
-                            })
-                          }
-                          className="w-full rounded-[10px] border border-input-border bg-surface px-3.5 py-2.5 text-sm text-ink"
-                        />
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <button
-                  type="button"
-                  disabled={batchBusy || selectedMediumCount === 0}
-                  onClick={() => void decideMediumBatch('APPROVE')}
-                  className="inline-flex min-h-13 w-full items-center justify-center rounded-[12px] bg-accent px-5 py-3 text-base font-bold text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
-                >
-                  {batchBusy
-                    ? 'Menyimpan...'
-                    : `Setujui & Masak (${selectedMediumCount} Pesanan)`}
-                </button>
-                <button
-                  type="button"
-                  disabled={batchBusy || selectedMediumCount === 0}
-                  onClick={() => void decideMediumBatch('REJECT')}
-                  className="inline-flex min-h-13 w-full items-center justify-center rounded-[12px] border border-input-border bg-surface px-4 py-3 text-sm font-semibold text-ink transition-colors hover:bg-subtle disabled:opacity-60"
-                >
-                  Tolak yang Dicentang
-                </button>
-              </div>
-            </section>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <button
+                        type="button"
+                        disabled={batchBusy || selectedMediumCount === 0}
+                        onClick={() => void decideMediumBatch('REJECT')}
+                        className="t-press inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-full border border-hairline bg-surface px-5 py-2.5 text-sm font-semibold text-ink shadow-[0_2px_0_rgba(15,23,42,0.08)] hover:border-ink/40 hover:bg-canvas active:shadow-none disabled:opacity-45 whitespace-nowrap"
+                      >
+                        Tolak Pilihan
+                      </button>
+                      <button
+                        type="button"
+                        disabled={batchBusy || selectedMediumCount === 0}
+                        onClick={() => void decideMediumBatch('APPROVE')}
+                        className="t-press inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-full bg-accent px-6 py-2.5 text-sm font-bold text-white shadow-[0_3px_0_rgba(7,89,133,0.32)] hover:bg-accent-hover active:shadow-none disabled:opacity-45 whitespace-nowrap"
+                      >
+                        {batchBusy
+                          ? 'Menyimpan...'
+                          : `Setujui & Masak (${selectedMediumCount})`}
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              )}
+            </div>
           )}
-        </div>
+        </>
       )}
     </div>
   )

@@ -1,5 +1,11 @@
 import { useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
+import {
+  ChefHat,
+  FileWarning,
+  History,
+  MessageSquareCheck,
+} from 'lucide-react'
 import type {
   ExecutedOrderAudit,
   IncomingChatSummary,
@@ -9,6 +15,7 @@ import { AuditLogTab } from './AuditLogTab'
 import { IascPdfTab } from './IascPdfTab'
 import { KitchenTicketsTab } from './KitchenTicketsTab'
 import { OutboxLogTab } from './OutboxLogTab'
+import { OriginSelect } from '../ui/OriginSelect'
 
 export type OutputTabId = 'tickets' | 'outbox' | 'iasc' | 'audit'
 const TAB_ORDER: OutputTabId[] = ['tickets', 'outbox', 'iasc', 'audit']
@@ -17,6 +24,8 @@ export interface OutputTabsPanelProps {
   tickets: KitchenTicket[]
   auditLogs: ExecutedOrderAudit[]
   chats: IncomingChatSummary[]
+  activeTab?: OutputTabId
+  onTabChange?: (tab: OutputTabId) => void
   onRefreshWorkspace?: () => void
 }
 
@@ -24,9 +33,16 @@ export function OutputTabsPanel({
   tickets,
   auditLogs,
   chats,
+  activeTab: controlledTab,
+  onTabChange,
   onRefreshWorkspace,
 }: OutputTabsPanelProps) {
-  const [activeTab, setActiveTab] = useState<OutputTabId>('tickets')
+  const [internalTab, setInternalTab] = useState<OutputTabId>('tickets')
+  const activeTab = controlledTab ?? internalTab
+  const setActiveTab = (tab: OutputTabId) => {
+    setInternalTab(tab)
+    onTabChange?.(tab)
+  }
   const tabRefs = useRef<Record<OutputTabId, HTMLButtonElement | null>>({
     tickets: null,
     outbox: null,
@@ -43,12 +59,50 @@ export function OutputTabsPanel({
     [auditLogs],
   )
 
-  const tabs: Array<{ id: OutputTabId; label: string; count: number }> = [
-    { id: 'tickets', label: 'Tiket Masak', count: tickets.length },
-    { id: 'outbox', label: 'Pesan Terkirim', count: auditLogs.length },
-    { id: 'iasc', label: 'Bukti PDF', count: iascReadyCount },
-    { id: 'audit', label: 'Riwayat', count: auditLogs.length },
+  const tabs: Array<{
+    id: OutputTabId
+    label: string
+    count: number
+    icon: typeof ChefHat
+    dotClass: string
+    iconChipClass: string
+  }> = [
+    {
+      id: 'tickets',
+      label: 'Tiket Masak',
+      count: tickets.length,
+      icon: ChefHat,
+      dotClass: 'bg-wait',
+      iconChipClass: 'border-wait-border bg-wait-bg text-wait',
+    },
+    {
+      id: 'outbox',
+      label: 'Pesan Terkirim',
+      count: auditLogs.length,
+      icon: MessageSquareCheck,
+      dotClass: 'bg-accent',
+      iconChipClass: 'border-accent/25 bg-accent-soft text-accent',
+    },
+    {
+      id: 'iasc',
+      label: 'Bukti PDF',
+      count: iascReadyCount,
+      icon: FileWarning,
+      dotClass: 'bg-risk',
+      iconChipClass: 'border-risk-border bg-risk-bg text-risk',
+    },
+    {
+      id: 'audit',
+      label: 'Jejak Putusan',
+      count: auditLogs.length,
+      icon: History,
+      dotClass: 'bg-safe',
+      iconChipClass: 'border-safe-border bg-safe-bg text-safe',
+    },
   ]
+
+  const currentTabMeta = tabs.find((t) => t.id === activeTab) ?? tabs[0]
+  const CurrentIcon = currentTabMeta.icon
 
   function handleTabKeyDown(
     event: KeyboardEvent<HTMLButtonElement>,
@@ -76,12 +130,47 @@ export function OutputTabsPanel({
   return (
     <section
       aria-label="Tab Luaran Operasional"
-      className="rounded-[14px] border border-hairline bg-surface p-5 sm:p-6 space-y-5"
+      className="rounded-[20px] sm:rounded-[22px] border border-hairline bg-surface text-left"
     >
+      {/* Mobile Header + Origin-Anchored Category Menu (< 640px: Zero Horizontal Scroll) */}
+      <div className="flex items-center justify-between gap-2 border-b border-hairline p-4 sm:hidden">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span
+            aria-hidden="true"
+            className={`flex size-9 shrink-0 items-center justify-center rounded-[10px] border ${currentTabMeta.iconChipClass}`}
+          >
+            <CurrentIcon className="size-4" strokeWidth={2} />
+          </span>
+          <div className="min-w-0">
+            <h2 className="truncate text-sm font-bold text-ink">
+              {currentTabMeta.label}
+            </h2>
+            <p className="text-[11px] font-medium text-ink-muted tabular-nums">
+              {currentTabMeta.count} data tercatat
+            </p>
+          </div>
+        </div>
+
+        <OriginSelect<OutputTabId>
+          ariaLabel="Pilih kategori laporan"
+          value={activeTab}
+          onChange={setActiveTab}
+          align="right"
+          className="shrink-0"
+          options={tabs.map((tab) => ({
+            value: tab.id,
+            label: tab.label,
+            count: tab.count,
+            dotClass: tab.dotClass,
+          }))}
+        />
+      </div>
+
+      {/* Tablet & Desktop 4-Column Equal Segmented Bar (sm+: Zero Overflow Scroll) */}
       <div
         role="tablist"
         aria-label="Kategori Laporan"
-        className="flex flex-wrap gap-2 border-b border-hairline pb-4"
+        className="hidden sm:grid grid-cols-4 border-b border-hairline rounded-t-[22px] bg-canvas/55 p-1.5 gap-1.5"
       >
         {tabs.map((tab, index) => {
           const isActive = activeTab === tab.id
@@ -99,18 +188,22 @@ export function OutputTabsPanel({
               id={`output-tab-${tab.id}`}
               onClick={() => setActiveTab(tab.id)}
               onKeyDown={(e) => handleTabKeyDown(e, index)}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-[10px] border px-4 py-2 text-sm font-semibold transition-colors duration-150 ${
+              className={`t-press inline-flex min-h-11 items-center justify-center gap-2 rounded-[14px] px-3 text-xs md:text-sm font-semibold whitespace-nowrap ${
                 isActive
-                  ? 'border-accent bg-accent text-white'
-                  : 'border-hairline bg-canvas text-ink-muted hover:bg-subtle hover:text-ink'
+                  ? 'bg-surface text-ink shadow-[0_2px_8px_rgba(15,23,42,0.08)] border border-hairline'
+                  : 'text-ink-muted hover:text-ink hover:bg-surface/60 border border-transparent'
               }`}
             >
-              <span>{tab.label}</span>
               <span
-                className={`rounded-full px-2 py-0.5 font-mono text-xs tabular-nums ${
+                className={`size-2 shrink-0 rounded-full ${tab.dotClass}`}
+                aria-hidden="true"
+              />
+              <span className="truncate">{tab.label}</span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
                   isActive
-                    ? 'bg-white/20 text-white'
-                    : 'bg-surface text-ink-muted'
+                    ? 'bg-ink text-white'
+                    : 'bg-surface text-ink-muted border border-hairline'
                 }`}
               >
                 {tab.count}
@@ -125,7 +218,7 @@ export function OutputTabsPanel({
         role="tabpanel"
         id={`output-tabpanel-${activeTab}`}
         aria-labelledby={`output-tab-${activeTab}`}
-        className="animate-page-enter"
+        className="t-panel-swap p-4 sm:p-6"
       >
         {activeTab === 'tickets' && <KitchenTicketsTab tickets={tickets} />}
         {activeTab === 'outbox' && (
