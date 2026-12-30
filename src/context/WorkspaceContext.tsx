@@ -7,7 +7,7 @@ import {
   setJudgeCode,
 } from '../lib/auth'
 import { ApiError, apiFetch } from '../lib/http'
-import { getMockWorkspace } from '../lib/mockWorkspace'
+import { getMockWorkspace } from '../data/workspaceMock'
 import type {
   DemoResetResponse,
   KitchenStock,

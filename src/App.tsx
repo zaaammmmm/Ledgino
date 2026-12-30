@@ -6,20 +6,19 @@ import {
   Routes,
   useNavigate,
 } from 'react-router-dom'
-import { TooltipProvider } from '@/components/ui/tooltip'
-import { AppShell } from './components/Layout/AppShell'
-import { ProtectedRoute } from './components/ProtectedRoute'
-import { registerUnauthorizedHandler } from './lib/http'
-import { ApprovalsPage } from './pages/ApprovalsPage'
-import { DashboardPage } from './pages/DashboardPage'
-import { LandingPage } from './pages/LandingPage'
-import { LoginPage } from './pages/LoginPage'
-import { NotFoundPage } from './pages/NotFoundPage'
-import { OrdersPage } from './pages/OrdersPage'
-import { PreviewPage } from './pages/PreviewPage'
-import { ProfilePage } from './pages/ProfilePage'
-import { ReportsPage } from './pages/ReportsPage'
-import { StockBankPage } from './pages/StockBankPage'
+import { NotFoundPage } from '@/components/NotFoundPage'
+import { ProtectedRoute } from '@/components/ProtectedRoute'
+import { ApprovalsPage } from '@/features/approvals/ApprovalsPage'
+import { LoginPage } from '@/features/auth/LoginPage'
+import { DashboardPage } from '@/features/dashboard/DashboardPage'
+import { AppShell } from '@/features/dashboard/layout/AppShell'
+import { LandingPage } from '@/features/landing/LandingPage'
+import { OrdersPage } from '@/features/orders/OrdersPage'
+import { PreviewPage } from '@/features/preview/PreviewPage'
+import { ProfilePage } from '@/features/profile/ProfilePage'
+import { ReportsPage } from '@/features/reports/ReportsPage'
+import { StockBankPage } from '@/features/stock-bank/StockBankPage'
+import { registerUnauthorizedHandler } from '@/lib/http'
 
 function AppRoutes() {
   const navigate = useNavigate()
@@ -55,11 +54,9 @@ function AppRoutes() {
 
 function App() {
   return (
-    <TooltipProvider>
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
-    </TooltipProvider>
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
   )
 }
 

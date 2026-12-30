@@ -1,0 +1,115 @@
+:root {
+  /* Wayfarer Core Palette (Alabaster, Slate Ink, Trust Blue, Crimson Alert) */
+  --bg-canvas: #f4f6f8;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --ink-primary: #0f172a;
+  --ink-hover: #020617;
+  --ink-secondary: #475569;
+  --surface-night: #0b1220;
+  --surface-photo-card: #1e293b;
+  --on-night: #f8fafc;
+  --on-night-variant: #94a3b8;
+  --border-hairline: rgba(15, 23, 42, 0.12);
+  --border-input: rgba(15, 23, 42, 0.2);
+
+  /* Single Brand Accent: Trust Blue (light) / Sky Lit (dark) */
+  --accent: #0369a1;
+  --accent-hover: #075985;
+  --accent-soft: #e0f2fe;
+  --focus-dark: #7dd3fc;
+
+  /* Semantic Status Tokens (WCAG AA Verified) */
+  --status-safe-fg: #166534;
+  --status-safe-bg: #f0fdf4;
+  --status-safe-border: #86efac;
+
+  --status-wait-fg: #92400e;
+  --status-wait-bg: #fffbeb;
+  --status-wait-border: #fcd34d;
+
+  --status-risk-fg: #96383e;
+  --status-risk-hover: #7d2d32;
+  --status-risk-bg: #faf3f3;
+  --status-risk-border: #e6caca;
+
+  --status-info-fg: #0369a1;
+  --status-info-bg: #f0f9ff;
+  --status-info-border: #7dd3fc;
+
+  --status-neutral-fg: #475569;
+  --status-neutral-bg: #f1f5f9;
+  --status-neutral-border: #cbd5e1;
+
+  /* Typography: Inter Variable (primary UI/headings/body) + JetBrains Mono (code/audit data only) */
+  --font-head: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-body: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-reading: var(--font-body);
+  --font-code: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@theme {
+  --font-display: var(--font-head);
+  --font-sans: var(--font-body);
+  --font-serif: var(--font-reading);
+  --font-mono: var(--font-code);
+
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-subtle: var(--bg-subtle);
+  --color-ink: var(--ink-primary);
+  --color-ink-hover: var(--ink-hover);
+  --color-ink-muted: var(--ink-secondary);
+  --color-night: var(--surface-night);
+  --color-night-card: var(--surface-photo-card);
+  --color-on-night: var(--on-night);
+  --color-on-night-muted: var(--on-night-variant);
+  --color-hairline: var(--border-hairline);
+  --color-input-border: var(--border-input);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-focus-dark: var(--focus-dark);
+
+  --color-safe: var(--status-safe-fg);
+  --color-safe-bg: var(--status-safe-bg);
+  --color-safe-border: var(--status-safe-border);
+
+  --color-wait: var(--status-wait-fg);
+  --color-wait-bg: var(--status-wait-bg);
+  --color-wait-border: var(--status-wait-border);
+
+  --color-risk: var(--status-risk-fg);
+  --color-risk-hover: var(--status-risk-hover);
+  --color-risk-bg: var(--status-risk-bg);
+  --color-risk-border: var(--status-risk-border);
+
+  --color-info: var(--status-info-fg);
+  --color-info-bg: var(--status-info-bg);
+  --color-info-border: var(--status-info-border);
+
+  --color-neutral: var(--status-neutral-fg);
+  --color-neutral-bg: var(--status-neutral-bg);
+  --color-neutral-border: var(--status-neutral-border);
+
+  /* prompt-kit semantic aliases mapped to Wayfarer */
+  --color-background: var(--bg-surface);
+  --color-foreground: var(--ink-primary);
+  --color-card: var(--bg-surface);
+  --color-card-foreground: var(--ink-primary);
+  --color-popover: var(--surface-night);
+  --color-popover-foreground: var(--on-night);
+  --color-primary: var(--ink-primary);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: var(--bg-subtle);
+  --color-secondary-foreground: var(--ink-primary);
+  --color-muted: var(--bg-subtle);
+  --color-muted-foreground: var(--ink-secondary);
+  --color-accent-foreground: #ffffff;
+  --color-destructive: var(--status-risk-fg);
+  --color-border: var(--border-hairline);
+  --color-input: var(--border-input);
+  --color-ring: var(--ink-primary);
+
+  --shadow-modal: 0 20px 50px rgba(15, 23, 42, 0.16);
+}
