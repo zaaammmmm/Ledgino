@@ -79,7 +79,18 @@
 }
 
 .nav-btn-wipe-soft::before {
-  background-color: var(--accent-soft);
+  background-color: #e4eaf1;
+}
+
+.nav-btn-wipe-soft:hover,
+.nav-btn-wipe-soft:focus-visible {
+  color: var(--ink-primary);
+  border-color: rgba(15, 23, 42, 0.34);
+}
+
+.nav-btn-wipe-soft:hover .nav-btn-arrow,
+.nav-btn-wipe-soft:focus-visible .nav-btn-arrow {
+  color: var(--ink-primary);
 }
 
 .nav-btn-wipe:hover::before,
@@ -89,7 +100,9 @@
 }
 
 .nav-btn-arrow {
-  transition: transform 740ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    transform 740ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 520ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .nav-btn-wipe:hover .nav-btn-arrow,
