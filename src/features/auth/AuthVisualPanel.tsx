@@ -12,30 +12,44 @@ interface AuthVisualPanelProps {
   className?: string
 }
 
+// Calm photography cyclorama sweep: soft overhead studio light + gentle tonal depth, zero pattern clutter
+const SLIDE_BACKDROPS = [
+  // 01 · Cek Mutasi: cool slate-mist studio sweep
+  'radial-gradient(ellipse 85% 58% at 50% 34%, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0) 70%), linear-gradient(180deg, #edf2f7 0%, #e4ecf4 56%, #d8e3ee 100%)',
+  // 02 · Tahan Rawan: warm alabaster-stone studio sweep
+  'radial-gradient(ellipse 85% 58% at 50% 34%, rgba(255, 253, 248, 0.72) 0%, rgba(255, 253, 248, 0) 70%), linear-gradient(180deg, #f3f0e8 0%, #ebe5d9 56%, #e0d8c9 100%)',
+  // 03 · Kendali Pemilik: calm mineral-sage studio sweep
+  'radial-gradient(ellipse 85% 58% at 50% 34%, rgba(252, 255, 253, 0.72) 0%, rgba(252, 255, 253, 0) 70%), linear-gradient(180deg, #ecf3ef 0%, #e2ece6 56%, #d5e4dc 100%)',
+] as const
+
 export function AuthVisualPanel({
   mode,
   compact = false,
   className = '',
 }: AuthVisualPanelProps) {
   const [slideIndex, setSlideIndex] = useState(0)
+  const [isDragging3D, setIsDragging3D] = useState(false)
 
   useEffect(() => {
+    if (isDragging3D) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const timer = window.setInterval(() => {
+    const timer = window.setTimeout(() => {
       setSlideIndex((prev) => (prev + 1) % AUTH_SLIDES.length)
     }, 5200)
-    return () => window.clearInterval(timer)
-  }, [])
+    return () => window.clearTimeout(timer)
+  }, [slideIndex, isDragging3D])
 
   const activeSlide = AUTH_SLIDES[slideIndex]
+  const backdropStyle = { background: SLIDE_BACKDROPS[slideIndex] }
 
   if (compact) {
     return (
       <aside
         aria-label="Visual meja kasir 3D Ledgino"
-        className={`relative overflow-hidden rounded-[18px] border border-hairline bg-[#eef2f6] px-4 pt-3 pb-3 text-ink ${className}`}
+        style={backdropStyle}
+        className={`relative overflow-hidden border-b border-hairline px-4 pt-3.5 pb-3 text-ink transition-[background] duration-500 ${className}`}
       >
-        <div className="flex items-center justify-between gap-2">
+        <div className="relative z-10 flex items-center justify-between gap-2">
           <span className="font-mono text-[10px] font-semibold tracking-[0.04em] text-ink-muted tabular-nums">
             {activeSlide.chip}
           </span>
@@ -67,13 +81,18 @@ export function AuthVisualPanel({
           </div>
         </div>
 
-        <div className="-mx-2">
-          <AuthClayDesk3D mode={mode} activeSlide={slideIndex} compact />
+        <div className="relative z-10 -mx-4">
+          <AuthClayDesk3D
+            mode={mode}
+            activeSlide={slideIndex}
+            compact
+            onDraggingChange={setIsDragging3D}
+          />
         </div>
 
         <div
           key={`compact-slide-${slideIndex}`}
-          className="t-panel-swap flex items-baseline justify-between gap-2 border-t border-hairline pt-2.5"
+          className="t-panel-swap relative z-10 flex items-baseline justify-between gap-2 border-t border-hairline pt-2.5"
         >
           <p className="truncate font-display text-sm font-bold tracking-[-0.02em] text-ink">
             {activeSlide.titleLine1}{' '}
@@ -90,7 +109,8 @@ export function AuthVisualPanel({
   return (
     <aside
       aria-label="Visual meja kasir 3D Ledgino"
-      className={`relative flex h-full flex-col justify-between overflow-hidden rounded-[22px] border border-hairline bg-[#eef2f6] p-5 text-ink sm:p-7 lg:p-8 ${className}`}
+      style={backdropStyle}
+      className={`relative flex h-full flex-col justify-between overflow-hidden p-6 text-ink transition-[background] duration-500 sm:p-7 lg:p-8 ${className}`}
     >
       {/* Top editorial bar: BrandMark + quiet mono index */}
       <div className="relative z-10 flex items-center justify-between gap-3">
@@ -106,9 +126,13 @@ export function AuthVisualPanel({
         </span>
       </div>
 
-      {/* Center: Real-time Three.js Isometric Matte-Clay Cashier & Ledger Diorama */}
-      <div className="relative z-10 -mx-2 my-1">
-        <AuthClayDesk3D mode={mode} activeSlide={slideIndex} />
+      {/* Center: Real-time Three.js Isometric Matte-Clay Cashier & Ledger Diorama (360° drag-rotatable) */}
+      <div className="relative z-10 -mx-6 my-1 sm:-mx-7 lg:-mx-8">
+        <AuthClayDesk3D
+          mode={mode}
+          activeSlide={slideIndex}
+          onDraggingChange={setIsDragging3D}
+        />
       </div>
 
       {/* Bottom editorial caption + slide switcher + direct mode switch button */}

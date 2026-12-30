@@ -233,6 +233,15 @@ export function LoginPage() {
   const loginFormContent = (
     <div className="mx-auto w-full max-w-[372px] space-y-5">
       <header className="space-y-1.5 text-left sm:text-center">
+        <div className="pb-1 lg:hidden">
+          <Link
+            to="/"
+            aria-label="Ledgino — Beranda"
+            className="inline-flex items-center no-underline"
+          >
+            <BrandMark tone="light" size="sm" />
+          </Link>
+        </div>
         <h1
           id="login-heading"
           className="font-display text-[1.75rem] font-bold tracking-[-0.03em] text-ink sm:text-[2rem]"
@@ -257,9 +266,12 @@ export function LoginPage() {
       )}
 
       <form onSubmit={handleLoginSubmit} className="space-y-3.5">
-        <div data-auth-field="">
-          <label htmlFor="login-email" className="sr-only">
-            Alamat email
+        <div data-auth-field="" className="space-y-1.5">
+          <label
+            htmlFor="login-email"
+            className="block text-xs font-semibold text-ink"
+          >
+            Email
           </label>
           <div className="relative flex items-center">
             <Mail
@@ -280,15 +292,18 @@ export function LoginPage() {
                 setLoginEmail(e.target.value)
                 if (errorMessage) setErrorMessage(null)
               }}
-              placeholder="Alamat email"
+              placeholder="nama@usaha.com"
               className="w-full min-h-12 rounded-[14px] border border-input-border bg-canvas/55 pr-4 pl-10 text-base sm:text-sm text-ink placeholder:text-ink-muted/75 transition-colors focus:border-accent focus:bg-surface"
             />
           </div>
         </div>
 
-        <div data-auth-field="">
-          <label htmlFor="login-password" className="sr-only">
-            Password
+        <div data-auth-field="" className="space-y-1.5">
+          <label
+            htmlFor="login-password"
+            className="block text-xs font-semibold text-ink"
+          >
+            Kata Sandi
           </label>
           <div className="relative flex items-center">
             <Lock
@@ -308,7 +323,7 @@ export function LoginPage() {
                 setLoginPassword(e.target.value)
                 if (errorMessage) setErrorMessage(null)
               }}
-              placeholder="Password"
+              placeholder="Masukkan kata sandi"
               className="w-full min-h-12 rounded-[14px] border border-input-border bg-canvas/55 pr-12 pl-10 text-base sm:text-sm text-ink placeholder:text-ink-muted/75 transition-colors focus:border-accent focus:bg-surface"
             />
             <button
@@ -391,6 +406,15 @@ export function LoginPage() {
   const registerFormContent = (
     <div className="mx-auto w-full max-w-[372px] space-y-5">
       <header className="space-y-1.5 text-left sm:text-center">
+        <div className="pb-1 lg:hidden">
+          <Link
+            to="/"
+            aria-label="Ledgino — Beranda"
+            className="inline-flex items-center no-underline"
+          >
+            <BrandMark tone="light" size="sm" />
+          </Link>
+        </div>
         <h1
           id="register-heading"
           className="font-display text-[1.75rem] font-bold tracking-[-0.03em] text-ink sm:text-[2rem]"
@@ -415,9 +439,12 @@ export function LoginPage() {
       )}
 
       <form onSubmit={handleRegisterSubmit} className="space-y-3">
-        <div data-auth-field="">
-          <label htmlFor="register-fullname" className="sr-only">
-            Nama lengkap
+        <div data-auth-field="" className="space-y-1.5">
+          <label
+            htmlFor="register-fullname"
+            className="block text-xs font-semibold text-ink"
+          >
+            Nama Lengkap
           </label>
           <div className="relative flex items-center">
             <User
@@ -437,15 +464,18 @@ export function LoginPage() {
                 setFullName(e.target.value)
                 if (errorMessage) setErrorMessage(null)
               }}
-              placeholder="Nama lengkap"
+              placeholder="Contoh: Sari Wulandari"
               className="w-full min-h-12 rounded-[14px] border border-input-border bg-canvas/55 pr-4 pl-10 text-base sm:text-sm text-ink placeholder:text-ink-muted/75 transition-colors focus:border-accent focus:bg-surface"
             />
           </div>
         </div>
 
-        <div data-auth-field="">
-          <label htmlFor="register-email" className="sr-only">
-            Email pengguna
+        <div data-auth-field="" className="space-y-1.5">
+          <label
+            htmlFor="register-email"
+            className="block text-xs font-semibold text-ink"
+          >
+            Email
           </label>
           <div className="relative flex items-center">
             <Mail
@@ -466,15 +496,18 @@ export function LoginPage() {
                 setRegEmail(e.target.value)
                 if (errorMessage) setErrorMessage(null)
               }}
-              placeholder="Email pengguna"
+              placeholder="nama@usaha.com"
               className="w-full min-h-12 rounded-[14px] border border-input-border bg-canvas/55 pr-4 pl-10 text-base sm:text-sm text-ink placeholder:text-ink-muted/75 transition-colors focus:border-accent focus:bg-surface"
             />
           </div>
         </div>
 
-        <div data-auth-field="" className="space-y-2">
-          <label htmlFor="register-password" className="sr-only">
-            Password
+        <div data-auth-field="" className="space-y-1.5">
+          <label
+            htmlFor="register-password"
+            className="block text-xs font-semibold text-ink"
+          >
+            Kata Sandi
           </label>
           <div className="relative flex items-center">
             <Lock
@@ -494,7 +527,7 @@ export function LoginPage() {
                 setRegPassword(e.target.value)
                 if (errorMessage) setErrorMessage(null)
               }}
-              placeholder="Password"
+              placeholder="Minimal 6 karakter"
               className="w-full min-h-12 rounded-[14px] border border-input-border bg-canvas/55 pr-12 pl-10 text-base sm:text-sm text-ink placeholder:text-ink-muted/75 transition-colors focus:border-accent focus:bg-surface"
             />
             <button
@@ -518,8 +551,11 @@ export function LoginPage() {
         </div>
 
         <div data-auth-field="" className="space-y-1.5">
-          <label htmlFor="register-confirm-password" className="sr-only">
-            Konfirmasi password
+          <label
+            htmlFor="register-confirm-password"
+            className="block text-xs font-semibold text-ink"
+          >
+            Konfirmasi Kata Sandi
           </label>
           <div className="relative flex items-center">
             <Lock
@@ -540,7 +576,7 @@ export function LoginPage() {
                 setConfirmPassword(e.target.value)
                 if (errorMessage) setErrorMessage(null)
               }}
-              placeholder="Konfirmasi password"
+              placeholder="Ulangi kata sandi"
               className={`w-full min-h-12 rounded-[14px] border bg-canvas/55 pr-12 pl-10 text-base sm:text-sm text-ink placeholder:text-ink-muted/75 transition-colors focus:bg-surface ${
                 isConfirmMismatch
                   ? 'border-risk focus:border-risk'
@@ -637,21 +673,10 @@ export function LoginPage() {
 
   return (
     <div className="landing-font-unified relative flex min-h-dvh flex-col bg-canvas text-ink">
-      {/* Mobile-only BrandMark header (desktop already shows BrandMark inside AuthVisualPanel) */}
-      <div className="mx-auto flex w-full max-w-[1060px] items-center justify-center px-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] sm:px-6 lg:hidden">
-        <Link
-          to="/"
-          aria-label="Ledgino — Beranda"
-          className="inline-flex min-h-11 items-center no-underline"
-        >
-          <BrandMark tone="light" size="sm" />
-        </Link>
-      </div>
-
-      <main className="mx-auto flex w-full max-w-[1060px] flex-1 items-start lg:items-center justify-center px-4 py-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-6 lg:py-8">
+      <main className="mx-auto flex w-full max-w-[1060px] flex-1 items-start lg:items-center justify-center px-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-6 lg:py-8">
         {!isDesktop ? (
-          /* Mobile & Tablet Layout (< 1024px): Compact 3D Banner + Horizontal Form Track */
-          <div className="w-full max-w-[460px] overflow-hidden rounded-[24px] border border-hairline bg-surface p-4 shadow-[0_18px_44px_rgba(15,23,42,0.07)] sm:p-5 space-y-4">
+          /* Mobile & Tablet Layout (< 1024px): Edge-to-Edge 3D Banner + Horizontal Form Track */
+          <div className="w-full max-w-[460px] overflow-hidden rounded-[24px] border border-hairline bg-surface shadow-[0_18px_44px_rgba(15,23,42,0.07)]">
             <AuthVisualPanel mode={mode} compact />
 
             {/* Horizontal Sliding Form Track on Mobile (Matches Desktop Curtain Feel) */}
@@ -668,7 +693,7 @@ export function LoginPage() {
                   aria-labelledby="login-heading"
                   aria-hidden={isRegister}
                   inert={isRegister}
-                  className="w-1/2 shrink-0 px-0.5 pt-1"
+                  className="w-1/2 shrink-0 px-4 pt-5 pb-5 sm:px-6 sm:pt-6 sm:pb-6"
                 >
                   {loginFormContent}
                 </section>
@@ -676,7 +701,7 @@ export function LoginPage() {
                   aria-labelledby="register-heading"
                   aria-hidden={!isRegister}
                   inert={!isRegister}
-                  className="w-1/2 shrink-0 px-0.5 pt-1"
+                  className="w-1/2 shrink-0 px-4 pt-5 pb-5 sm:px-6 sm:pt-6 sm:pb-6"
                 >
                   {registerFormContent}
                 </section>
@@ -718,14 +743,14 @@ export function LoginPage() {
               {registerFormContent}
             </section>
 
-            {/* Sliding Visual Hero Curtain (Right on Login -> glides to Left on Register) */}
+            {/* Sliding Visual Hero Curtain (Flush edge-to-edge, Right on Login -> glides to Left on Register) */}
             <div
               style={{
                 transform: isRegister
                   ? 'translate3d(0%, 0, 0)'
                   : 'translate3d(100%, 0, 0)',
               }}
-              className="t-auth-curtain absolute inset-y-3 left-3 z-20 w-[calc(50%-0.75rem)]"
+              className="t-auth-curtain absolute inset-y-0 left-0 z-20 w-1/2"
             >
               <AuthVisualPanel mode={mode} />
             </div>
