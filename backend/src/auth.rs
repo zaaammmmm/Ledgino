@@ -387,11 +387,33 @@ pub async fn register(
     ))
 }
 
-pub async fn session(session: AuthSession) -> Json<SessionResponse> {
+pub async fn session(
+    State(state): State<AppState>,
+    session: AuthSession,
+) -> Json<SessionResponse> {
+    let mut owner = session.owner_profile();
+    if !session
+        .email
+        .eq_ignore_ascii_case(state.config.demo_owner_email.trim())
+    {
+        if let Ok(Some(full_name)) = sqlx::query_scalar::<_, String>(
+            "SELECT full_name FROM owner_accounts WHERE lower(email) = lower($1)",
+        )
+        .persistent(false)
+        .bind(&session.email)
+        .fetch_optional(&state.db)
+        .await
+        {
+            if !full_name.trim().is_empty() {
+                owner.display_name = full_name;
+            }
+        }
+    }
+
     Json(SessionResponse {
         authenticated: true,
         expires_at: session.expires_at,
-        owner: session.owner_profile(),
+        owner,
     })
 }
 
