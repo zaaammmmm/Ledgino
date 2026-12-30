@@ -338,7 +338,7 @@ export function buildAuthClayScenes(
 
   // Left: Thermal receipt printer + rising verified slip
   const printer1 = new THREE.Group()
-  printer1.position.set(-1.05, 0.52, 0.02)
+  printer1.position.set(-1.16, 0.52, 0.02)
   const pBody = new THREE.Mesh(
     track(new RoundedBoxGeometry(0.76, 0.44, 0.72, 4, 0.09)),
     clayMat(0x1e293b, 0.65, 0.08),
@@ -362,25 +362,25 @@ export function buildAuthClayScenes(
   printer1.add(receiptPaper)
   s1.add(printer1)
 
-  // Glowing sync bridge rail + smooth match pulse orb strictly between printer & terminal
+  // Sync bridge rail + smooth pulse orb in wide clear channel between printer (-0.78) & terminal (-0.28)
   const bridge = new THREE.Mesh(
-    track(new RoundedBoxGeometry(0.56, 0.055, 0.14, 3, 0.02)),
+    track(new RoundedBoxGeometry(0.46, 0.05, 0.14, 3, 0.02)),
     clayMat(0xbae6fd, 0.55),
   )
-  bridge.position.set(-0.5, 0.55, 0.06)
+  bridge.position.set(-0.53, 0.545, 0.05)
   s1.add(bridge)
 
   const matchPulseOrb = new THREE.Mesh(
-    track(new THREE.SphereGeometry(0.08, 16, 16)),
+    track(new THREE.SphereGeometry(0.062, 18, 18)),
     clayMat(0x0284c7, 0.25),
   )
-  matchPulseOrb.position.set(-0.5, 0.65, 0.06)
+  matchPulseOrb.position.set(-0.53, 0.65, 0.05)
   matchPulseOrb.castShadow = true
   s1.add(matchPulseOrb)
 
   // Center: E-Wallet / Bank Mutation terminal
   const phone1 = new THREE.Group()
-  phone1.position.set(0.06, 0.52, 0.08)
+  phone1.position.set(0.14, 0.52, 0.08)
   const standBase = new THREE.Mesh(
     track(new RoundedBoxGeometry(0.74, 0.08, 0.56, 3, 0.03)),
     clayMat(0xcbd5e1, 0.72),
@@ -406,7 +406,7 @@ export function buildAuthClayScenes(
   s1.add(phone1)
 
   // Right: 2 neat locked green kitchen bento boxes
-  addBoxStack(s1, track, clayMat, 1.06, 0.52, -0.02, [
+  addBoxStack(s1, track, clayMat, 1.14, 0.52, -0.02, [
     { body: 0x0369a1, lid: 0xe0f2fe, rot: 0.05 },
     { body: 0x166534, lid: 0xdcfce7, rot: -0.06 },
   ])

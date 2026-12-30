@@ -27,6 +27,7 @@ export function AuthClayDesk3D({
   const pointerTargetRef = useRef({ x: 0, y: 0 })
   const dragRef = useRef({
     active: false,
+    hasRotated: false,
     pointerId: -1,
     lastX: 0,
     lastY: 0,
@@ -181,11 +182,12 @@ export function AuthClayDesk3D({
         const slide = shownSlideRef.current
         if (slide === 0) {
           refs.receiptPaper.position.y = 0.72 + Math.sin(t * 2) * 0.02
-          const p = (t * 0.5) % 1
-          const orbScale = Math.sin(p * Math.PI)
-          refs.matchPulseOrb.position.x = -0.68 + p * 0.36
-          refs.matchPulseOrb.position.y = 0.61 + orbScale * 0.14
-          refs.matchPulseOrb.scale.setScalar(Math.max(0.001, orbScale))
+          const p = (t * 0.45) % 1
+          const arc = Math.sin(p * Math.PI)
+          refs.matchPulseOrb.position.x = -0.71 + p * 0.36
+          refs.matchPulseOrb.position.y = 0.625 + arc * 0.105
+          refs.matchPulseOrb.position.z = 0.05
+          refs.matchPulseOrb.scale.setScalar(Math.max(0.001, arc))
         } else if (slide === 1) {
           refs.alertCard.rotation.z = -0.06 + Math.sin(t * 2) * 0.024
           const smoothLatch = Math.pow(0.5 + 0.5 * Math.sin(t * 2.1), 3)
@@ -234,6 +236,9 @@ export function AuthClayDesk3D({
         const dy = e.clientY - drag.lastY
         drag.lastX = e.clientX
         drag.lastY = e.clientY
+        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+          drag.hasRotated = true
+        }
         drag.targetYaw += dx * 0.011
         drag.targetPitch = Math.max(
           -0.32,
@@ -289,7 +294,7 @@ export function AuthClayDesk3D({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Sequential GSAP diorama swap + reset drag offset gently on slide change
+  // Sequential GSAP diorama swap while preserving the user's last rotated angle
   useEffect(() => {
     const stageGroup = stageRef.current
     const refs = refsRef.current
@@ -302,12 +307,14 @@ export function AuthClayDesk3D({
 
     if (reduced) {
       swapTlRef.current?.kill()
-      baseYawRef.current.value = targetYaw
-      dragRef.current.yaw = 0
-      dragRef.current.targetYaw = 0
-      dragRef.current.pitch = 0
-      dragRef.current.targetPitch = 0
-      stageGroup.rotation.set(0, targetYaw, 0)
+      if (!dragRef.current.hasRotated) {
+        baseYawRef.current.value = targetYaw
+      }
+      stageGroup.rotation.set(
+        dragRef.current.pitch,
+        baseYawRef.current.value + dragRef.current.yaw,
+        0,
+      )
       shownSlideRef.current = activeSlide
       refs.groups.forEach((g, idx) => {
         g.visible = idx === activeSlide
@@ -318,12 +325,14 @@ export function AuthClayDesk3D({
       return
     }
 
-    gsap.to(baseYawRef.current, {
-      value: targetYaw,
-      duration: 0.72,
-      ease: 'power3.out',
-      overwrite: 'auto',
-    })
+    if (!dragRef.current.hasRotated) {
+      gsap.to(baseYawRef.current, {
+        value: targetYaw,
+        duration: 0.72,
+        ease: 'power3.out',
+        overwrite: 'auto',
+      })
+    }
 
     const prevSlide = shownSlideRef.current
     if (prevSlide === activeSlide) {
@@ -332,10 +341,6 @@ export function AuthClayDesk3D({
       })
       return
     }
-
-    // Gently re-center user drag rotation when moving to a new slide
-    dragRef.current.targetYaw = 0
-    dragRef.current.targetPitch = 0
 
     swapTlRef.current?.kill()
     refs.groups.forEach((g, idx) => {
