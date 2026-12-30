@@ -4,7 +4,7 @@ import { Eye, EyeOff, KeyRound, ShieldCheck } from 'lucide-react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { BrandMark } from '../components/BrandMark'
 import { PublicHeader } from '../components/PublicHeader'
-import { isAuthenticated, setToken } from '../lib/auth'
+import { isAuthenticated, isAuthGuardBypassed, setToken } from '../lib/auth'
 import { ApiError, apiFetch } from '../lib/http'
 import type { LoginRequest, LoginResponse } from '../types/api'
 
@@ -79,6 +79,11 @@ export function LoginPage() {
         )
       } else if (err instanceof ApiError && err.status === 429) {
         setErrorMessage(err.message)
+      } else if (isAuthGuardBypassed()) {
+        const target =
+          state?.from && state.from !== '/login' ? state.from : '/dashboard'
+        navigate(target, { replace: true })
+        return
       } else {
         setErrorMessage(
           err instanceof Error

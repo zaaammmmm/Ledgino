@@ -32,10 +32,9 @@ export function isAuthenticated(): boolean {
   return getToken() !== null
 }
 
-// ponytail: dev-only auth guard bypass for UI debugging; auto-disabled in production builds (set VITE_ENABLE_AUTH_GUARD=true to test guard in dev)
+// ponytail: temporary auth guard bypass for dashboard preview without backend; restore `import.meta.env.DEV &&` or set VITE_ENABLE_AUTH_GUARD=true before production release
 export function isAuthGuardBypassed(): boolean {
   return (
-    import.meta.env.DEV &&
     (import.meta.env.VITE_ENABLE_AUTH_GUARD as string | undefined) !== 'true'
   )
 }

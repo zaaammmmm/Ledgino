@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { clearJudgeCode, getJudgeCode, setJudgeCode } from '../lib/auth'
+import {
+  clearJudgeCode,
+  getJudgeCode,
+  isAuthGuardBypassed,
+  setJudgeCode,
+} from '../lib/auth'
 import { ApiError, apiFetch } from '../lib/http'
 import { getMockWorkspace } from '../lib/mockWorkspace'
 import type {
@@ -112,8 +117,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       })
       .catch(async (err: unknown) => {
         if (cancelled) return
-        if (import.meta.env.DEV) {
-          // Brief 280ms settle in dev mock fallback so section skeletons never flash abruptly
+        if (import.meta.env.DEV || isAuthGuardBypassed()) {
+          // Brief 280ms settle in mock fallback so section skeletons never flash abruptly
           await new Promise((resolve) => window.setTimeout(resolve, 280))
           if (cancelled) return
           setIsMockMode(true)
