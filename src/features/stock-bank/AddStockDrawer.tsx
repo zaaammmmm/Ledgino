@@ -1,62 +1,99 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { CSSProperties, FormEvent } from 'react'
 import { Plus, X } from 'lucide-react'
 import { formatSlotLabel } from '@/lib/formatters'
+import {
+  buildKitchenStock,
+  getStockCategoryTemplates,
+  OTHER_STOCK_CATEGORY,
+  resolveStockCategoryValue,
+  STOCK_DAY_OPTIONS,
+  STOCK_SESSION_OPTIONS,
+} from '@/lib/stockTemplates'
+import type { UmkmCategory } from '@/lib/umkmProfile'
 import type { KitchenStock } from '@/types/api'
 
 interface AddStockDrawerProps {
   isOpen: boolean
-  categorySuggestions: string[]
+  businessCategory: UmkmCategory
   onClose: () => void
   onCreateStock: (stock: KitchenStock, feedbackMessage: string) => void
 }
 
 export function AddStockDrawer({
   isOpen,
-  categorySuggestions,
+  businessCategory,
   onClose,
   onCreateStock,
 }: AddStockDrawerProps) {
+  const templates = getStockCategoryTemplates(businessCategory)
   const [stockMenuName, setStockMenuName] = useState('')
-  const [stockCategoryInput, setStockCategoryInput] = useState('Makanan Berat')
+  const [selectedCategory, setSelectedCategory] = useState<string>(
+    templates[0] ?? OTHER_STOCK_CATEGORY,
+  )
+  const [customCategoryInput, setCustomCategoryInput] = useState('')
   const [stockDaySlot, setStockDaySlot] = useState('SABTU')
   const [stockSessionSlot, setStockSessionSlot] = useState('PAGI')
   const [stockQuotaTotal, setStockQuotaTotal] = useState('15')
   const [stockUnitPrice, setStockUnitPrice] = useState('45000')
+  const [formError, setFormError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!isOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isOpen, onClose])
 
   if (!isOpen) return null
+
+  const activeChoice =
+    selectedCategory === OTHER_STOCK_CATEGORY ||
+    templates.includes(selectedCategory)
+      ? selectedCategory
+      : (templates[0] ?? OTHER_STOCK_CATEGORY)
+  const isOtherSelected = activeChoice === OTHER_STOCK_CATEGORY
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const cleanName = stockMenuName.trim()
-    if (!cleanName) return
-    const qty = Math.max(1, Math.round(Number(stockQuotaTotal) || 1))
-    const price = Math.max(0, Math.round(Number(stockUnitPrice) || 0))
-    const cleanCategory = stockCategoryInput.trim() || 'Produk Utama'
-    const poSlot = `${stockDaySlot}_${stockSessionSlot}`
-    const skuPrefix =
-      cleanName
-        .replace(/[^A-Za-z0-9]/g, '')
-        .slice(0, 6)
-        .toUpperCase() || 'STK'
-
-    const newStock: KitchenStock = {
-      id: `stk-custom-${Date.now()}`,
-      sku_code: `${skuPrefix}-${stockDaySlot.slice(0, 2)}${stockSessionSlot.slice(0, 1)}`,
-      menu_name: cleanName,
-      category: cleanCategory,
-      po_slot: poSlot,
-      unit_price_idr: price,
-      quota_total: qty,
-      quota_allocated: 0,
-      quota_remaining: qty,
-      updated_at: new Date().toISOString(),
+    if (!cleanName) {
+      setFormError('Silakan tulis nama produk terlebih dahulu.')
+      return
+    }
+    const cleanCategory = resolveStockCategoryValue(
+      activeChoice,
+      customCategoryInput,
+    )
+    if (!cleanCategory) {
+      setFormError('Silakan tulis kategori stok lainnya.')
+      return
+    }
+    const parsedPrice = Math.round(Number(stockUnitPrice))
+    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+      setFormError('Harga per unit harus lebih dari Rp0.')
+      return
     }
 
+    const newStock = buildKitchenStock({
+      menuName: cleanName,
+      category: cleanCategory,
+      daySlot: stockDaySlot,
+      sessionSlot: stockSessionSlot,
+      quotaTotal: stockQuotaTotal,
+      unitPriceIdr: parsedPrice,
+    })
+
+    setFormError(null)
     setStockMenuName('')
+    if (isOtherSelected) {
+      setCustomCategoryInput('')
+    }
     onCreateStock(
       newStock,
-      `Stok "${cleanName}" (${qty} unit · ${formatSlotLabel(poSlot)}) berhasil ditambahkan.`,
+      `Stok "${newStock.menu_name}" (${newStock.category} · ${newStock.quota_total} unit · ${formatSlotLabel(newStock.po_slot)}) berhasil ditambahkan.`,
     )
   }
 
@@ -75,7 +112,7 @@ export function AddStockDrawer({
         <div className="flex items-start justify-between gap-3 border-b border-white/14 pb-4">
           <div className="space-y-0.5">
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-focus-dark">
-              Input Stok Usaha
+              Input Stok · {businessCategory}
             </p>
             <h2 className="text-base sm:text-xl font-bold tracking-[-0.02em] text-white">
               Tambah Stok Produk Baru
@@ -92,7 +129,88 @@ export function AddStockDrawer({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <span
+              id="add-stock-category-label"
+              className="block text-xs font-semibold text-on-night-muted"
+            >
+              Kategori Stok *
+            </span>
+            <div
+              role="radiogroup"
+              aria-labelledby="add-stock-category-label"
+              className="flex flex-wrap gap-2"
+            >
+              {templates.map((tpl) => {
+                const isSelected = activeChoice === tpl
+                return (
+                  <button
+                    key={tpl}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    onClick={() => {
+                      setSelectedCategory(tpl)
+                      setFormError(null)
+                    }}
+                    className={`t-press inline-flex min-h-11 items-center rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                      isSelected
+                        ? 'border-white bg-white text-ink'
+                        : 'border-white/18 bg-white/6 text-white hover:border-white/40'
+                    }`}
+                  >
+                    {tpl}
+                  </button>
+                )
+              })}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={isOtherSelected}
+                onClick={() => {
+                  setSelectedCategory(OTHER_STOCK_CATEGORY)
+                  setFormError(null)
+                }}
+                className={`t-press inline-flex min-h-11 items-center rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                  isOtherSelected
+                    ? 'border-white bg-white text-ink'
+                    : 'border-white/18 bg-white/6 text-white hover:border-white/40'
+                }`}
+              >
+                Lainnya
+              </button>
+            </div>
+          </div>
+
+          <div
+            className={`grid grid-cols-1 gap-4 ${
+              isOtherSelected ? 'sm:grid-cols-2' : ''
+            }`}
+          >
+            {isOtherSelected && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="add-stock-custom-category"
+                  className="block text-xs font-semibold text-on-night-muted"
+                >
+                  Tulis Kategori Lainnya *
+                </label>
+                <input
+                  id="add-stock-custom-category"
+                  type="text"
+                  required
+                  autoFocus
+                  value={customCategoryInput}
+                  onChange={(e) => {
+                    setCustomCategoryInput(e.target.value)
+                    setFormError(null)
+                  }}
+                  placeholder="Contoh: Frozen Food, Paket Bundling"
+                  className="min-h-12 w-full rounded-[14px] border border-white/18 bg-white/6 px-4 text-sm text-white placeholder:text-on-night-muted/70 focus:border-focus-dark focus:outline-none"
+                />
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <label
                 htmlFor="add-stock-name"
@@ -104,40 +222,15 @@ export function AddStockDrawer({
                 id="add-stock-name"
                 type="text"
                 required
-                autoFocus
+                autoFocus={!isOtherSelected}
                 value={stockMenuName}
-                onChange={(e) => setStockMenuName(e.target.value)}
+                onChange={(e) => {
+                  setStockMenuName(e.target.value)
+                  setFormError(null)
+                }}
                 placeholder="Contoh: Nasi Kebuli Kambing"
                 className="min-h-12 w-full rounded-[14px] border border-white/18 bg-white/6 px-4 text-sm text-white placeholder:text-on-night-muted/70 focus:border-focus-dark focus:outline-none"
               />
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="add-stock-category"
-                className="block text-xs font-semibold text-on-night-muted"
-              >
-                Kategori Stok *
-              </label>
-              <input
-                id="add-stock-category"
-                type="text"
-                required
-                list="stock-category-suggestions"
-                value={stockCategoryInput}
-                onChange={(e) => setStockCategoryInput(e.target.value)}
-                placeholder="Contoh: Makanan Berat"
-                className="min-h-12 w-full rounded-[14px] border border-white/18 bg-white/6 px-4 text-sm text-white placeholder:text-on-night-muted/70 focus:border-focus-dark focus:outline-none"
-              />
-              <datalist id="stock-category-suggestions">
-                {categorySuggestions.map((cat) => (
-                  <option key={cat} value={cat} />
-                ))}
-                <option value="Makanan Berat" />
-                <option value="Camilan & Dimsum" />
-                <option value="Minuman" />
-                <option value="Produk Utama" />
-              </datalist>
             </div>
           </div>
 
@@ -155,13 +248,15 @@ export function AddStockDrawer({
                 onChange={(e) => setStockDaySlot(e.target.value)}
                 className="min-h-12 w-full rounded-[14px] border border-white/18 bg-night-card px-3 text-sm font-medium text-white focus:border-focus-dark focus:outline-none"
               >
-                <option value="SENIN" className="bg-night">Senin</option>
-                <option value="SELASA" className="bg-night">Selasa</option>
-                <option value="RABU" className="bg-night">Rabu</option>
-                <option value="KAMIS" className="bg-night">Kamis</option>
-                <option value="JUMAT" className="bg-night">Jumat</option>
-                <option value="SABTU" className="bg-night">Sabtu</option>
-                <option value="MINGGU" className="bg-night">Minggu</option>
+                {STOCK_DAY_OPTIONS.map((opt) => (
+                  <option
+                    key={opt.value}
+                    value={opt.value}
+                    className="bg-night"
+                  >
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -178,9 +273,15 @@ export function AddStockDrawer({
                 onChange={(e) => setStockSessionSlot(e.target.value)}
                 className="min-h-12 w-full rounded-[14px] border border-white/18 bg-night-card px-3 text-sm font-medium text-white focus:border-focus-dark focus:outline-none"
               >
-                <option value="PAGI" className="bg-night">Pagi</option>
-                <option value="SIANG" className="bg-night">Siang</option>
-                <option value="SORE" className="bg-night">Sore</option>
+                {STOCK_SESSION_OPTIONS.map((opt) => (
+                  <option
+                    key={opt.value}
+                    value={opt.value}
+                    className="bg-night"
+                  >
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -213,7 +314,7 @@ export function AddStockDrawer({
               <input
                 id="add-stock-price"
                 type="number"
-                min={0}
+                min={1}
                 step={500}
                 required
                 value={stockUnitPrice}
@@ -222,6 +323,12 @@ export function AddStockDrawer({
               />
             </div>
           </div>
+
+          {formError && (
+            <p role="alert" className="text-xs font-semibold text-red-300">
+              {formError}
+            </p>
+          )}
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
             <button

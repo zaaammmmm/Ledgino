@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react'
 import gsap from 'gsap'
 import { useWorkspace } from '@/hooks/useWorkspace'
+import {
+  DEFAULT_UMKM_PROFILE,
+  loadUmkmProfile,
+  UMKM_PROFILE_UPDATED_EVENT,
+  type UmkmCategory,
+  type UmkmSetupProfile,
+} from '@/lib/umkmProfile'
 import type { KitchenStock } from '@/types/api'
 import { toLocalDateKey, type MutationFilter } from '@/lib/stockCalendarUtils'
 import {
@@ -26,6 +33,24 @@ export function useStockBankState(
   const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null)
   const [showAddStock, setShowAddStock] = useState(false)
   const [stockFeedback, setStockFeedback] = useState<string | null>(null)
+  const [businessCategory, setBusinessCategory] = useState<UmkmCategory>(
+    () => loadUmkmProfile()?.category ?? DEFAULT_UMKM_PROFILE.category,
+  )
+
+  useEffect(() => {
+    const onProfileUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<UmkmSetupProfile>).detail
+      setBusinessCategory(
+        detail?.category ??
+          loadUmkmProfile()?.category ??
+          DEFAULT_UMKM_PROFILE.category,
+      )
+    }
+    window.addEventListener(UMKM_PROFILE_UPDATED_EVENT, onProfileUpdated)
+    return () => {
+      window.removeEventListener(UMKM_PROFILE_UPDATED_EVENT, onProfileUpdated)
+    }
+  }, [])
 
   useEffect(() => {
     document.title = 'Stok & E-Wallet | Ledgino'
@@ -173,6 +198,7 @@ export function useStockBankState(
     setShowAddStock,
     stockFeedback,
     setStockFeedback,
+    businessCategory,
     shiftScheduleDays,
     handleDateInputChange,
     handleResetToday,

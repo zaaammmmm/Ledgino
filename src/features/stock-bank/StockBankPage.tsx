@@ -104,7 +104,7 @@ export function StockBankPage() {
 
       <AddStockDrawer
         isOpen={s.showAddStock}
-        categorySuggestions={s.categoryBreakdown.map((c) => c.category)}
+        businessCategory={s.businessCategory}
         onClose={() => s.setShowAddStock(false)}
         onCreateStock={s.handleCreateStock}
       />

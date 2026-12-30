@@ -73,6 +73,14 @@ function AppShellInner() {
 
   const displayBusinessName =
     umkmProfile?.businessName || DEFAULT_UMKM_PROFILE.businessName
+  const isEwalletConnected = Boolean(
+    umkmProfile?.ewalletProvider && umkmProfile.ewalletNumber?.trim(),
+  )
+  const ewalletStatusLabel = isEwalletConnected
+    ? `${umkmProfile?.ewalletProvider} Terhubung`
+    : umkmProfile?.ewalletProvider
+      ? `${umkmProfile.ewalletProvider} Belum Terhubung`
+      : 'E-Wallet Belum Terhubung'
 
   return (
     <div className="min-h-dvh bg-canvas text-ink font-sans flex flex-col">
@@ -122,10 +130,21 @@ function AppShellInner() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden md:inline-block rounded-full border border-hairline bg-surface px-3 py-1 text-[11px] font-semibold tracking-[0.04em] text-ink-muted">
-              {umkmProfile?.ewalletProvider
-                ? `${umkmProfile.ewalletProvider} Terhubung`
-                : 'DATA SINTETIS DEMO'}
+            <span
+              role="status"
+              className={`hidden md:inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[11px] font-semibold tracking-[0.02em] ${
+                isEwalletConnected
+                  ? 'border-safe-border bg-safe-bg text-safe'
+                  : 'border-risk-border bg-risk-bg text-risk'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`size-1.5 shrink-0 rounded-full ${
+                  isEwalletConnected ? 'bg-safe' : 'bg-risk'
+                }`}
+              />
+              {ewalletStatusLabel}
             </span>
             <NotificationBell />
             <button

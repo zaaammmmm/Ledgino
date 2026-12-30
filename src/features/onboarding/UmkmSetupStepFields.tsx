@@ -6,16 +6,27 @@ import {
   type EwalletProvider,
   type UmkmCategory,
 } from '@/lib/umkmProfile'
+import type { KitchenStock } from '@/types/api'
+import {
+  OnboardingInitialStockStep,
+  type InitialStockDraft,
+} from './OnboardingInitialStockStep'
 
 interface UmkmSetupStepFieldsProps {
   step: number
   businessName: string
   category: UmkmCategory
+  stockDraft: InitialStockDraft
+  addedStocks: KitchenStock[]
   whatsappNumber: string
   ewalletProvider: EwalletProvider
   ewalletNumber: string
   onBusinessNameChange: (value: string) => void
   onCategoryChange: (value: UmkmCategory) => void
+  onStockDraftChange: (patch: Partial<InitialStockDraft>) => void
+  onAddStockItem: () => void
+  onRemoveStockItem: (id: string) => void
+  onSkipStockStep: () => void
   onWhatsappNumberChange: (value: string) => void
   onEwalletProviderChange: (value: EwalletProvider) => void
   onEwalletNumberChange: (value: string) => void
@@ -29,11 +40,17 @@ export function UmkmSetupStepFields({
   step,
   businessName,
   category,
+  stockDraft,
+  addedStocks,
   whatsappNumber,
   ewalletProvider,
   ewalletNumber,
   onBusinessNameChange,
   onCategoryChange,
+  onStockDraftChange,
+  onAddStockItem,
+  onRemoveStockItem,
+  onSkipStockStep,
   onWhatsappNumberChange,
   onEwalletProviderChange,
   onEwalletNumberChange,
@@ -148,6 +165,20 @@ export function UmkmSetupStepFields({
   }
 
   if (step === 2) {
+    return (
+      <OnboardingInitialStockStep
+        businessCategory={category}
+        draft={stockDraft}
+        addedStocks={addedStocks}
+        onDraftChange={onStockDraftChange}
+        onAddStockItem={onAddStockItem}
+        onRemoveStockItem={onRemoveStockItem}
+        onSkipStep={onSkipStockStep}
+      />
+    )
+  }
+
+  if (step === 3) {
     return (
       <div className="space-y-7">
         <div className="space-y-2">

@@ -20,19 +20,7 @@ import {
   WorkspaceContext,
   type WorkspaceContextValue,
 } from '@/hooks/useWorkspace'
-
-const CUSTOM_STOCKS_KEY = 'ledgino_custom_stocks_v1'
-
-function loadCustomStocks(): KitchenStock[] {
-  try {
-    const raw = localStorage.getItem(CUSTOM_STOCKS_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as KitchenStock[]) : []
-  } catch {
-    return []
-  }
-}
+import { loadCustomStocks, saveCustomStocks } from '@/lib/stockTemplates'
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [rawWorkspace, setWorkspace] = useState<WorkspaceStateResponse | null>(
@@ -117,7 +105,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       })
       .catch(async (err: unknown) => {
         if (cancelled) return
-        if (import.meta.env.DEV || isAuthGuardBypassed()) {
+        const isUnauthorized = err instanceof ApiError && err.status === 401
+        if (!isUnauthorized && (import.meta.env.DEV || isAuthGuardBypassed())) {
           // Brief 280ms settle in mock fallback so section skeletons never flash abruptly
           await new Promise((resolve) => window.setTimeout(resolve, 280))
           if (cancelled) return
@@ -250,11 +239,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const addStock = useCallback((stock: KitchenStock) => {
     setCustomStocks((prev) => {
       const next = [stock, ...prev]
-      try {
-        localStorage.setItem(CUSTOM_STOCKS_KEY, JSON.stringify(next))
-      } catch {
-        // Ignore storage quota errors
-      }
+      saveCustomStocks(next)
       return next
     })
   }, [])

@@ -4,6 +4,13 @@ import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ONBOARDING_STEPS } from '@/data/onboardingSteps'
 import {
+  appendCustomStocks,
+  buildKitchenStock,
+  getStockCategoryTemplates,
+  OTHER_STOCK_CATEGORY,
+  resolveStockCategoryValue,
+} from '@/lib/stockTemplates'
+import {
   clearOnboardingPending,
   DEFAULT_UMKM_PROFILE,
   hasSavedUmkmProfile,
@@ -14,10 +21,24 @@ import {
   type UmkmCategory,
   type UmkmSetupProfile,
 } from '@/lib/umkmProfile'
+import type { KitchenStock } from '@/types/api'
 import { BrandMark } from '@/components/BrandMark'
+import type { InitialStockDraft } from './OnboardingInitialStockStep'
 import { UmkmSetupStepFields } from './UmkmSetupStepFields'
 
 const TOTAL_STEPS = ONBOARDING_STEPS.length
+
+function createDefaultStockDraft(category: UmkmCategory): InitialStockDraft {
+  return {
+    categoryChoice: getStockCategoryTemplates(category)[0] ?? OTHER_STOCK_CATEGORY,
+    customCategory: '',
+    menuName: '',
+    daySlot: 'SABTU',
+    sessionSlot: 'PAGI',
+    quotaTotal: '15',
+    unitPrice: '45000',
+  }
+}
 
 export function OnboardingPage() {
   const navigate = useNavigate()
@@ -31,6 +52,10 @@ export function OnboardingPage() {
   const [category, setCategory] = useState<UmkmCategory>(
     existingProfile?.category ?? 'F&B / Kuliner',
   )
+  const [stockDraft, setStockDraft] = useState<InitialStockDraft>(() =>
+    createDefaultStockDraft(existingProfile?.category ?? 'F&B / Kuliner'),
+  )
+  const [addedStocks, setAddedStocks] = useState<KitchenStock[]>([])
   const [whatsappNumber, setWhatsappNumber] = useState(
     existingProfile?.whatsappNumber ?? '',
   )
@@ -55,10 +80,70 @@ export function OnboardingPage() {
   function fillDemoExample() {
     setBusinessName(DEFAULT_UMKM_PROFILE.businessName)
     setCategory(DEFAULT_UMKM_PROFILE.category)
+    setStockDraft({
+      ...createDefaultStockDraft(DEFAULT_UMKM_PROFILE.category),
+      menuName: 'Nasi Kebuli Ayam',
+      quotaTotal: '18',
+      unitPrice: '45000',
+    })
     setWhatsappNumber(DEFAULT_UMKM_PROFILE.whatsappNumber)
     setEwalletProvider(DEFAULT_UMKM_PROFILE.ewalletProvider)
     setEwalletNumber(DEFAULT_UMKM_PROFILE.ewalletNumber)
     setStepError(null)
+  }
+
+  function handleCategoryChange(nextCategory: UmkmCategory) {
+    setCategory(nextCategory)
+    setStockDraft((prev) => ({
+      ...prev,
+      categoryChoice:
+        getStockCategoryTemplates(nextCategory)[0] ?? OTHER_STOCK_CATEGORY,
+      customCategory: '',
+    }))
+    setStepError(null)
+  }
+
+  function commitStockDraft(): KitchenStock | null {
+    const cleanName = stockDraft.menuName.trim()
+    if (!cleanName) {
+      setStepError('Silakan tulis nama produk terlebih dahulu.')
+      return null
+    }
+    const resolvedCategory = resolveStockCategoryValue(
+      stockDraft.categoryChoice,
+      stockDraft.customCategory,
+    )
+    if (!resolvedCategory) {
+      setStepError('Silakan tulis nama kategori stok lainnya.')
+      return null
+    }
+    const created = buildKitchenStock({
+      menuName: cleanName,
+      category: resolvedCategory,
+      daySlot: stockDraft.daySlot,
+      sessionSlot: stockDraft.sessionSlot,
+      quotaTotal: stockDraft.quotaTotal,
+      unitPriceIdr: stockDraft.unitPrice,
+    })
+    setAddedStocks((prev) => [...prev, created])
+    setStockDraft((prev) => ({
+      ...prev,
+      menuName: '',
+      customCategory:
+        prev.categoryChoice === OTHER_STOCK_CATEGORY ? '' : prev.customCategory,
+    }))
+    setStepError(null)
+    return created
+  }
+
+  function handleRemoveStockItem(id: string) {
+    setAddedStocks((prev) => prev.filter((item) => item.id !== id))
+    setStepError(null)
+  }
+
+  function handleSkipStockStep() {
+    setStepError(null)
+    setStep(3)
   }
 
   function validateCurrentStep(): boolean {
@@ -66,11 +151,22 @@ export function OnboardingPage() {
       setStepError('Silakan tulis nama usaha Anda terlebih dahulu.')
       return false
     }
-    if (step === 2 && !whatsappNumber.trim()) {
+    if (step === 2) {
+      if (stockDraft.menuName.trim()) {
+        return commitStockDraft() !== null
+      }
+      if (addedStocks.length === 0) {
+        setStepError(
+          'Tambahkan minimal 1 stok produk awal, atau tekan "Nanti saja".',
+        )
+        return false
+      }
+    }
+    if (step === 3 && !whatsappNumber.trim()) {
       setStepError('Silakan masukkan nomor WhatsApp usaha Anda.')
       return false
     }
-    if (step === 3 && !ewalletNumber.trim()) {
+    if (step === 4 && !ewalletNumber.trim()) {
       setStepError(`Silakan masukkan nomor ${ewalletProvider} usaha Anda.`)
       return false
     }
@@ -95,6 +191,9 @@ export function OnboardingPage() {
       ewalletNumber: ewalletNumber.trim(),
     }
     saveUmkmProfile(profile)
+    if (addedStocks.length > 0) {
+      appendCustomStocks(addedStocks)
+    }
     clearOnboardingPending()
     navigate('/dashboard', { replace: true })
   }
@@ -120,7 +219,7 @@ export function OnboardingPage() {
       <header className="mx-auto flex w-full max-w-[540px] items-center justify-between gap-3 px-4 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-3 sm:px-6 sm:pt-8">
         <Link
           to="/"
-          aria-label="Ledgino — Beranda"
+          aria-label="Ledgino, Beranda"
           className="inline-flex min-h-10 items-center no-underline"
         >
           <BrandMark tone="light" size="sm" />
@@ -136,7 +235,7 @@ export function OnboardingPage() {
           </button>
         ) : (
           <span className="font-mono text-xs font-medium text-ink-muted tabular-nums">
-            {activeMeta.num} / 04
+            {activeMeta.num} / 0{TOTAL_STEPS}
           </span>
         )}
       </header>
@@ -156,6 +255,8 @@ export function OnboardingPage() {
                 step={step}
                 businessName={businessName}
                 category={category}
+                stockDraft={stockDraft}
+                addedStocks={addedStocks}
                 whatsappNumber={whatsappNumber}
                 ewalletProvider={ewalletProvider}
                 ewalletNumber={ewalletNumber}
@@ -163,10 +264,16 @@ export function OnboardingPage() {
                   setBusinessName(v)
                   setStepError(null)
                 }}
-                onCategoryChange={(v) => {
-                  setCategory(v)
+                onCategoryChange={handleCategoryChange}
+                onStockDraftChange={(patch) => {
+                  setStockDraft((prev) => ({ ...prev, ...patch }))
                   setStepError(null)
                 }}
+                onAddStockItem={() => {
+                  commitStockDraft()
+                }}
+                onRemoveStockItem={handleRemoveStockItem}
+                onSkipStockStep={handleSkipStockStep}
                 onWhatsappNumberChange={(v) => {
                   setWhatsappNumber(v)
                   setStepError(null)
