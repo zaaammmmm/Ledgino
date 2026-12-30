@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { BrandMark } from './BrandMark'
 import { scrollToSection, scrollToTop } from '../hooks/useLenisScroll'
 import { getViewerAuthState } from '../lib/auth'
+import { BrandMark } from './BrandMark'
+import {
+  PublicHeaderMobileDrawer,
+  type PublicHeaderSectionLink,
+} from './PublicHeaderMobileDrawer'
 
-const SECTION_LINKS = [
+const SECTION_LINKS: readonly PublicHeaderSectionLink[] = [
   { num: '01', id: 'masalah', label: 'Masalah' },
   { num: '02', id: 'cara-kerja', label: 'Cara Kerja' },
   { num: '03', id: 'alur-verifikasi', label: 'Alur Verifikasi' },
-] as const
+]
 
 export function PublicHeader() {
   const { pathname } = useLocation()
@@ -22,7 +25,6 @@ export function PublicHeader() {
   const scrollLockedRef = useRef(false)
   const scrollLockTimerRef = useRef<number | null>(null)
 
-  // Auto-hide header on scroll down, reveal on scroll up
   useEffect(() => {
     let lastY = window.scrollY
     const onScroll = () => {
@@ -41,7 +43,6 @@ export function PublicHeader() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  // Automatic scroll-spy: sync active navbar pill with visible landing section
   useEffect(() => {
     if (!isHome) return
 
@@ -75,7 +76,6 @@ export function PublicHeader() {
     }
   }, [isHome])
 
-  // Close mobile drawer on Escape
   useEffect(() => {
     if (!menuOpen) return
     const onKeyDown = (e: KeyboardEvent) => {
@@ -117,7 +117,6 @@ export function PublicHeader() {
   }
 
   const isHeaderHidden = hidden && !menuOpen
-  const drawerTabIndex = menuOpen ? 0 : -1
   const viewerState = getViewerAuthState()
   const primaryNavCta =
     viewerState === 'authenticated'
@@ -138,7 +137,6 @@ export function PublicHeader() {
             aria-label="Navigasi Utama"
             className="grid h-16 grid-cols-6 items-center gap-3 lg:h-[72px] lg:grid-cols-12"
           >
-            {/* Brand: Wayfarer 4-point star BrandMark matching dashboard AppShell */}
             <div className="col-span-4 lg:col-span-3">
               <Link
                 to="/"
@@ -149,7 +147,6 @@ export function PublicHeader() {
               </Link>
             </div>
 
-            {/* Desktop Center Nav: dashboard pill controls with smooth left-to-right swipe fill + sibling dim */}
             <div className="nav-links-group hidden lg:col-span-6 lg:flex lg:items-center lg:justify-center lg:gap-1.5">
               {SECTION_LINKS.map((item) => {
                 const isActive = isHome && activeSection === item.id
@@ -170,7 +167,6 @@ export function PublicHeader() {
               })}
             </div>
 
-            {/* Desktop Right Actions: auth-aware pill CTAs */}
             <div className="hidden lg:col-span-3 lg:flex lg:items-center lg:justify-end lg:gap-2">
               {viewerState === 'visitor' && (
                 <Link
@@ -195,7 +191,6 @@ export function PublicHeader() {
               </Link>
             </div>
 
-            {/* Mobile Menu Toggle: circular tactile pill matching dashboard controls */}
             <div className="col-span-2 flex justify-end lg:hidden">
               <button
                 type="button"
@@ -229,96 +224,16 @@ export function PublicHeader() {
         </div>
       </header>
 
-      {/* Mobile Staggered Menu Drawer */}
-      <div
-        data-open={menuOpen ? 'true' : 'false'}
-        aria-hidden={!menuOpen}
-        className={`sm-mobile-root fixed inset-x-0 top-[65px] bottom-0 z-40 overflow-hidden lg:hidden ${
-          menuOpen ? 'pointer-events-auto' : 'pointer-events-none'
-        }`}
-      >
-        <div
-          aria-hidden="true"
-          className="sm-prelayer sm-prelayer-1 absolute inset-0 bg-night"
-        />
-        <div
-          aria-hidden="true"
-          className="sm-prelayer sm-prelayer-2 absolute inset-0 bg-accent"
-        />
-
-        <aside
-          id="mobile-nav-drawer"
-          className="sm-panel absolute inset-0 flex flex-col justify-between overflow-y-auto bg-canvas px-4 pt-4 pb-6"
-        >
-          <div className="divide-y divide-hairline overflow-hidden rounded-[20px] border border-hairline bg-surface px-4">
-            {SECTION_LINKS.map((item, idx) => {
-              const isActive = isHome && activeSection === item.id
-              const rowStyle = { '--sm-i': idx } as CSSProperties
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  tabIndex={drawerTabIndex}
-                  aria-current={isActive ? 'location' : undefined}
-                  onClick={() => handleSectionClick(item.id)}
-                  className={`flex w-full items-baseline gap-4 py-4 text-left transition-colors hover:text-accent ${
-                    isActive ? 'text-accent' : 'text-ink'
-                  }`}
-                >
-                  <span
-                    className="sm-item-num font-mono text-xs text-ink-muted tabular-nums"
-                    style={rowStyle}
-                  >
-                    {item.num}
-                  </span>
-                  <span className="sm-item-mask">
-                    <span
-                      className="sm-item-label font-display text-lg font-semibold tracking-[-0.015em]"
-                      style={rowStyle}
-                    >
-                      {item.label}
-                    </span>
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-
-          <div className="sm-drawer-actions pt-6">
-            {viewerState === 'visitor' ? (
-              <div className="grid grid-cols-2 gap-2.5">
-                <Link
-                  to="/login"
-                  tabIndex={drawerTabIndex}
-                  onClick={() => setMenuOpen(false)}
-                  className="nav-btn-wipe nav-btn-wipe-soft t-press inline-flex min-h-12 items-center justify-center rounded-full border border-hairline bg-surface px-4 text-sm font-semibold text-ink no-underline"
-                >
-                  <span>Masuk</span>
-                </Link>
-                <Link
-                  to="/login?mode=daftar"
-                  tabIndex={drawerTabIndex}
-                  onClick={() => setMenuOpen(false)}
-                  className="nav-btn-wipe t-press inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-ink px-4 text-sm font-semibold text-white no-underline"
-                >
-                  <span>Daftar</span>
-                  <ArrowRight className="nav-btn-arrow size-4" strokeWidth={2} aria-hidden="true" />
-                </Link>
-              </div>
-            ) : (
-              <Link
-                to={primaryNavCta.to}
-                tabIndex={drawerTabIndex}
-                onClick={() => setMenuOpen(false)}
-                className="nav-btn-wipe t-press inline-flex min-h-12 w-full items-center justify-between gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white no-underline"
-              >
-                <span>{primaryNavCta.label}</span>
-                <ArrowRight className="nav-btn-arrow size-4" strokeWidth={2} aria-hidden="true" />
-              </Link>
-            )}
-          </div>
-        </aside>
-      </div>
+      <PublicHeaderMobileDrawer
+        menuOpen={menuOpen}
+        isHome={isHome}
+        activeSection={activeSection}
+        viewerState={viewerState}
+        primaryNavCta={primaryNavCta}
+        sectionLinks={SECTION_LINKS}
+        onSectionClick={handleSectionClick}
+        onClose={() => setMenuOpen(false)}
+      />
     </>
   )
 }

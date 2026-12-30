@@ -12,7 +12,7 @@ import {
 } from './output-tabs/OutputTabsPanel'
 import { CountUpNumber } from '@/components/ui/CountUpNumber'
 import { ReportsSkeleton } from '@/components/ui/SectionSkeletons'
-import { useWorkspace } from '@/context/workspace-context'
+import { useWorkspace } from '@/hooks/useWorkspace'
 
 export function ReportsPage() {
   const { workspace, isLoading, errorMessage, refreshWorkspace } =

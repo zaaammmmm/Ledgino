@@ -4,7 +4,7 @@ import { TraceEventRow } from './TraceEventRow'
 import {
   useAgentTraceStream,
   type StreamConnectionState,
-} from './use-agent-trace-stream'
+} from '@/hooks/useAgentTraceStream'
 
 export interface AgentTracePanelProps {
   run: AgentRunSummary | null

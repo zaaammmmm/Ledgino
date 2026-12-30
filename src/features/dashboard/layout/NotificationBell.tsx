@@ -10,54 +10,55 @@ import {
   Wallet,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { useWorkspace } from '@/context/workspace-context'
+import { useWorkspace } from '@/hooks/useWorkspace'
 import {
-  formatIdr,
-  formatShortTime,
-  formatSlotLabel,
-} from '@/lib/formatters'
+  buildWorkspaceNotifications,
+  loadReadNotificationIds,
+  saveReadNotificationIds,
+  type NotificationItem,
+  type NotifTone,
+} from '@/lib/dashboard/notifications'
 
-const READ_STORAGE_KEY = 'ledgino_read_notif_ids_v1'
-
-type NotifTone = 'risk' | 'wait' | 'safe' | 'info'
-
-interface NotificationItem {
-  id: string
-  tone: NotifTone
-  title: string
-  detail: string
-  timeLabel: string
-  to: string
-}
-
-function loadReadIds(): Set<string> {
-  try {
-    const raw = localStorage.getItem(READ_STORAGE_KEY)
-    if (!raw) return new Set()
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? new Set(parsed as string[]) : new Set()
-  } catch {
-    return new Set()
+function renderToneIcon(tone: NotifTone) {
+  switch (tone) {
+    case 'risk':
+      return (
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-risk-border bg-risk-bg text-risk">
+          <ShieldAlert className="size-4" strokeWidth={2} aria-hidden="true" />
+        </span>
+      )
+    case 'wait':
+      return (
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-wait-border bg-wait-bg text-wait">
+          <AlertTriangle
+            className="size-4"
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+        </span>
+      )
+    case 'safe':
+      return (
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-safe-border bg-safe-bg text-safe">
+          <CheckCircle2 className="size-4" strokeWidth={2} aria-hidden="true" />
+        </span>
+      )
+    default:
+      return (
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-accent/25 bg-accent-soft text-accent">
+          <Wallet className="size-4" strokeWidth={2} aria-hidden="true" />
+        </span>
+      )
   }
-}
-
-function saveReadIds(ids: Set<string>): void {
-  try {
-    localStorage.setItem(READ_STORAGE_KEY, JSON.stringify(Array.from(ids)))
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
-function cleanDisplayName(raw: string): string {
-  return raw.replace(/\[.*?\]/g, '').trim()
 }
 
 export function NotificationBell() {
   const navigate = useNavigate()
   const { workspace } = useWorkspace()
   const [open, setOpen] = useState(false)
-  const [readIds, setReadIds] = useState<Set<string>>(() => loadReadIds())
+  const [readIds, setReadIds] = useState<Set<string>>(() =>
+    loadReadNotificationIds(),
+  )
   const containerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -78,71 +79,10 @@ export function NotificationBell() {
     }
   }, [open])
 
-  const items = useMemo<NotificationItem[]>(() => {
-    if (!workspace) return []
-    const chatsById = new Map(workspace.chats.map((c) => [c.id, c]))
-    const list: NotificationItem[] = []
-
-    for (const apr of workspace.pending_approvals) {
-      if (apr.approval_status !== 'PENDING') continue
-      const chat = chatsById.get(apr.chat_id)
-      const name = cleanDisplayName(chat?.sender_display_name ?? 'Pelanggan')
-      const amount = chat?.extracted_receipt_cache?.claimed_amount_idr
-      if (apr.risk_level === 'HIGH') {
-        list.push({
-          id: `apr-${apr.id}`,
-          tone: 'risk',
-          title: `Struk ${name} ditahan`,
-          detail: amount
-            ? `${formatIdr(amount)} belum cocok mutasi e-wallet`
-            : 'Perlu verifikasi manual sebelum memotong stok',
-          timeLabel: formatShortTime(apr.created_at),
-          to: '/persetujuan',
-        })
-      } else {
-        list.push({
-          id: `apr-${apr.id}`,
-          tone: 'safe',
-          title: `Pesanan ${name} siap dimasak`,
-          detail: amount
-            ? `${formatIdr(amount)} cocok e-wallet · menunggu persetujuan`
-            : 'Mutasi cocok · menunggu konfirmasi Anda',
-          timeLabel: formatShortTime(apr.created_at),
-          to: '/persetujuan',
-        })
-      }
-    }
-
-    for (const st of workspace.stocks) {
-      if (st.quota_remaining <= 2) {
-        list.push({
-          id: `low-${st.id}-${st.quota_remaining}`,
-          tone: 'wait',
-          title: `Stok ${formatSlotLabel(st.po_slot)} menipis`,
-          detail: `Sisa ${st.quota_remaining} dari ${st.quota_total} (${st.menu_name})`,
-          timeLabel: formatShortTime(st.updated_at),
-          to: '/stok',
-        })
-      }
-    }
-
-    for (const m of workspace.mutations.slice(0, 2)) {
-      const ewallet = cleanDisplayName(m.sender_bank_name)
-      list.push({
-        id: `mut-${m.id}`,
-        tone: 'info',
-        title: `Mutasi ${ewallet} +${formatIdr(m.amount_idr)}`,
-        detail:
-          m.claimed_by_chat_id !== null
-            ? 'Terpakai dan cocok dengan pesanan masuk'
-            : 'Tertahan menunggu pencocokan pesanan',
-        timeLabel: formatShortTime(m.mutation_time),
-        to: '/stok',
-      })
-    }
-
-    return list
-  }, [workspace])
+  const items = useMemo<NotificationItem[]>(
+    () => buildWorkspaceNotifications(workspace),
+    [workspace],
+  )
 
   const unreadItems = items.filter((item) => !readIds.has(item.id))
   const unreadCount = unreadItems.length
@@ -152,7 +92,7 @@ export function NotificationBell() {
     const next = new Set(readIds)
     for (const item of items) next.add(item.id)
     setReadIds(next)
-    saveReadIds(next)
+    saveReadNotificationIds(next)
   }
 
   function handleSelectItem(item: NotificationItem) {
@@ -160,39 +100,10 @@ export function NotificationBell() {
       const next = new Set(readIds)
       next.add(item.id)
       setReadIds(next)
-      saveReadIds(next)
+      saveReadNotificationIds(next)
     }
     setOpen(false)
     navigate(item.to)
-  }
-
-  function renderToneIcon(tone: NotifTone) {
-    switch (tone) {
-      case 'risk':
-        return (
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-risk-border bg-risk-bg text-risk">
-            <ShieldAlert className="size-4" strokeWidth={2} aria-hidden="true" />
-          </span>
-        )
-      case 'wait':
-        return (
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-wait-border bg-wait-bg text-wait">
-            <AlertTriangle className="size-4" strokeWidth={2} aria-hidden="true" />
-          </span>
-        )
-      case 'safe':
-        return (
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-safe-border bg-safe-bg text-safe">
-            <CheckCircle2 className="size-4" strokeWidth={2} aria-hidden="true" />
-          </span>
-        )
-      default:
-        return (
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-accent/25 bg-accent-soft text-accent">
-            <Wallet className="size-4" strokeWidth={2} aria-hidden="true" />
-          </span>
-        )
-    }
   }
 
   return (

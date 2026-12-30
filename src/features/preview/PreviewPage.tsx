@@ -8,7 +8,7 @@ import { apiFetch } from '@/lib/http'
 import type { PreviewShowcaseResponse } from '@/types/api'
 import { PreviewAuditPanels } from './PreviewAuditPanels'
 import { PreviewHeroBento } from './PreviewHeroBento'
-import { buildReasoningMarkdown } from './previewUtils'
+import { buildReasoningMarkdown } from '@/lib/previewUtils'
 
 export function PreviewPage() {
   const [liveData, setLiveData] = useState<PreviewShowcaseResponse | null>(null)
@@ -156,7 +156,7 @@ export function PreviewPage() {
               className="hidden h-4 w-px shrink-0 bg-hairline sm:inline-block"
             />
             <span className="hidden truncate text-sm font-medium text-ink-muted sm:inline-block">
-              Tinjauan Juri · Mode Baca-Saja
+              Tinjauan Juri Â· Mode Baca-Saja
             </span>
           </div>
 
@@ -222,8 +222,8 @@ export function PreviewPage() {
                 Detail Teknis (untuk Juri)
               </span>
               <span className="block text-xs text-ink-muted tabular-nums">
-                Sumber: {liveData ? 'Live API' : 'Cuplikan Lokal'} · Langkah:{' '}
-                {data.metrics.steps_taken} / {data.metrics.max_steps} · Token:{' '}
+                Sumber: {liveData ? 'Live API' : 'Cuplikan Lokal'} Â· Langkah:{' '}
+                {data.metrics.steps_taken} / {data.metrics.max_steps} Â· Token:{' '}
                 {data.metrics.total_tokens.toLocaleString('id-ID')}
               </span>
             </div>

@@ -7,7 +7,7 @@ import { SectionBadge } from '../shared/SectionBadge'
 import { DefisitSemuVisual } from './DefisitSemuVisual'
 import { KlaimGandaVisual } from './KlaimGandaVisual'
 import { KuotaPenuhVisual } from './KuotaPenuhVisual'
-import { useWorkflowScroll } from './useWorkflowScroll'
+import { useWorkflowScroll } from '@/hooks/useWorkflowScroll'
 
 function renderVisual(id: WorkflowScenario['id']) {
   if (id === 'defisit-semu') return <DefisitSemuVisual />
@@ -121,7 +121,7 @@ export function CaraKerjaSection() {
                     data-wf-copy
                     className="text-xs font-semibold text-ink-muted tabular-nums"
                   >
-                    <span className="text-accent">{scenario.num}</span> ·{' '}
+                    <span className="text-accent">{scenario.num}</span> Â·{' '}
                     {scenario.kicker}
                   </p>
 

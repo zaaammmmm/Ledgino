@@ -5,7 +5,7 @@ import { SectionBadge } from '../shared/SectionBadge'
 import { EvidenceLedgerTable } from './EvidenceLedgerTable'
 import { ProblemIsometricStack } from './ProblemIsometricStack'
 import { ProblemLayerCard } from './ProblemLayerCard'
-import { useProblemScroll } from './useProblemScroll'
+import { useProblemScroll } from '@/hooks/useProblemScroll'
 
 export function ProblemSection() {
   const {
@@ -104,7 +104,7 @@ export function ProblemSection() {
                         : 'text-ink-muted hover:text-ink'
                     }`}
                   >
-                    {layer.num} · {layer.shortLabel.split(' ')[0]}
+                    {layer.num} Â· {layer.shortLabel.split(' ')[0]}
                   </button>
                 ))}
               </div>

@@ -7,7 +7,7 @@ import type {
   KitchenStock,
   PendingApproval,
 } from '@/types/api'
-import type { MediumEditState } from './approvalHelpers'
+import type { MediumEditState } from '@/lib/approvalHelpers'
 
 interface MediumBatchApprovalSectionProps {
   items: PendingApproval[]
@@ -90,7 +90,7 @@ export function MediumBatchApprovalSection({
                     </p>
                     <p className="truncate text-xs font-medium text-ink-muted">
                       {stock
-                        ? `${stock.menu_name} · ${formatSlotLabel(stock.po_slot)}`
+                        ? `${stock.menu_name} Â· ${formatSlotLabel(stock.po_slot)}`
                         : 'Pesanan Siap Masak'}
                     </p>
                   </div>

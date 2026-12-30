@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import { AlertTriangle, Building2, ReceiptText, ShieldAlert } from 'lucide-react'
 import { formatIdr } from '@/lib/formatters'
 import type { IncomingChatSummary, PendingApproval } from '@/types/api'
-import { friendlyAnomalyLabel, readNumber, readString } from './approvalHelpers'
+import { friendlyAnomalyLabel, readNumber, readString } from '@/lib/approvalHelpers'
 
 interface HighRiskReviewSectionProps {
   items: PendingApproval[]
@@ -73,7 +73,7 @@ export function HighRiskReviewSection({
                         Foto Struk
                       </span>
                       <p className="text-lg sm:text-xl font-bold leading-tight text-ink">
-                        {claimedAmount > 0 ? formatIdr(claimedAmount) : '—'}
+                        {claimedAmount > 0 ? formatIdr(claimedAmount) : 'â€”'}
                       </p>
                       {chat?.extracted_receipt_cache?.claimed_reference_code && (
                         <p className="truncate text-[10px] font-medium text-ink-muted">
@@ -103,7 +103,7 @@ export function HighRiskReviewSection({
                         Selisih
                       </span>
                       <span className="text-sm font-bold text-risk">
-                        −{formatIdr(claimedAmount)}
+                        âˆ’{formatIdr(claimedAmount)}
                       </span>
                     </div>
                   )}

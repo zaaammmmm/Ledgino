@@ -11,7 +11,7 @@ import {
   describeArcLine,
   formatIdr,
   sliceOffset,
-} from './previewUtils'
+} from '@/lib/previewUtils'
 
 interface PreviewHeroBentoProps {
   data: PreviewShowcaseResponse
@@ -98,7 +98,7 @@ export function PreviewHeroBento({
             <strong className="text-ink tabular-nums">
               <CountUpNumber value={quotaRemaining} /> dari {quotaTotal} box
             </strong>{' '}
-            kloter Sabtu Pagi ·{' '}
+            kloter Sabtu Pagi Â·{' '}
             <strong className="text-safe tabular-nums">
               <CountUpNumber value={quotaAllocated} /> box sah
             </strong>{' '}
@@ -221,7 +221,7 @@ export function PreviewHeroBento({
                   {quotaAllocated}
                 </span>
                 <span className="mt-1 text-[11px] font-semibold text-ink-muted">
-                  {allocatedPct}% · dari {quotaTotal}
+                  {allocatedPct}% Â· dari {quotaTotal}
                 </span>
               </>
             ) : activeSlice === 'remaining' ? (

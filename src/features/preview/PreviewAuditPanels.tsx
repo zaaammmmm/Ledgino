@@ -8,7 +8,7 @@ import {
 } from '@/components/ui/reasoning'
 import { PREVIEW_PAYLOAD_FIELD_LABELS } from '@/data/previewMock'
 import type { PreviewShowcaseResponse } from '@/types/api'
-import { cleanDisplayName, formatIdr, formatPayloadValue } from './previewUtils'
+import { cleanDisplayName, formatIdr, formatPayloadValue } from '@/lib/previewUtils'
 
 interface PreviewAuditPanelsProps {
   data: PreviewShowcaseResponse
@@ -72,7 +72,7 @@ export function PreviewAuditPanels({
             }`}
           >
             <span className="block text-[11px] font-semibold text-ink-muted">
-              Klaim Foto Struk · {fraud.claimed_reference_code}
+              Klaim Foto Struk Â· {fraud.claimed_reference_code}
             </span>
             <p className="text-sm font-bold text-ink">
               {cleanDisplayName(fraud.sender_display_name)}{' '}

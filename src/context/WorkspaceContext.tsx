@@ -19,7 +19,7 @@ import {
   DEFAULT_SCENARIO_PROMPTS,
   WorkspaceContext,
   type WorkspaceContextValue,
-} from './workspace-context'
+} from '@/hooks/useWorkspace'
 
 const CUSTOM_STOCKS_KEY = 'ledgino_custom_stocks_v1'
 

@@ -3,7 +3,7 @@ import { ArrowDownLeft, CheckCircle2, Clock3, Search } from 'lucide-react'
 import { OriginSelect } from '@/components/ui/OriginSelect'
 import { formatIdr, formatShortTime } from '@/lib/formatters'
 import type { BankMutation } from '@/types/api'
-import type { MutationFilter } from './stockCalendarUtils'
+import type { MutationFilter } from '@/lib/stockCalendarUtils'
 
 interface MutationLedgerSectionProps {
   totalCount: number
@@ -122,7 +122,7 @@ export function MutationLedgerSection({
                       {m.raw_description || cleanBank}
                     </p>
                     <p className="truncate text-[11px] sm:text-xs font-medium text-ink-muted tabular-nums">
-                      {formatShortTime(m.mutation_time)} · {cleanBank}
+                      {formatShortTime(m.mutation_time)} Â· {cleanBank}
                     </p>
                     <p className="text-[11px] font-semibold text-ink-muted/85 tabular-nums">
                       Ref: {m.reference_code}
