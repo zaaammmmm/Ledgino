@@ -13,7 +13,8 @@ use crate::auth::AuthSession;
 use crate::error::AppError;
 use crate::AppState;
 
-const DEMO_RESET_LOCK_KEY: i64 = 73_64_01;
+/// Also taken by `POST /api/agent/run`, so a reset and a new run cannot overlap.
+pub(crate) const DEMO_RESET_LOCK_KEY: i64 = 73_64_01;
 
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]

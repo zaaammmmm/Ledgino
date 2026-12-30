@@ -1,8 +1,22 @@
+//! [AGN] AI agent: Gemini REST native function calling with 8 tools.
+
+mod gated_tools;
+mod gemini;
+mod prompt;
+mod read_tools;
+mod run;
+#[cfg(test)]
+mod test_support;
+mod tools;
+mod trace;
+
+use axum::routing::{get, post};
 use axum::Router;
 
 use crate::AppState;
 
-/// Reserved module for [AGN] (AI-Agent: Gemini REST native function calling, 8 tools, SSE stream).
 pub fn router() -> Router<AppState> {
     Router::new()
+        .route("/api/agent/run", post(run::start))
+        .route("/api/agent/runs/{id}/stream", get(trace::stream))
 }

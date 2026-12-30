@@ -1,0 +1,413 @@
+//! Queues the 3 gated proposals in `pending_approvals` (PRD sections 6.3 group B and 6.5).
+//!
+//! Nothing here changes stock, claims a payment, or sends a message: the owner decides.
+//! Arguments come from the model, so every ID and quantity is checked against PostgreSQL.
+
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sqlx::{FromRow, PgPool, Postgres, Transaction};
+use uuid::Uuid;
+
+use super::gemini::FunctionCall;
+use super::read_tools::PENDING_QTY_SQL;
+
+const MAX_TEXT_CHARS: usize = 1_000;
+
+/// Latest `verify_bank_mutation` result for a chat in this run.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PaymentCheck {
+    pub status: String,
+    pub mutation_id: Option<Uuid>,
+}
+
+#[derive(Debug)]
+pub enum ProposeError {
+    /// The proposal breaks a rule. The text goes back to the model so it can fix it.
+    Rejected(String),
+    Database(sqlx::Error),
+}
+
+impl From<sqlx::Error> for ProposeError {
+    fn from(err: sqlx::Error) -> Self {
+        Self::Database(err)
+    }
+}
+
+fn reject<T>(message: impl Into<String>) -> Result<T, ProposeError> {
+    Err(ProposeError::Rejected(message.into()))
+}
+
+#[derive(Deserialize, Serialize)]
+struct AllocateArgs {
+    chat_id: Uuid,
+    matched_mutation_id: Uuid,
+    target_stock_id: Uuid,
+    allocated_qty: i32,
+    #[serde(default)]
+    kitchen_note: String,
+    draft_reply_message: String,
+    #[serde(skip_serializing)]
+    reasoning: String,
+}
+
+#[derive(Deserialize, Serialize)]
+struct OfferArgs {
+    chat_id: Uuid,
+    matched_mutation_id: Uuid,
+    fallback_stock_id: Uuid,
+    offered_qty: i32,
+    #[serde(default)]
+    offered_slot: String,
+    draft_offer_message: String,
+    #[serde(skip_serializing)]
+    reasoning: String,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+enum AnomalyCategory {
+    UnverifiedMutation,
+    AmountDiscrepancy,
+    DuplicateClaim,
+    SuspectedTampering,
+}
+
+#[derive(Deserialize, Serialize)]
+struct HoldArgs {
+    chat_id: Uuid,
+    anomaly_category: AnomalyCategory,
+    claimed_amount_idr: i64,
+    discrepancy_evidence: String,
+    draft_hold_reply: String,
+    #[serde(skip_serializing)]
+    reasoning: String,
+}
+
+/// A validated row, ready for `pending_approvals`.
+struct Proposal {
+    chat_id: Uuid,
+    mutation_id: Option<Uuid>,
+    stock_id: Option<Uuid>,
+    risk_level: &'static str,
+    payload: Value,
+    reasoning: String,
+}
+
+/// Validates one gated call and queues it. Returns the new approval id.
+pub async fn propose(
+    db: &PgPool,
+    run_id: Uuid,
+    call: &FunctionCall,
+    check: Option<&PaymentCheck>,
+) -> Result<Uuid, ProposeError> {
+    let mut tx = db.begin().await?;
+    let proposal = match call.name.as_str() {
+        "propose_confirm_and_allocate" => {
+            let mut args: AllocateArgs = parse(&call.args)?;
+            args.kitchen_note = clip(&args.kitchen_note);
+            args.draft_reply_message = required("draft_reply_message", &args.draft_reply_message)?;
+            check_medium(
+                &mut tx,
+                args.chat_id,
+                args.matched_mutation_id,
+                args.target_stock_id,
+                args.allocated_qty,
+                check,
+            )
+            .await?;
+            Proposal {
+                chat_id: args.chat_id,
+                mutation_id: Some(args.matched_mutation_id),
+                stock_id: Some(args.target_stock_id),
+                risk_level: "MEDIUM",
+                reasoning: required("reasoning", &args.reasoning)?,
+                payload: json!(args),
+            }
+        }
+        "propose_reschedule_offer" => {
+            let mut args: OfferArgs = parse(&call.args)?;
+            args.draft_offer_message = required("draft_offer_message", &args.draft_offer_message)?;
+            // The slot shown to the owner comes from the stock row, not from the model.
+            args.offered_slot = check_medium(
+                &mut tx,
+                args.chat_id,
+                args.matched_mutation_id,
+                args.fallback_stock_id,
+                args.offered_qty,
+                check,
+            )
+            .await?;
+            Proposal {
+                chat_id: args.chat_id,
+                mutation_id: Some(args.matched_mutation_id),
+                stock_id: Some(args.fallback_stock_id),
+                risk_level: "MEDIUM",
+                reasoning: required("reasoning", &args.reasoning)?,
+                payload: json!(args),
+            }
+        }
+        "propose_fraud_hold_and_report" => {
+            let mut args: HoldArgs = parse(&call.args)?;
+            if args.claimed_amount_idr < 0 {
+                return reject("claimed_amount_idr tidak boleh negatif.");
+            }
+            args.anomaly_category = hold_category(args.anomaly_category, check)?;
+            args.discrepancy_evidence =
+                required("discrepancy_evidence", &args.discrepancy_evidence)?;
+            args.draft_hold_reply = required("draft_hold_reply", &args.draft_hold_reply)?;
+            Proposal {
+                chat_id: args.chat_id,
+                // Evidence for the PDF bundle; approving a hold never claims the payment.
+                mutation_id: check.and_then(|c| c.mutation_id),
+                stock_id: None,
+                risk_level: "HIGH",
+                reasoning: required("reasoning", &args.reasoning)?,
+                payload: json!(args),
+            }
+        }
+        other => return reject(format!("Tool {other} tidak dikenal.")),
+    };
+    let approval_id = insert(&mut tx, run_id, &call.name, proposal).await?;
+    tx.commit().await?;
+    Ok(approval_id)
+}
+
+fn parse<T: DeserializeOwned>(args: &Value) -> Result<T, ProposeError> {
+    serde_json::from_value(args.clone())
+        .map_err(|err| ProposeError::Rejected(format!("Argumen tool tidak valid: {err}")))
+}
+
+fn clip(text: &str) -> String {
+    text.trim().chars().take(MAX_TEXT_CHARS).collect()
+}
+
+fn required(field: &str, text: &str) -> Result<String, ProposeError> {
+    let text = clip(text);
+    if text.is_empty() {
+        return reject(format!("{field} wajib diisi."));
+    }
+    Ok(text)
+}
+
+/// The bank lookup decides the category, not the model.
+fn hold_category(
+    proposed: AnomalyCategory,
+    check: Option<&PaymentCheck>,
+) -> Result<AnomalyCategory, ProposeError> {
+    match check.map(|c| c.status.as_str()) {
+        Some("UNVERIFIED_MUTATION") => Ok(AnomalyCategory::UnverifiedMutation),
+        Some("AMOUNT_DISCREPANCY") => Ok(AnomalyCategory::AmountDiscrepancy),
+        Some("DUPLICATE_CLAIM") => Ok(AnomalyCategory::DuplicateClaim),
+        // Paid, but less than the order costs, or the receipt image looks altered.
+        Some("VERIFIED")
+            if !matches!(
+                proposed,
+                AnomalyCategory::AmountDiscrepancy | AnomalyCategory::SuspectedTampering
+            ) =>
+        {
+            reject("Pembayaran chat ini VERIFIED, jadi kategori penahanan ini tidak sesuai.")
+        }
+        _ => Ok(proposed),
+    }
+}
+
+#[derive(FromRow)]
+struct StockCheck {
+    po_slot: String,
+    unit_price_idr: i64,
+    available: i32,
+}
+
+/// Rules shared by both stock-using proposals. Returns the slot of the chosen stock.
+async fn check_medium(
+    tx: &mut Transaction<'_, Postgres>,
+    chat_id: Uuid,
+    mutation_id: Uuid,
+    stock_id: Uuid,
+    qty: i32,
+    check: Option<&PaymentCheck>,
+) -> Result<String, ProposeError> {
+    if qty <= 0 {
+        return reject("Jumlah box wajib lebih dari 0.");
+    }
+    match check {
+        None => return reject("Pembayaran chat ini belum dicek. Panggil verify_bank_mutation dulu."),
+        Some(check) if check.status != "VERIFIED" => {
+            return reject(format!(
+                "Pembayaran chat ini {}, bukan VERIFIED. Pakai propose_fraud_hold_and_report.",
+                check.status
+            ))
+        }
+        Some(check) if check.mutation_id != Some(mutation_id) => {
+            return reject("matched_mutation_id tidak sama dengan hasil verify_bank_mutation chat ini.")
+        }
+        Some(_) => {}
+    }
+
+    // Still free: not claimed, and not already proposed for another chat.
+    let amount: Option<i64> = sqlx::query_scalar(
+        "SELECT amount_idr FROM bank_mutations m
+         WHERE m.id = $1
+           AND (m.claimed_by_chat_id IS NULL OR m.claimed_by_chat_id = $2)
+           AND NOT EXISTS (SELECT 1 FROM pending_approvals p
+                           WHERE p.matched_mutation_id = m.id AND p.chat_id <> $2
+                             AND p.approval_status = 'PENDING' AND p.risk_level = 'MEDIUM')",
+    )
+    .persistent(false)
+    .bind(mutation_id)
+    .bind(chat_id)
+    .fetch_optional(&mut **tx)
+    .await?;
+    let Some(amount) = amount else {
+        return reject("Mutasi bank ini sudah dipakai chat lain.");
+    };
+
+    let stock: Option<StockCheck> = sqlx::query_as(
+&format!(
+        "SELECT s.po_slot, s.unit_price_idr,
+                s.quota_total - s.quota_allocated - {PENDING_QTY_SQL} AS available
+         FROM kitchen_stocks s WHERE s.id = $1"
+    ))
+    .persistent(false)
+    .bind(stock_id)
+    .fetch_optional(&mut **tx)
+    .await?;
+    let Some(stock) = stock else {
+        return reject("ID stok tidak ditemukan. Pakai stock_id dari hasil tool.");
+    };
+    if qty > stock.available {
+        return reject(format!(
+            "Stok tidak cukup: tersisa {} box untuk diusulkan, diminta {qty} box.",
+            stock.available.max(0)
+        ));
+    }
+    let cost = stock.unit_price_idr * i64::from(qty);
+    if amount < cost {
+        return reject(format!(
+            "Uang masuk Rp{amount} kurang dari harga {qty} box, yaitu Rp{cost}."
+        ));
+    }
+    Ok(stock.po_slot)
+}
+
+async fn insert(
+    tx: &mut Transaction<'_, Postgres>,
+    run_id: Uuid,
+    tool_name: &str,
+    proposal: Proposal,
+) -> Result<Uuid, ProposeError> {
+    // Also locks the chat row and refuses chats that already have a proposal or a decision.
+    let updated = sqlx::query(
+        "UPDATE incoming_chats SET processing_status = 'AWAITING_APPROVAL'
+         WHERE id = $1 AND processing_status IN ('UNPROCESSED', 'PROCESSING')",
+    )
+    .persistent(false)
+    .bind(proposal.chat_id)
+    .execute(&mut **tx)
+    .await?;
+    if updated.rows_affected() == 0 {
+        return reject("chat_id tidak ditemukan atau sudah punya usulan.");
+    }
+
+    let approval_id = sqlx::query_scalar(
+        "INSERT INTO pending_approvals (agent_run_id, chat_id, matched_mutation_id,
+             target_stock_id, risk_level, tool_name, agent_proposed_payload, agent_reasoning)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
+    )
+    .persistent(false)
+    .bind(run_id)
+    .bind(proposal.chat_id)
+    .bind(proposal.mutation_id)
+    .bind(proposal.stock_id)
+    .bind(proposal.risk_level)
+    .bind(tool_name)
+    .bind(proposal.payload)
+    .bind(proposal.reasoning)
+    .fetch_one(&mut **tx)
+    .await?;
+    Ok(approval_id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::agent::test_support::{reset, test_state};
+    use crate::demo::ScenarioTag;
+
+    fn check(status: &str, mutation_id: Option<Uuid>) -> PaymentCheck {
+        PaymentCheck { status: status.to_string(), mutation_id }
+    }
+
+    #[test]
+    fn bank_lookup_overrides_the_hold_category() {
+        let tampering = AnomalyCategory::SuspectedTampering;
+        let category = hold_category(tampering, Some(&check("DUPLICATE_CLAIM", None))).unwrap();
+        assert_eq!(category, AnomalyCategory::DuplicateClaim);
+        let verified = check("VERIFIED", None);
+        assert!(hold_category(tampering, Some(&verified)).is_ok());
+        assert!(hold_category(AnomalyCategory::UnverifiedMutation, Some(&verified)).is_err());
+    }
+
+    /// T-08: whatever the model was talked into, bad proposals never reach the queue.
+    /// Run with: `cargo test gated_tools_reject -- --ignored` (needs AGENT_TEST_DATABASE_URL)
+    #[tokio::test]
+    #[ignore]
+    async fn gated_tools_reject_invalid_proposals() {
+        let (_guard, state) = test_state().await;
+        reset(&state, ScenarioTag::ScenarioA).await;
+        let db = &state.db;
+        let run_id: Uuid = sqlx::query_scalar("INSERT INTO agent_runs (goal_prompt) VALUES ('tes') RETURNING id")
+            .fetch_one(db).await.unwrap();
+        let id = |sql: &'static str| async move { sqlx::query_scalar::<_, Uuid>(sql).fetch_one(db).await.unwrap() };
+        let rina = id("SELECT id FROM incoming_chats WHERE external_message_id = 'sim-sba-001'").await;
+        let hendra = id("SELECT id FROM incoming_chats WHERE external_message_id = 'sim-sba-003'").await;
+        let paid = id("SELECT id FROM bank_mutations WHERE reference_code = 'REF-SBA-001'").await;
+        let other = id("SELECT id FROM bank_mutations WHERE reference_code = 'REF-SBA-002'").await;
+        let stock = id("SELECT id FROM kitchen_stocks").await;
+        let allocate = |chat: Uuid, mutation: Uuid, stock: Uuid, qty: i64| FunctionCall {
+            id: None,
+            name: "propose_confirm_and_allocate".to_string(),
+            args: json!({ "chat_id": chat, "matched_mutation_id": mutation, "target_stock_id": stock,
+                "allocated_qty": qty, "kitchen_note": "", "draft_reply_message": "Oke", "reasoning": "tes" }),
+        };
+        let verified = check("VERIFIED", Some(paid));
+
+        let mut wrong_id = allocate(rina, paid, stock, 6);
+        wrong_id.args["target_stock_id"] = json!("stock-1");
+        for (call, payment, expected) in [
+            (allocate(hendra, paid, stock, 8), None, "belum dicek"),
+            (allocate(hendra, paid, stock, 8), Some(check("UNVERIFIED_MUTATION", None)), "bukan VERIFIED"),
+            (allocate(rina, other, stock, 5), Some(verified.clone()), "tidak sama"),
+            (allocate(rina, paid, Uuid::nil(), 6), Some(verified.clone()), "ID stok"),
+            (allocate(rina, paid, stock, 0), Some(verified.clone()), "lebih dari 0"),
+            (allocate(rina, paid, stock, 100), Some(verified.clone()), "Stok tidak cukup"),
+            (allocate(rina, paid, stock, 7), Some(verified.clone()), "kurang dari harga"),
+            (wrong_id, Some(verified.clone()), "tidak valid"),
+        ] {
+            match propose(db, run_id, &call, payment.as_ref()).await {
+                Err(ProposeError::Rejected(message)) => assert!(message.contains(expected), "{message}"),
+                other => panic!("expected rejection with {expected:?}, got {other:?}"),
+            }
+        }
+        let queued = || async {
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM pending_approvals").fetch_one(db).await.unwrap()
+        };
+        assert_eq!(queued().await, 0);
+
+        // The valid one is queued once, and neither stock nor the payment is touched.
+        propose(db, run_id, &allocate(rina, paid, stock, 6), Some(&verified)).await.unwrap();
+        assert!(propose(db, run_id, &allocate(rina, paid, stock, 6), Some(&verified)).await.is_err());
+        assert_eq!(queued().await, 1);
+        let untouched: bool = sqlx::query_scalar(
+            "SELECT (SELECT SUM(quota_allocated) FROM kitchen_stocks) = 0
+                AND NOT EXISTS (SELECT 1 FROM bank_mutations WHERE claimed_by_chat_id IS NOT NULL)",
+        )
+        .fetch_one(db).await.unwrap();
+        assert!(untouched);
+        // Queued boxes count against the next proposal: 18 - 6 leaves 12.
+        let call = allocate(hendra, other, stock, 13);
+        let result = propose(db, run_id, &call, Some(&check("VERIFIED", Some(other)))).await;
+        assert!(matches!(result, Err(ProposeError::Rejected(m)) if m.contains("tersisa 12")));
+    }
+}
