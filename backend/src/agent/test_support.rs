@@ -46,7 +46,7 @@ pub async fn test_state() -> (MutexGuard<'static, ()>, AppState) {
 
 pub fn session() -> crate::auth::AuthSession {
     crate::auth::AuthSession {
-        email: "demo-juri@ledgino.local".to_string(),
+        email: "demo-juri@ledgino".to_string(),
         expires_at: chrono::Utc::now() + chrono::Duration::hours(1),
     }
 }

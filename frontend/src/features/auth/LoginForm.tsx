@@ -15,7 +15,7 @@ import { PasswordInputField } from './PasswordInputField'
 
 const DEMO_EMAIL =
   (import.meta.env.VITE_DEMO_OWNER_EMAIL as string | undefined) ||
-  'demo-juri@ledgino.local'
+  'demo-juri@ledgino'
 const DEMO_PASSWORD =
   (import.meta.env.VITE_DEMO_OWNER_PASSWORD as string | undefined) ||
   'demo-juri-ledgino'

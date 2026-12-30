@@ -428,15 +428,15 @@ mod tests {
     #[test]
     fn issues_and_verifies_valid_hmac_token() {
         let secret = "test-secret-key-at-least-32-bytes-long";
-        let (token, _) = issue_token("demo-juri@ledgino.local", secret).unwrap();
+        let (token, _) = issue_token("demo-juri@ledgino", secret).unwrap();
         let verified = verify_token(&token, secret).unwrap();
-        assert_eq!(verified.email, "demo-juri@ledgino.local");
+        assert_eq!(verified.email, "demo-juri@ledgino");
     }
 
     #[test]
     fn rejects_tampered_token() {
         let secret = "test-secret-key-at-least-32-bytes-long";
-        let (token, _) = issue_token("demo-juri@ledgino.local", secret).unwrap();
+        let (token, _) = issue_token("demo-juri@ledgino", secret).unwrap();
         let tampered = format!("{token}00");
         assert!(verify_token(&tampered, secret).is_err());
         assert!(verify_token(&token, "wrong-secret").is_err());
