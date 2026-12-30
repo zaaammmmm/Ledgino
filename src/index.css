@@ -317,7 +317,9 @@
   align-items: center;
   border-radius: 9999px;
   text-decoration: none;
-  transition: color 360ms cubic-bezier(0.22, 1, 0.36, 1),
+  transition:
+    transform 220ms var(--t-ease-spring),
+    color 360ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -335,11 +337,14 @@
   background-color: var(--accent-soft);
   transform-origin: right center;
   transform: scaleX(0);
-  transition: transform 540ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    transform 540ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.nav-link-box[data-active="true"]::before {
-  background-color: #ffffff;
+.nav-link-box[data-active="true"]::before,
+.nav-link-box:active::before {
+  background-color: #bae6fd;
   transform-origin: left center;
   transform: scaleX(1);
 }

@@ -1,20 +1,25 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { ArrowRight } from 'lucide-react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { BrandMark } from './BrandMark'
+import { scrollToSection, scrollToTop } from '../hooks/useLenisScroll'
 
 const SECTION_LINKS = [
-  { num: '01', hash: '#masalah', label: 'Masalah' },
-  { num: '02', hash: '#cara-kerja', label: 'Cara Kerja' },
-  { num: '03', hash: '#alur-verifikasi', label: 'Alur Verifikasi' },
+  { num: '01', id: 'masalah', label: 'Masalah' },
+  { num: '02', id: 'cara-kerja', label: 'Cara Kerja' },
+  { num: '03', id: 'alur-verifikasi', label: 'Alur Verifikasi' },
 ] as const
 
 export function PublicHeader() {
-  const { pathname, hash } = useLocation()
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
   const isHome = pathname === '/'
+  const [activeSection, setActiveSection] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
   const [hidden, setHidden] = useState(false)
+  const scrollLockedRef = useRef(false)
+  const scrollLockTimerRef = useRef<number | null>(null)
 
   // Auto-hide header on scroll down, reveal on scroll up
   useEffect(() => {
@@ -35,6 +40,40 @@ export function PublicHeader() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
+  // Automatic scroll-spy: sync active navbar pill with visible landing section
+  useEffect(() => {
+    if (!isHome) return
+
+    const syncActiveSection = () => {
+      if (scrollLockedRef.current) return
+
+      const threshold = window.innerHeight * 0.38
+      let current = ''
+      for (const item of SECTION_LINKS) {
+        const el = document.getElementById(item.id)
+        if (!el) continue
+        const rect = el.getBoundingClientRect()
+        if (rect.top <= threshold && rect.bottom > 120) {
+          current = item.id
+        }
+      }
+      setActiveSection(current)
+    }
+
+    const rafId = window.requestAnimationFrame(syncActiveSection)
+    window.addEventListener('scroll', syncActiveSection, { passive: true })
+    window.addEventListener('resize', syncActiveSection, { passive: true })
+
+    return () => {
+      window.cancelAnimationFrame(rafId)
+      window.removeEventListener('scroll', syncActiveSection)
+      window.removeEventListener('resize', syncActiveSection)
+      if (scrollLockTimerRef.current !== null) {
+        window.clearTimeout(scrollLockTimerRef.current)
+      }
+    }
+  }, [isHome])
+
   // Close mobile drawer on Escape
   useEffect(() => {
     if (!menuOpen) return
@@ -44,6 +83,37 @@ export function PublicHeader() {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [menuOpen])
+
+  function lockScrollSpy(durationMs: number) {
+    scrollLockedRef.current = true
+    if (scrollLockTimerRef.current !== null) {
+      window.clearTimeout(scrollLockTimerRef.current)
+    }
+    scrollLockTimerRef.current = window.setTimeout(() => {
+      scrollLockedRef.current = false
+      scrollLockTimerRef.current = null
+    }, durationMs)
+  }
+
+  function handleSectionClick(sectionId: string) {
+    setMenuOpen(false)
+    if (isHome) {
+      setActiveSection(sectionId)
+      lockScrollSpy(1150)
+      scrollToSection(sectionId)
+      return
+    }
+    navigate('/', { state: { scrollTo: sectionId } })
+  }
+
+  function handleBrandClick() {
+    setMenuOpen(false)
+    if (isHome) {
+      setActiveSection('')
+      lockScrollSpy(1050)
+      scrollToTop()
+    }
+  }
 
   const isHeaderHidden = hidden && !menuOpen
   const drawerTabIndex = menuOpen ? 0 : -1
@@ -64,41 +134,30 @@ export function PublicHeader() {
             <div className="col-span-4 lg:col-span-3">
               <Link
                 to="/"
-                onClick={() => setMenuOpen(false)}
+                onClick={handleBrandClick}
                 className="inline-flex min-h-11 items-center no-underline"
               >
                 <BrandMark tone="light" size="sm" />
               </Link>
             </div>
 
-            {/* Desktop Center Nav: dashboard pill links with smooth left-to-right swipe fill + sibling dim */}
+            {/* Desktop Center Nav: dashboard pill controls with smooth left-to-right swipe fill + sibling dim */}
             <div className="nav-links-group hidden lg:col-span-6 lg:flex lg:items-center lg:justify-center lg:gap-1.5">
               {SECTION_LINKS.map((item) => {
-                const isActive = isHome && hash === item.hash
-                const linkClass = `nav-link-box t-press min-h-10 px-4 text-sm font-medium ${
-                  isActive
-                    ? 'border border-hairline font-semibold text-ink shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
-                    : 'text-ink-muted hover:text-ink'
-                }`
-
-                return isHome ? (
-                  <a
-                    key={item.hash}
-                    href={item.hash}
+                const isActive = isHome && activeSection === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
                     data-active={isActive ? 'true' : undefined}
-                    className={linkClass}
+                    aria-current={isActive ? 'location' : undefined}
+                    onClick={() => handleSectionClick(item.id)}
+                    className={`nav-link-box t-press min-h-10 px-4 text-sm font-medium ${
+                      isActive ? 'font-semibold text-ink' : 'text-ink-muted hover:text-ink'
+                    }`}
                   >
                     <span>{item.label}</span>
-                  </a>
-                ) : (
-                  <Link
-                    key={item.hash}
-                    to={`/${item.hash}`}
-                    data-active={isActive ? 'true' : undefined}
-                    className={linkClass}
-                  >
-                    <span>{item.label}</span>
-                  </Link>
+                  </button>
                 )
               })}
             </div>
@@ -176,9 +235,19 @@ export function PublicHeader() {
         >
           <div className="divide-y divide-hairline overflow-hidden rounded-[20px] border border-hairline bg-surface px-4">
             {SECTION_LINKS.map((item, idx) => {
+              const isActive = isHome && activeSection === item.id
               const rowStyle = { '--sm-i': idx } as CSSProperties
-              const inner = (
-                <>
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  tabIndex={drawerTabIndex}
+                  aria-current={isActive ? 'location' : undefined}
+                  onClick={() => handleSectionClick(item.id)}
+                  className={`flex w-full items-baseline gap-4 py-4 text-left transition-colors hover:text-accent ${
+                    isActive ? 'text-accent' : 'text-ink'
+                  }`}
+                >
                   <span
                     className="sm-item-num font-mono text-xs text-ink-muted tabular-nums"
                     style={rowStyle}
@@ -193,29 +262,7 @@ export function PublicHeader() {
                       {item.label}
                     </span>
                   </span>
-                </>
-              )
-
-              return isHome ? (
-                <a
-                  key={item.hash}
-                  href={item.hash}
-                  tabIndex={drawerTabIndex}
-                  onClick={() => setMenuOpen(false)}
-                  className="flex items-baseline gap-4 py-4 text-ink no-underline transition-colors hover:text-accent"
-                >
-                  {inner}
-                </a>
-              ) : (
-                <Link
-                  key={item.hash}
-                  to={`/${item.hash}`}
-                  tabIndex={drawerTabIndex}
-                  onClick={() => setMenuOpen(false)}
-                  className="flex items-baseline gap-4 py-4 text-ink no-underline transition-colors hover:text-accent"
-                >
-                  {inner}
-                </Link>
+                </button>
               )
             })}
           </div>
