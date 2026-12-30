@@ -1,4 +1,4 @@
-import { ArrowRight, Pause, Play } from 'lucide-react'
+import { Pause, Play } from 'lucide-react'
 import { HERO_BRIEFS } from './heroData'
 import type { HeroBrief } from './heroData'
 
@@ -135,17 +135,8 @@ export function HeroLedgerSlip({
           </div>
 
           {/* Single quiet verdict row */}
-          <div className="flex items-center justify-between gap-2 border-t border-hairline px-4 py-2.5 text-xs">
-            <span className="truncate font-medium text-ink">
-              {activeBrief.verdict}
-            </span>
-            <a
-              href="#cara-kerja"
-              className="inline-flex shrink-0 items-center gap-1 font-semibold text-accent hover:text-accent-hover"
-            >
-              <span>Uji</span>
-              <ArrowRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
-            </a>
+          <div className="border-t border-hairline px-4 py-2.5 text-xs">
+            <p className="font-medium text-ink">{activeBrief.verdict}</p>
           </div>
         </div>
       </article>

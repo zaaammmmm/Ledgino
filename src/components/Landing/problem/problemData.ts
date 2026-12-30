@@ -137,8 +137,10 @@ export const FIELD_EVIDENCE = {
     metric: 'Kerugian ganda',
     detail:
       'Bahan segar terlanjur dimasak untuk pesanan fiktif, sementara slot pembeli asli ikut tertutup.',
-    actionLabel: 'Simulasi 18 box',
-    actionHref: '#alur-verifikasi',
+    impacts: [
+      { label: 'Biaya bahan', note: 'Porsi fiktif terlanjur dimasak' },
+      { label: 'Slot kuota', note: 'Pembeli sah gagal masuk kloter' },
+    ],
   },
 } as const
 

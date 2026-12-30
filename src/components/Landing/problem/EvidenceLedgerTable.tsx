@@ -147,24 +147,25 @@ export function EvidenceLedgerTable({ evidenceRef }: EvidenceLedgerTableProps) {
             </span>
           </div>
 
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="space-y-1.5">
-              <p className="font-display text-2xl font-bold leading-tight tracking-[-0.025em] text-risk">
-                {umkmCase.metric}
-              </p>
-              <p className="max-w-[44ch] text-sm leading-relaxed text-ink-muted">
-                {umkmCase.detail}
-              </p>
-            </div>
-
-            <a
-              href={umkmCase.actionHref}
-              className="t-press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-canvas px-4 py-1.5 text-xs font-semibold text-accent no-underline hover:border-accent hover:bg-accent hover:text-white"
-            >
-              <span>{umkmCase.actionLabel}</span>
-              <ArrowUpRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
-            </a>
+          <div className="space-y-1.5">
+            <p className="font-display text-2xl font-bold leading-tight tracking-[-0.025em] text-risk">
+              {umkmCase.metric}
+            </p>
+            <p className="max-w-[46ch] text-sm leading-relaxed text-ink-muted">
+              {umkmCase.detail}
+            </p>
           </div>
+
+          <dl className="grid grid-cols-1 gap-3 border-t border-hairline pt-4 sm:grid-cols-2 sm:gap-6">
+            {umkmCase.impacts.map((item) => (
+              <div key={item.label}>
+                <dt className="text-xs font-semibold text-ink">{item.label}</dt>
+                <dd className="mt-0.5 text-xs leading-relaxed text-ink-muted">
+                  {item.note}
+                </dd>
+              </div>
+            ))}
+          </dl>
         </article>
       </div>
     </div>
