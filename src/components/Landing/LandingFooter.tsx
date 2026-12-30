@@ -2,44 +2,76 @@ import { useLayoutEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { scrollToSection, scrollToTop } from '../../hooks/useLenisScroll'
 import { useSectionReveal } from '../../hooks/useSectionReveal'
+import { getViewerAuthState } from '../../lib/auth'
 import { BrandMark } from '../BrandMark'
 
 gsap.registerPlugin(ScrollTrigger)
 
-const FOOTER_COLUMNS = [
-  {
-    title: 'Navigasi',
-    barClass: 'bg-[#bae6fd] text-[#082f49]',
-    links: [
-      { label: 'Masalah Lapangan', href: '#masalah', type: 'anchor' as const },
-      { label: 'Cara Kerja', href: '#cara-kerja', type: 'anchor' as const },
-      { label: 'Alur Verifikasi', href: '#alur-verifikasi', type: 'anchor' as const },
-    ],
-  },
-  {
-    title: 'Produk',
-    barClass: 'bg-[#a7f3d0] text-[#064e3b]',
-    links: [
-      { label: 'Daftar Akun', href: '/login', type: 'route' as const },
-      { label: 'Prinsip Agen', href: '#prinsip-agen', type: 'anchor' as const },
-      { label: 'Uji Buku Kas', href: '#coba-sekarang', type: 'anchor' as const },
-    ],
-  },
-  {
-    title: 'Rujukan',
-    barClass: 'bg-[#fde68a] text-[#451a03]',
-    links: [
-      { label: 'IASC · OJK', href: 'https://iasc.ojk.go.id/', type: 'external' as const },
-      { label: 'Bank Indonesia', href: 'https://www.bi.go.id/', type: 'external' as const },
-      { label: 'ASPI Indonesia', href: 'https://www.aspi-indonesia.or.id/', type: 'external' as const },
-    ],
-  },
-] as const
+type FooterLink =
+  | { label: string; sectionId: string; type: 'section' }
+  | { label: string; href: string; type: 'route' | 'external' }
+
+interface FooterColumn {
+  title: string
+  barClass: string
+  links: FooterLink[]
+}
+
+function getFooterColumns(): FooterColumn[] {
+  const viewerState = getViewerAuthState()
+
+  const productLinks: FooterLink[] =
+    viewerState === 'authenticated'
+      ? [
+          { label: 'Buka Dashboard', href: '/dashboard', type: 'route' },
+          { label: 'Prinsip Agen', sectionId: 'prinsip-agen', type: 'section' },
+          { label: 'Uji Buku Kas', sectionId: 'coba-sekarang', type: 'section' },
+        ]
+      : viewerState === 'returning'
+        ? [
+            { label: 'Masuk Akun', href: '/login', type: 'route' },
+            { label: 'Prinsip Agen', sectionId: 'prinsip-agen', type: 'section' },
+            { label: 'Uji Buku Kas', sectionId: 'coba-sekarang', type: 'section' },
+          ]
+        : [
+            { label: 'Daftar Akun', href: '/login?mode=daftar', type: 'route' },
+            { label: 'Masuk Akun', href: '/login', type: 'route' },
+            { label: 'Prinsip Agen', sectionId: 'prinsip-agen', type: 'section' },
+          ]
+
+  return [
+    {
+      title: 'Navigasi',
+      barClass: 'bg-[#bae6fd] text-[#082f49]',
+      links: [
+        { label: 'Masalah Lapangan', sectionId: 'masalah', type: 'section' },
+        { label: 'Cara Kerja', sectionId: 'cara-kerja', type: 'section' },
+        { label: 'Alur Verifikasi', sectionId: 'alur-verifikasi', type: 'section' },
+      ],
+    },
+    {
+      title: 'Produk',
+      barClass: 'bg-[#a7f3d0] text-[#064e3b]',
+      links: productLinks,
+    },
+    {
+      title: 'Rujukan',
+      barClass: 'bg-[#fde68a] text-[#451a03]',
+      links: [
+        { label: 'IASC · OJK', href: 'https://iasc.ojk.go.id/', type: 'external' },
+        { label: 'Bank Indonesia', href: 'https://www.bi.go.id/', type: 'external' },
+        { label: 'ASPI Indonesia', href: 'https://www.aspi-indonesia.or.id/', type: 'external' },
+      ],
+    },
+  ]
+}
 
 export function LandingFooter() {
   const footerRef = useRef<HTMLElement | null>(null)
   const wordmarkRef = useRef<HTMLDivElement | null>(null)
+  const columns = getFooterColumns()
 
   useSectionReveal(footerRef, { start: 'top 80%', stagger: 0.11 })
 
@@ -97,13 +129,14 @@ export function LandingFooter() {
         {/* Top editorial grid: brand summary left + 3 minimalist link columns right */}
         <div className="grid grid-cols-1 gap-10 pb-12 lg:grid-cols-12 lg:gap-12">
           <div data-reveal className="space-y-4 lg:col-span-4">
-            <Link
-              to="/"
+            <button
+              type="button"
+              onClick={scrollToTop}
               aria-label="Ledgino — Kembali ke atas"
-              className="inline-flex items-center no-underline"
+              className="inline-flex items-center"
             >
               <BrandMark tone="dark" size="sm" />
-            </Link>
+            </button>
 
             <p className="max-w-[34ch] text-sm leading-relaxed text-white/65">
               Buku kas rekonsiliasi bukti transfer dan penjaga kuota dapur untuk
@@ -115,7 +148,7 @@ export function LandingFooter() {
             aria-label="Navigasi Footer"
             className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:col-span-8"
           >
-            {FOOTER_COLUMNS.map((col) => (
+            {columns.map((col) => (
               <div key={col.title} data-reveal className="space-y-3">
                 <p
                   className={`inline-block rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.08em] ${col.barClass}`}
@@ -124,34 +157,44 @@ export function LandingFooter() {
                 </p>
 
                 <ul className="space-y-1 text-sm text-white/80">
-                  {col.links.map((item) => (
-                    <li key={item.label}>
-                      {item.type === 'route' ? (
-                        <Link
-                          to={item.href}
-                          className="inline-flex min-h-9 items-center transition-colors hover:text-white"
-                        >
-                          {item.label}
-                        </Link>
-                      ) : item.type === 'external' ? (
-                        <a
-                          href={item.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex min-h-9 items-center transition-colors hover:text-white"
-                        >
-                          {item.label}
-                        </a>
-                      ) : (
-                        <a
-                          href={item.href}
-                          className="inline-flex min-h-9 items-center transition-colors hover:text-white"
-                        >
-                          {item.label}
-                        </a>
-                      )}
-                    </li>
-                  ))}
+                  {col.links.map((item) => {
+                    if (item.type === 'section') {
+                      const targetId = item.sectionId
+                      return (
+                        <li key={item.label}>
+                          <button
+                            type="button"
+                            onClick={() => scrollToSection(targetId)}
+                            className="inline-flex min-h-9 items-center text-left transition-colors hover:text-white"
+                          >
+                            {item.label}
+                          </button>
+                        </li>
+                      )
+                    }
+
+                    return (
+                      <li key={item.label}>
+                        {item.type === 'route' ? (
+                          <Link
+                            to={item.href}
+                            className="inline-flex min-h-9 items-center transition-colors hover:text-white"
+                          >
+                            {item.label}
+                          </Link>
+                        ) : (
+                          <a
+                            href={item.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-9 items-center transition-colors hover:text-white"
+                          >
+                            {item.label}
+                          </a>
+                        )}
+                      </li>
+                    )
+                  })}
                 </ul>
               </div>
             ))}

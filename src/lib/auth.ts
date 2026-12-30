@@ -1,6 +1,10 @@
 const TOKEN_KEY = 'ledgino_token'
 const EXPIRES_KEY = 'ledgino_token_expires_at'
 const JUDGE_CODE_KEY = 'ledgino_judge_code'
+const ACCOUNT_CREATED_KEY = 'ledgino_account_created'
+const UMKM_PROFILE_KEY = 'ledgino_umkm_profile_v1'
+
+export type ViewerAuthState = 'authenticated' | 'returning' | 'visitor'
 
 export function getToken(): string | null {
   const token = sessionStorage.getItem(TOKEN_KEY)
@@ -30,6 +34,31 @@ export function clearToken(): void {
 
 export function isAuthenticated(): boolean {
   return getToken() !== null
+}
+
+export function markAccountCreated(): void {
+  try {
+    localStorage.setItem(ACCOUNT_CREATED_KEY, 'true')
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function hasCreatedAccount(): boolean {
+  try {
+    return (
+      localStorage.getItem(ACCOUNT_CREATED_KEY) === 'true' ||
+      localStorage.getItem(UMKM_PROFILE_KEY) !== null
+    )
+  } catch {
+    return false
+  }
+}
+
+export function getViewerAuthState(): ViewerAuthState {
+  if (isAuthenticated()) return 'authenticated'
+  if (hasCreatedAccount()) return 'returning'
+  return 'visitor'
 }
 
 // ponytail: temporary auth guard bypass for dashboard preview without backend; restore `import.meta.env.DEV &&` or set VITE_ENABLE_AUTH_GUARD=true before production release

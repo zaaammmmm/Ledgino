@@ -7,7 +7,9 @@ import { HERO_BRIEFS, STAGE_NODES } from './heroData'
 import type { StageNode } from './heroData'
 import { HeroIsometricScene } from './HeroIsometricScene'
 import { HeroLedgerSlip } from './HeroLedgerSlip'
+import { scrollToSection } from '../../../hooks/useLenisScroll'
 import { useSectionReveal } from '../../../hooks/useSectionReveal'
+import { getViewerAuthState } from '../../../lib/auth'
 import { SplitText } from '../../ui/text-animations/SplitText'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -136,6 +138,13 @@ export function LedginoHero() {
   }, [])
 
   const activeHighlight = hoveredStage ?? scrollStage
+  const viewerState = getViewerAuthState()
+  const heroPrimaryCta =
+    viewerState === 'authenticated'
+      ? { to: '/dashboard', label: 'Buka Dashboard' }
+      : viewerState === 'returning'
+        ? { to: '/login', label: 'Masuk Buku Kas' }
+        : { to: '/login?mode=daftar', label: 'Buat Buku Kas' }
 
   function handleHoverStage(idx: number | null, briefIdx?: number) {
     setHoveredStage(idx)
@@ -209,11 +218,11 @@ export function LedginoHero() {
 
               <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-nowrap sm:items-center sm:gap-2.5">
                 <Link
-                  to="/login"
+                  to={heroPrimaryCta.to}
                   data-reveal
                   className="nav-btn-wipe t-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-ink px-3 text-xs font-semibold whitespace-nowrap text-white no-underline sm:min-h-12 sm:gap-2 sm:px-5 sm:text-sm"
                 >
-                  <span>Daftar Sekarang</span>
+                  <span>{heroPrimaryCta.label}</span>
                   <ArrowRight
                     className="nav-btn-arrow size-3.5 shrink-0 sm:size-4"
                     strokeWidth={2}
@@ -221,18 +230,19 @@ export function LedginoHero() {
                   />
                 </Link>
 
-                <a
-                  href="#cara-kerja"
+                <button
+                  type="button"
                   data-reveal
-                  className="nav-btn-wipe nav-btn-wipe-soft t-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-hairline bg-canvas px-3 text-xs font-semibold whitespace-nowrap text-ink no-underline hover:border-accent/40 sm:min-h-12 sm:gap-2 sm:px-5 sm:text-sm"
+                  onClick={() => scrollToSection('cara-kerja')}
+                  className="nav-btn-wipe nav-btn-wipe-soft t-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-hairline bg-canvas px-3 text-xs font-semibold whitespace-nowrap text-ink hover:border-accent/40 sm:min-h-12 sm:gap-2 sm:px-5 sm:text-sm"
                 >
-                  <span>Lihat Cara Kerja</span>
+                  <span>Lihat 3 Skenario</span>
                   <ArrowRight
                     className="nav-btn-arrow size-3.5 shrink-0 text-ink-muted sm:size-4"
                     strokeWidth={2}
                     aria-hidden="true"
                   />
-                </a>
+                </button>
               </div>
             </div>
 

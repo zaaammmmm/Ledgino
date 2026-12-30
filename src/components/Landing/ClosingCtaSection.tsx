@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { scrollToSection } from '../../hooks/useLenisScroll'
 import { useSectionReveal } from '../../hooks/useSectionReveal'
+import { getViewerAuthState } from '../../lib/auth'
 import { DecryptedText } from '../ui/text-animations/DecryptedText'
 import { VariableProximity } from '../ui/text-animations/VariableProximity'
 import { ClosingIsometricGrid } from './ClosingIsometricGrid'
@@ -283,6 +285,14 @@ export function ClosingCtaSection() {
   const [activeIndex, setActiveIndex] = useState(9)
   const sectionRef = useRef<HTMLElement | null>(null)
   const activeTile = CLOSING_DEMO_TILES[activeIndex]
+  const viewerState = getViewerAuthState()
+  const closingPrimaryCta =
+    viewerState === 'authenticated'
+      ? { to: '/dashboard', label: 'Kelola Kloter' }
+      : viewerState === 'returning'
+        ? { to: '/login', label: 'Kelola Kloter' }
+        : { to: '/login?mode=daftar', label: 'Mulai Uji Kloter' }
+  const previewDestination = viewerState === 'authenticated' ? '/dashboard' : '/login'
 
   useSectionReveal(sectionRef, { start: 'top 76%', stagger: 0.12 })
 
@@ -336,18 +346,18 @@ export function ClosingCtaSection() {
                   data-reveal
                   className="max-w-[50ch] text-base leading-relaxed text-ink/85"
                 >
-                  Akun demo sudah memuat skenario struk editan, kuota penuh, dan
-                  klaim ganda. Tanpa daftar, langsung pakai.
+                  Skenario struk editan, kuota penuh, dan klaim ganda siap diuji
+                  langsung di buku kas dapur.
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-nowrap sm:items-center sm:gap-2.5">
                 <Link
-                  to="/login"
+                  to={closingPrimaryCta.to}
                   data-reveal
                   className="nav-btn-wipe t-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-ink px-3 text-xs font-semibold whitespace-nowrap text-white no-underline sm:min-h-12 sm:gap-2 sm:px-6 sm:text-sm"
                 >
-                  <span>Daftar Sekarang</span>
+                  <span>{closingPrimaryCta.label}</span>
                   <ArrowRight
                     className="nav-btn-arrow size-3.5 shrink-0 sm:size-4"
                     strokeWidth={2}
@@ -355,23 +365,39 @@ export function ClosingCtaSection() {
                   />
                 </Link>
 
-                <a
-                  href="#cara-kerja"
-                  data-reveal
-                  className="nav-btn-wipe nav-btn-wipe-soft t-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-surface px-3 text-xs font-semibold whitespace-nowrap text-ink no-underline sm:min-h-12 sm:gap-2 sm:px-5 sm:text-sm"
-                >
-                  <span>Lihat Cara Kerja</span>
-                  <ArrowRight
-                    className="nav-btn-arrow size-3.5 shrink-0 text-ink-muted sm:size-4"
-                    strokeWidth={2}
-                    aria-hidden="true"
-                  />
-                </a>
+                {viewerState === 'visitor' ? (
+                  <Link
+                    to="/login"
+                    data-reveal
+                    className="nav-btn-wipe nav-btn-wipe-soft t-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-surface px-3 text-xs font-semibold whitespace-nowrap text-ink no-underline sm:min-h-12 sm:gap-2 sm:px-5 sm:text-sm"
+                  >
+                    <span>Masuk Akun Demo</span>
+                    <ArrowRight
+                      className="nav-btn-arrow size-3.5 shrink-0 text-ink-muted sm:size-4"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    data-reveal
+                    onClick={() => scrollToSection('alur-verifikasi')}
+                    className="nav-btn-wipe nav-btn-wipe-soft t-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-surface px-3 text-xs font-semibold whitespace-nowrap text-ink sm:min-h-12 sm:gap-2 sm:px-5 sm:text-sm"
+                  >
+                    <span>Cek Verifikasi</span>
+                    <ArrowRight
+                      className="nav-btn-arrow size-3.5 shrink-0 text-ink-muted sm:size-4"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                  </button>
+                )}
               </div>
 
               {/* White interactive preview strip synced to the 16 isometric tiles */}
               <Link
-                to="/login"
+                to={previewDestination}
                 data-reveal
                 aria-live="polite"
                 className="t-press group block rounded-[18px] border border-ink/10 bg-surface p-4 shadow-[0_10px_28px_rgba(15,23,42,0.10)] no-underline hover:bg-canvas sm:p-5"

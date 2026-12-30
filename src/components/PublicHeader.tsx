@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { BrandMark } from './BrandMark'
 import { scrollToSection, scrollToTop } from '../hooks/useLenisScroll'
+import { getViewerAuthState } from '../lib/auth'
 
 const SECTION_LINKS = [
   { num: '01', id: 'masalah', label: 'Masalah' },
@@ -117,6 +118,13 @@ export function PublicHeader() {
 
   const isHeaderHidden = hidden && !menuOpen
   const drawerTabIndex = menuOpen ? 0 : -1
+  const viewerState = getViewerAuthState()
+  const primaryNavCta =
+    viewerState === 'authenticated'
+      ? { to: '/dashboard', label: 'Buka Dashboard' }
+      : viewerState === 'returning'
+        ? { to: '/login', label: 'Masuk' }
+        : { to: '/login?mode=daftar', label: 'Daftar' }
 
   return (
     <>
@@ -162,14 +170,23 @@ export function PublicHeader() {
               })}
             </div>
 
-            {/* Desktop Right Actions: tactile dashboard full-pill CTA */}
+            {/* Desktop Right Actions: auth-aware pill CTAs */}
             <div className="hidden lg:col-span-3 lg:flex lg:items-center lg:justify-end lg:gap-2">
+              {viewerState === 'visitor' && (
+                <Link
+                  to="/login"
+                  aria-current={pathname === '/login' ? 'page' : undefined}
+                  className="nav-link-box t-press inline-flex min-h-10 items-center px-4 text-sm font-medium text-ink-muted no-underline hover:text-ink"
+                >
+                  <span>Masuk</span>
+                </Link>
+              )}
               <Link
-                to="/login"
-                aria-current={pathname === '/login' ? 'page' : undefined}
+                to={primaryNavCta.to}
+                aria-current={pathname === primaryNavCta.to ? 'page' : undefined}
                 className="nav-btn-wipe t-press inline-flex min-h-11 items-center justify-between gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white no-underline"
               >
-                <span className="whitespace-nowrap">Daftar Akun</span>
+                <span className="whitespace-nowrap">{primaryNavCta.label}</span>
                 <ArrowRight
                   className="nav-btn-arrow size-4 shrink-0"
                   strokeWidth={2}
@@ -268,15 +285,37 @@ export function PublicHeader() {
           </div>
 
           <div className="sm-drawer-actions pt-6">
-            <Link
-              to="/login"
-              tabIndex={drawerTabIndex}
-              onClick={() => setMenuOpen(false)}
-              className="nav-btn-wipe t-press inline-flex min-h-12 w-full items-center justify-between gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white no-underline"
-            >
-              <span>Daftar Akun</span>
-              <ArrowRight className="nav-btn-arrow size-4" strokeWidth={2} aria-hidden="true" />
-            </Link>
+            {viewerState === 'visitor' ? (
+              <div className="grid grid-cols-2 gap-2.5">
+                <Link
+                  to="/login"
+                  tabIndex={drawerTabIndex}
+                  onClick={() => setMenuOpen(false)}
+                  className="nav-btn-wipe nav-btn-wipe-soft t-press inline-flex min-h-12 items-center justify-center rounded-full border border-hairline bg-surface px-4 text-sm font-semibold text-ink no-underline"
+                >
+                  <span>Masuk</span>
+                </Link>
+                <Link
+                  to="/login?mode=daftar"
+                  tabIndex={drawerTabIndex}
+                  onClick={() => setMenuOpen(false)}
+                  className="nav-btn-wipe t-press inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-ink px-4 text-sm font-semibold text-white no-underline"
+                >
+                  <span>Daftar</span>
+                  <ArrowRight className="nav-btn-arrow size-4" strokeWidth={2} aria-hidden="true" />
+                </Link>
+              </div>
+            ) : (
+              <Link
+                to={primaryNavCta.to}
+                tabIndex={drawerTabIndex}
+                onClick={() => setMenuOpen(false)}
+                className="nav-btn-wipe t-press inline-flex min-h-12 w-full items-center justify-between gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white no-underline"
+              >
+                <span>{primaryNavCta.label}</span>
+                <ArrowRight className="nav-btn-arrow size-4" strokeWidth={2} aria-hidden="true" />
+              </Link>
+            )}
           </div>
         </aside>
       </div>
