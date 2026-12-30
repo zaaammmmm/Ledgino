@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { BrandMark } from '@/components/BrandMark'
 import { AUTH_SLIDES } from '@/data/authSlides'
@@ -9,14 +8,12 @@ export type AuthVisualMode = 'masuk' | 'daftar'
 
 interface AuthVisualPanelProps {
   mode: AuthVisualMode
-  onSwitchMode: (nextMode: AuthVisualMode) => void
   compact?: boolean
   className?: string
 }
 
 export function AuthVisualPanel({
   mode,
-  onSwitchMode,
   compact = false,
   className = '',
 }: AuthVisualPanelProps) {
@@ -31,7 +28,6 @@ export function AuthVisualPanel({
   }, [])
 
   const activeSlide = AUTH_SLIDES[slideIndex]
-  const isRegister = mode === 'daftar'
 
   if (compact) {
     return (
@@ -129,7 +125,7 @@ export function AuthVisualPanel({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
+        <div className="flex items-center justify-center border-t border-hairline pt-4">
           <div
             role="tablist"
             aria-label="Pilih sorotan fitur Ledgino"
@@ -158,24 +154,6 @@ export function AuthVisualPanel({
               )
             })}
           </div>
-
-          <button
-            type="button"
-            onClick={() => onSwitchMode(isRegister ? 'masuk' : 'daftar')}
-            className="t-press inline-flex min-h-10 items-center gap-2 rounded-full border border-hairline bg-surface px-4 text-xs font-semibold text-ink hover:border-ink whitespace-nowrap"
-          >
-            {isRegister ? (
-              <>
-                <ArrowLeft className="size-3.5" strokeWidth={2} aria-hidden="true" />
-                <span>Masuk ke Akun</span>
-              </>
-            ) : (
-              <>
-                <span>Daftar Akun Baru</span>
-                <ArrowRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
-              </>
-            )}
-          </button>
         </div>
       </div>
     </aside>

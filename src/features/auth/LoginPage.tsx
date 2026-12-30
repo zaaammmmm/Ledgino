@@ -1,15 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import gsap from 'gsap'
-import {
-  ArrowLeft,
-  ArrowRight,
-  Eye,
-  EyeOff,
-  Lock,
-  Mail,
-  User,
-} from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, Lock, Mail, User } from 'lucide-react'
 import {
   Link,
   Navigate,
@@ -645,114 +637,22 @@ export function LoginPage() {
 
   return (
     <div className="landing-font-unified relative flex min-h-dvh flex-col bg-canvas text-ink">
-      {/* Top Bar: Mobile shows Back + BrandMark cleanly; Desktop keeps Back + Pill Switcher */}
-      <div className="mx-auto flex w-full max-w-[1060px] items-center justify-between gap-2 px-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] sm:px-6 lg:pt-7">
-        <Link
-          to="/"
-          className="t-press inline-flex min-h-11 lg:min-h-10 items-center gap-2 rounded-full border border-hairline bg-surface px-4 text-xs font-semibold text-ink-muted no-underline transition-colors hover:border-ink/25 hover:text-ink"
-        >
-          <ArrowLeft className="size-3.5" strokeWidth={2} aria-hidden="true" />
-          <span className="sm:hidden">Beranda</span>
-          <span className="hidden sm:inline">Kembali ke Beranda</span>
-        </Link>
-
-        {/* Mobile BrandMark on right (Mode switcher sits right above form in thumb zone) */}
+      {/* Mobile-only BrandMark header (desktop already shows BrandMark inside AuthVisualPanel) */}
+      <div className="mx-auto flex w-full max-w-[1060px] items-center justify-center px-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] sm:px-6 lg:hidden">
         <Link
           to="/"
           aria-label="Ledgino — Beranda"
-          className="inline-flex min-h-11 items-center no-underline lg:hidden"
+          className="inline-flex min-h-11 items-center no-underline"
         >
           <BrandMark tone="light" size="sm" />
         </Link>
-
-        {/* Desktop Mode Pill Switcher (Sliding indicator synced with curtain) */}
-        <div
-          role="tablist"
-          aria-label="Pilih mode autentikasi"
-          className="relative hidden lg:grid grid-cols-2 rounded-full border border-hairline bg-surface p-1"
-        >
-          <span
-            aria-hidden="true"
-            style={{
-              transform: isRegister
-                ? 'translate3d(100%, 0, 0)'
-                : 'translate3d(0%, 0, 0)',
-            }}
-            className="t-auth-curtain pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-ink"
-          />
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!isRegister}
-            onClick={() => handleModeChange('masuk')}
-            className={`relative z-10 min-h-9 rounded-full px-4 text-xs font-semibold transition-colors duration-200 ${
-              !isRegister ? 'text-white' : 'text-ink-muted hover:text-ink'
-            }`}
-          >
-            Masuk
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isRegister}
-            onClick={() => handleModeChange('daftar')}
-            className={`relative z-10 min-h-9 rounded-full px-4 text-xs font-semibold transition-colors duration-200 ${
-              isRegister ? 'text-white' : 'text-ink-muted hover:text-ink'
-            }`}
-          >
-            Daftar
-          </button>
-        </div>
       </div>
 
       <main className="mx-auto flex w-full max-w-[1060px] flex-1 items-start lg:items-center justify-center px-4 py-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-6 lg:py-8">
         {!isDesktop ? (
-          /* Mobile & Tablet Layout (< 1024px): Compact 3D Banner + Thumb-Zone Sliding Switch + Horizontal Form Track */
+          /* Mobile & Tablet Layout (< 1024px): Compact 3D Banner + Horizontal Form Track */
           <div className="w-full max-w-[460px] overflow-hidden rounded-[24px] border border-hairline bg-surface p-4 shadow-[0_18px_44px_rgba(15,23,42,0.07)] sm:p-5 space-y-4">
-            <AuthVisualPanel
-              mode={mode}
-              onSwitchMode={handleModeChange}
-              compact
-            />
-
-            {/* Full-width Thumb-Ready Sliding Segmented Switch (48px tall) */}
-            <div
-              role="tablist"
-              aria-label="Pilih Masuk atau Daftar"
-              className="relative grid grid-cols-2 rounded-full border border-hairline bg-canvas p-1"
-            >
-              <span
-                aria-hidden="true"
-                style={{
-                  transform: isRegister
-                    ? 'translate3d(100%, 0, 0)'
-                    : 'translate3d(0%, 0, 0)',
-                }}
-                className="t-auth-curtain pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-ink shadow-[0_2px_8px_rgba(15,23,42,0.16)]"
-              />
-              <button
-                type="button"
-                role="tab"
-                aria-selected={!isRegister}
-                onClick={() => handleModeChange('masuk')}
-                className={`t-press relative z-10 min-h-11 rounded-full text-sm font-semibold transition-colors duration-200 ${
-                  !isRegister ? 'text-white' : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                Masuk
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={isRegister}
-                onClick={() => handleModeChange('daftar')}
-                className={`t-press relative z-10 min-h-11 rounded-full text-sm font-semibold transition-colors duration-200 ${
-                  isRegister ? 'text-white' : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                Daftar Akun
-              </button>
-            </div>
+            <AuthVisualPanel mode={mode} compact />
 
             {/* Horizontal Sliding Form Track on Mobile (Matches Desktop Curtain Feel) */}
             <div className="overflow-hidden">
@@ -827,10 +727,7 @@ export function LoginPage() {
               }}
               className="t-auth-curtain absolute inset-y-3 left-3 z-20 w-[calc(50%-0.75rem)]"
             >
-              <AuthVisualPanel
-                mode={mode}
-                onSwitchMode={handleModeChange}
-              />
+              <AuthVisualPanel mode={mode} />
             </div>
           </div>
         )}
