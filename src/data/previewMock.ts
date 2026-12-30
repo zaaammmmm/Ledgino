@@ -5,9 +5,9 @@ export const FALLBACK_SHOWCASE: PreviewShowcaseResponse = {
   scenario_title:
     'Skenario A: Defisit semu Sabtu Pagi & penyaringan struk bermasalah',
   summary:
-    'Stok Nasi Kebuli Ayam kloter Sabtu Pagi tersisa 18 box sementara 4 chat masuk dengan total 25 box. Satu pesanan (8 box) melampirkan foto struk yang tidak tercatat di mutasi kredit bank.',
+    'Stok Nasi Kebuli Ayam kloter Sabtu Pagi tersisa 18 box sementara 4 chat masuk dengan total 25 box. Satu pesanan (8 box) melampirkan foto struk yang tidak tercatat di mutasi e-wallet.',
   replan_highlight:
-    'Permintaan awal 25 box melebihi stok 18 box. Agen menunda pemotongan kuota untuk mencocokkan seluruh mutasi bank lebih dulu, sehingga 17 box pembeli sah aman penuh (sisa 1 box) dan klaim 8 box ditahan 1-per-1.',
+    'Permintaan awal 25 box melebihi stok 18 box. Agen menunda pemotongan kuota untuk mencocokkan seluruh mutasi e-wallet lebih dulu, sehingga 17 box pembeli sah aman penuh (sisa 1 box) dan klaim 8 box ditahan 1-per-1.',
   metrics: {
     steps_taken: 5,
     max_steps: 6,
@@ -19,7 +19,7 @@ export const FALLBACK_SHOWCASE: PreviewShowcaseResponse = {
   sample_trace: [
     {
       seq: 1,
-      timestamp: '2026-12-25T08:01:02Z',
+      timestamp: '2026-12-27T08:07:55Z',
       event_type: 'RUN_STARTED',
       step: 1,
       summary:
@@ -27,33 +27,33 @@ export const FALLBACK_SHOWCASE: PreviewShowcaseResponse = {
     },
     {
       seq: 2,
-      timestamp: '2026-12-25T08:01:04Z',
+      timestamp: '2026-12-27T08:07:59Z',
       event_type: 'TOOL_CALL',
       step: 2,
       tool_name: 'verify_bank_mutation',
       summary:
-        'Memeriksa mutasi kredit bank terhadap 4 referensi struk pada antrean.',
+        'Memeriksa mutasi e-wallet terhadap 4 referensi struk pada antrean.',
     },
     {
       seq: 3,
-      timestamp: '2026-12-25T08:01:06Z',
+      timestamp: '2026-12-27T08:08:03Z',
       event_type: 'REPLAN',
       step: 3,
       summary:
-        'Re-plan adaptif: permintaan 25 box melebihi stok 18 box; tunda pemotongan kuota hingga seluruh struk dicocokkan dengan mutasi bank.',
+        'Re-plan adaptif: permintaan 25 box melebihi stok 18 box; tunda pemotongan kuota hingga seluruh struk dicocokkan dengan mutasi e-wallet.',
     },
     {
       seq: 4,
-      timestamp: '2026-12-25T08:01:08Z',
+      timestamp: '2026-12-27T08:08:07Z',
       event_type: 'PROPOSAL_QUEUED',
       step: 4,
       tool_name: 'propose_fraud_hold_and_report',
       summary:
-        'Menahan 1 pesanan (8 box) tanpa mutasi bank ke gerbang verifikasi 1-per-1.',
+        'Menahan 1 pesanan (8 box) tanpa mutasi e-wallet ke gerbang verifikasi 1-per-1.',
     },
     {
       seq: 5,
-      timestamp: '2026-12-25T08:01:10Z',
+      timestamp: '2026-12-27T08:08:12Z',
       event_type: 'PROPOSAL_QUEUED',
       step: 5,
       tool_name: 'propose_confirm_and_allocate',
@@ -65,10 +65,10 @@ export const FALLBACK_SHOWCASE: PreviewShowcaseResponse = {
     sender_display_name: 'Budi Santoso [SINTETIS]',
     sender_phone_masked: '62812****0101',
     claimed_amount_idr: 350000,
-    claimed_reference_code: 'TRF-88219-DEMO',
+    claimed_reference_code: 'GPY-2027-FAKE01',
     mutation_match_status: 'UNVERIFIED_MUTATION',
     discrepancy_evidence:
-      'Nominal Rp 350.000 dengan referensi TRF-88219-DEMO tidak ditemukan pada mutasi kredit rekening usaha sepanjang jendela waktu kloter.',
+      'Nominal Rp 350.000 dengan referensi GPY-2027-FAKE01 tidak ditemukan pada mutasi masuk e-wallet usaha sepanjang jendela waktu kloter.',
   },
   sample_audit_diff: {
     decision_type: 'APPROVED_WITH_EDIT',
@@ -91,7 +91,7 @@ export const PREVIEW_EVENT_LABELS: Record<AgentTraceEvent['event_type'], string>
   RUN_STARTED: 'Mulai Rekonsiliasi',
   THINKING: 'Analisis Antrean',
   REPLAN: 'Adaptasi Rencana (Re-plan)',
-  TOOL_CALL: 'Cek Mutasi Bank',
+  TOOL_CALL: 'Cek Mutasi E-Wallet',
   TOOL_RESULT: 'Hasil Pemeriksaan',
   PROPOSAL_QUEUED: 'Usulan ke Pemilik',
   RUN_FINISHED: 'Rekonsiliasi Selesai',

@@ -1,22 +1,84 @@
 import type { ScenarioTag, WorkspaceStateResponse } from '../types/api'
 
+// Deterministic RFC-4122 UUID v4 constants so mock payloads match strict DB UUID columns.
+const IDS = {
+  stocks: {
+    sabtuPagi: '10000000-0000-4000-8000-000000000001',
+    sabtuSore: '10000000-0000-4000-8000-000000000002',
+    mingguPagi: '10000000-0000-4000-8000-000000000003',
+    mingguSore: '10000000-0000-4000-8000-000000000004',
+  },
+  runs: {
+    scenarioA: '20000000-0000-4000-8000-000000000001',
+    scenarioB: '20000000-0000-4000-8000-000000000002',
+    scenarioC: '20000000-0000-4000-8000-000000000003',
+  },
+  chats: {
+    a1: '30000000-0000-4000-8000-000000000001',
+    a2: '30000000-0000-4000-8000-000000000002',
+    a3: '30000000-0000-4000-8000-000000000003',
+    a4: '30000000-0000-4000-8000-000000000004',
+    b1: '30000000-0000-4000-8000-000000000011',
+    b2: '30000000-0000-4000-8000-000000000012',
+    b3: '30000000-0000-4000-8000-000000000013',
+    c1: '30000000-0000-4000-8000-000000000021',
+  },
+  mutations: {
+    a1: '40000000-0000-4000-8000-000000000001',
+    a2: '40000000-0000-4000-8000-000000000002',
+    a3: '40000000-0000-4000-8000-000000000003',
+    b1: '40000000-0000-4000-8000-000000000011',
+    b2: '40000000-0000-4000-8000-000000000012',
+    b3: '40000000-0000-4000-8000-000000000013',
+  },
+  approvals: {
+    aHigh1: '50000000-0000-4000-8000-000000000001',
+    aMed1: '50000000-0000-4000-8000-000000000002',
+    aDone1: '50000000-0000-4000-8000-000000000091',
+    aDone2: '50000000-0000-4000-8000-000000000092',
+    bMed1: '50000000-0000-4000-8000-000000000011',
+    bDone1: '50000000-0000-4000-8000-000000000093',
+    bDone2: '50000000-0000-4000-8000-000000000094',
+    cHigh1: '50000000-0000-4000-8000-000000000021',
+    cMed1: '50000000-0000-4000-8000-000000000022',
+  },
+  audits: {
+    a1: '60000000-0000-4000-8000-000000000001',
+    a2: '60000000-0000-4000-8000-000000000002',
+    b1: '60000000-0000-4000-8000-000000000011',
+    b2: '60000000-0000-4000-8000-000000000012',
+    c1: '60000000-0000-4000-8000-000000000021',
+    c2: '60000000-0000-4000-8000-000000000022',
+  },
+} as const
+
+const SHA256 = {
+  a1: 'a100000000000000000000000000000000000000000000000000000000000001',
+  a2: 'a200000000000000000000000000000000000000000000000000000000000002',
+  a3: 'a300000000000000000000000000000000000000000000000000000000000003',
+  a4: 'a400000000000000000000000000000000000000000000000000000000000004',
+  b1: 'b100000000000000000000000000000000000000000000000000000000000011',
+  b2: 'b200000000000000000000000000000000000000000000000000000000000012',
+  b3: 'b300000000000000000000000000000000000000000000000000000000000013',
+} as const
+
 const SCENARIO_A_MOCK: WorkspaceStateResponse = {
   active_scenario: 'SCENARIO_A',
   stocks: [
     {
-      id: 'stk-sabtu-pagi',
+      id: IDS.stocks.sabtuPagi,
       sku_code: 'KBL-AYM-SP',
       menu_name: 'Nasi Kebuli Ayam',
       category: 'Makanan Berat',
       po_slot: 'SABTU_PAGI',
       unit_price_idr: 45000,
       quota_total: 18,
-      quota_allocated: 17,
-      quota_remaining: 1,
+      quota_allocated: 12,
+      quota_remaining: 6,
       updated_at: '2026-12-27T08:12:00Z',
     },
     {
-      id: 'stk-sabtu-sore',
+      id: IDS.stocks.sabtuSore,
       sku_code: 'KBL-AYM-SS',
       menu_name: 'Nasi Kebuli Ayam',
       category: 'Makanan Berat',
@@ -28,7 +90,7 @@ const SCENARIO_A_MOCK: WorkspaceStateResponse = {
       updated_at: '2026-12-27T08:12:00Z',
     },
     {
-      id: 'stk-minggu-pagi',
+      id: IDS.stocks.mingguPagi,
       sku_code: 'DMS-MNT-MP',
       menu_name: 'Dimsum Mentai Isi 8',
       category: 'Camilan & Dimsum',
@@ -42,7 +104,7 @@ const SCENARIO_A_MOCK: WorkspaceStateResponse = {
   ],
   chats: [
     {
-      id: 'chat-a1',
+      id: IDS.chats.a1,
       source_channel: 'META_WA',
       external_message_id: 'wamid.demo.a1',
       sender_phone_masked: '62812****0101',
@@ -50,11 +112,11 @@ const SCENARIO_A_MOCK: WorkspaceStateResponse = {
       message_text:
         'Halo Bu, saya pesan 8 box Nasi Kebuli Ayam untuk Sabtu Pagi ya. Ini bukti transfer Rp 350.000.',
       has_receipt_image: true,
-      receipt_sha256: 'demo-sha-a1',
+      receipt_sha256: SHA256.a1,
       extracted_receipt_cache: {
         claimed_amount_idr: 350000,
         claimed_sender_name: 'Budi Santoso',
-        claimed_reference_code: 'TRF-2027-FAKE01',
+        claimed_reference_code: 'GPY-2027-FAKE01',
         claimed_timestamp: '2026-12-27T07:55:00Z',
         visual_anomaly_notes: 'Font nominal berbeda tipis dari tanggal transaksi',
       },
@@ -62,7 +124,7 @@ const SCENARIO_A_MOCK: WorkspaceStateResponse = {
       received_at: '2026-12-27T07:56:00Z',
     },
     {
-      id: 'chat-a2',
+      id: IDS.chats.a2,
       source_channel: 'META_WA',
       external_message_id: 'wamid.demo.a2',
       sender_phone_masked: '62813****0202',
@@ -70,11 +132,11 @@ const SCENARIO_A_MOCK: WorkspaceStateResponse = {
       message_text:
         'Bu Sari, pesan 6 box Kebuli Ayam Sabtu Pagi, sambal dipisah ya. Sudah transfer Rp 270.000.',
       has_receipt_image: true,
-      receipt_sha256: 'demo-sha-a2',
+      receipt_sha256: SHA256.a2,
       extracted_receipt_cache: {
         claimed_amount_idr: 270000,
         claimed_sender_name: 'Ratna Kusuma',
-        claimed_reference_code: 'TRF-2027-OK01',
+        claimed_reference_code: 'GPY-2027-OK01',
         claimed_timestamp: '2026-12-27T07:58:00Z',
         visual_anomaly_notes: null,
       },
@@ -82,7 +144,7 @@ const SCENARIO_A_MOCK: WorkspaceStateResponse = {
       received_at: '2026-12-27T07:59:00Z',
     },
     {
-      id: 'chat-a3',
+      id: IDS.chats.a3,
       source_channel: 'WEB_SIMULATOR',
       external_message_id: 'sim.demo.a3',
       sender_phone_masked: '62857****0303',
@@ -90,11 +152,11 @@ const SCENARIO_A_MOCK: WorkspaceStateResponse = {
       message_text:
         'Pesan 6 box Nasi Kebuli Ayam Sabtu Pagi untuk arisan RT. Transfer lunas Rp 270.000.',
       has_receipt_image: true,
-      receipt_sha256: 'demo-sha-a3',
+      receipt_sha256: SHA256.a3,
       extracted_receipt_cache: {
         claimed_amount_idr: 270000,
         claimed_sender_name: 'Hendra Wijaya',
-        claimed_reference_code: 'TRF-2027-OK02',
+        claimed_reference_code: 'SPY-2027-OK02',
         claimed_timestamp: '2026-12-27T08:02:00Z',
         visual_anomaly_notes: null,
       },
@@ -102,7 +164,7 @@ const SCENARIO_A_MOCK: WorkspaceStateResponse = {
       received_at: '2026-12-27T08:03:00Z',
     },
     {
-      id: 'chat-a4',
+      id: IDS.chats.a4,
       source_channel: 'META_WA',
       external_message_id: 'wamid.demo.a4',
       sender_phone_masked: '62819****0404',
@@ -110,11 +172,11 @@ const SCENARIO_A_MOCK: WorkspaceStateResponse = {
       message_text:
         'Assalamualaikum Bu, ikut PO 5 box Kebuli Ayam Sabtu Pagi ya. Bukti bayar Rp 225.000 terlampir.',
       has_receipt_image: true,
-      receipt_sha256: 'demo-sha-a4',
+      receipt_sha256: SHA256.a4,
       extracted_receipt_cache: {
         claimed_amount_idr: 225000,
         claimed_sender_name: 'Nadia Putri',
-        claimed_reference_code: 'TRF-2027-OK03',
+        claimed_reference_code: 'DNA-2027-OK03',
         claimed_timestamp: '2026-12-27T08:05:00Z',
         visual_anomaly_notes: null,
       },
@@ -124,27 +186,27 @@ const SCENARIO_A_MOCK: WorkspaceStateResponse = {
   ],
   mutations: [
     {
-      id: 'mut-01',
+      id: IDS.mutations.a1,
       reference_code: 'GPY-2027-OK01',
       sender_bank_name: 'GoPay [SINTETIS]',
       sender_account_masked: '0813****0202',
       amount_idr: 270000,
       mutation_time: '2026-12-27T07:58:12Z',
       raw_description: 'GOPAY MASUK RATNA KUSUMA',
-      claimed_by_chat_id: 'chat-a2',
+      claimed_by_chat_id: IDS.chats.a2,
     },
     {
-      id: 'mut-02',
+      id: IDS.mutations.a2,
       reference_code: 'SPY-2027-OK02',
       sender_bank_name: 'ShopeePay [SINTETIS]',
       sender_account_masked: '0857****0303',
       amount_idr: 270000,
       mutation_time: '2026-12-27T08:02:20Z',
       raw_description: 'SHOPEEPAY MASUK HENDRA WIJAYA',
-      claimed_by_chat_id: 'chat-a3',
+      claimed_by_chat_id: IDS.chats.a3,
     },
     {
-      id: 'mut-03',
+      id: IDS.mutations.a3,
       reference_code: 'DNA-2027-OK03',
       sender_bank_name: 'DANA [SINTETIS]',
       sender_account_masked: '0819****0404',
@@ -156,33 +218,33 @@ const SCENARIO_A_MOCK: WorkspaceStateResponse = {
   ],
   pending_approvals: [
     {
-      id: 'apr-high-1',
-      agent_run_id: 'run-demo-a',
-      chat_id: 'chat-a1',
+      id: IDS.approvals.aHigh1,
+      agent_run_id: IDS.runs.scenarioA,
+      chat_id: IDS.chats.a1,
       matched_mutation_id: null,
-      target_stock_id: 'stk-sabtu-pagi',
+      target_stock_id: IDS.stocks.sabtuPagi,
       risk_level: 'HIGH',
       tool_name: 'propose_fraud_hold_and_report',
       agent_proposed_payload: {
         anomaly_category: 'UNVERIFIED_MUTATION',
         claimed_amount_idr: 350000,
         discrepancy_evidence:
-          'Nominal Rp 350.000 dengan kode referensi TRF-2027-FAKE01 tidak ditemukan di catatan mutasi kredit masuk.',
+          'Nominal Rp 350.000 dengan kode referensi GPY-2027-FAKE01 tidak ditemukan di catatan mutasi e-wallet masuk.',
         draft_hold_reply:
-          'Halo Pak Budi, terima kasih sudah memesan. Kami belum menemukan mutasi masuk sebesar Rp 350.000 (ref TRF-2027-FAKE01) di e-wallet kami. Mohon kirim ulang mutasi atau bukti transfer asli agar pesanan bisa kami lanjutkan.',
+          'Halo Pak Budi, terima kasih sudah memesan. Kami belum menemukan mutasi masuk sebesar Rp 350.000 (ref GPY-2027-FAKE01) di e-wallet kami. Mohon kirim ulang mutasi atau bukti transfer asli agar pesanan bisa kami lanjutkan.',
       },
       agent_reasoning:
-        'Permintaan 8 box tidak memiliki mutasi masuk yang cocok. Tahan sementara agar tidak memotong kuota pelanggan sah.',
+        'Permintaan 8 box tidak memiliki mutasi e-wallet masuk yang cocok. Tahan sementara agar tidak memotong kuota pelanggan sah.',
       approval_status: 'PENDING',
       created_at: '2026-12-27T08:08:10Z',
       decided_at: null,
     },
     {
-      id: 'apr-med-1',
-      agent_run_id: 'run-demo-a',
-      chat_id: 'chat-a4',
-      matched_mutation_id: 'mut-03',
-      target_stock_id: 'stk-sabtu-pagi',
+      id: IDS.approvals.aMed1,
+      agent_run_id: IDS.runs.scenarioA,
+      chat_id: IDS.chats.a4,
+      matched_mutation_id: IDS.mutations.a3,
+      target_stock_id: IDS.stocks.sabtuPagi,
       risk_level: 'MEDIUM',
       tool_name: 'propose_confirm_and_allocate',
       agent_proposed_payload: {
@@ -192,7 +254,7 @@ const SCENARIO_A_MOCK: WorkspaceStateResponse = {
           'Halo Mbak Nadia, transfer Rp 225.000 sudah masuk dan cocok. Pesanan 5 box Nasi Kebuli Ayam untuk Sabtu Pagi kami catat ya.',
       },
       agent_reasoning:
-        'Mutasi Rp 225.000 (TRF-2027-OK03) cocok dan belum diklaim. Kuota Sabtu Pagi mencukupi.',
+        'Mutasi Rp 225.000 (DNA-2027-OK03) cocok dan belum diklaim. Kuota Sabtu Pagi tersisa 6 box, cukup untuk alokasi 5 box.',
       approval_status: 'PENDING',
       created_at: '2026-12-27T08:08:12Z',
       decided_at: null,
@@ -200,7 +262,7 @@ const SCENARIO_A_MOCK: WorkspaceStateResponse = {
   ],
   kitchen_tickets: [
     {
-      stock_id: 'stk-sabtu-pagi',
+      stock_id: IDS.stocks.sabtuPagi,
       sku_code: 'KBL-AYM-SP',
       menu_name: 'Nasi Kebuli Ayam',
       po_slot: 'SABTU_PAGI',
@@ -208,7 +270,7 @@ const SCENARIO_A_MOCK: WorkspaceStateResponse = {
       quota_total: 18,
       orders: [
         {
-          chat_id: 'chat-a2',
+          chat_id: IDS.chats.a2,
           sender_display_name: 'Ibu Ratna [SINTETIS]',
           sender_phone_masked: '62813****0202',
           allocated_qty: 6,
@@ -216,7 +278,7 @@ const SCENARIO_A_MOCK: WorkspaceStateResponse = {
           executed_at: '2026-12-27T08:10:00Z',
         },
         {
-          chat_id: 'chat-a3',
+          chat_id: IDS.chats.a3,
           sender_display_name: 'Pak Hendra [SINTETIS]',
           sender_phone_masked: '62857****0303',
           allocated_qty: 6,
@@ -228,10 +290,10 @@ const SCENARIO_A_MOCK: WorkspaceStateResponse = {
   ],
   audit_logs: [
     {
-      id: 'aud-01',
-      approval_id: 'apr-done-1',
-      agent_run_id: 'run-demo-a',
-      chat_id: 'chat-a2',
+      id: IDS.audits.a1,
+      approval_id: IDS.approvals.aDone1,
+      agent_run_id: IDS.runs.scenarioA,
+      chat_id: IDS.chats.a2,
       decision_type: 'APPROVED_WITH_EDIT',
       agent_original_payload: {
         allocated_qty: 6,
@@ -254,10 +316,10 @@ const SCENARIO_A_MOCK: WorkspaceStateResponse = {
       executed_at: '2026-12-27T08:10:00Z',
     },
     {
-      id: 'aud-02',
-      approval_id: 'apr-done-2',
-      agent_run_id: 'run-demo-a',
-      chat_id: 'chat-a3',
+      id: IDS.audits.a2,
+      approval_id: IDS.approvals.aDone2,
+      agent_run_id: IDS.runs.scenarioA,
+      chat_id: IDS.chats.a3,
       decision_type: 'APPROVED_AS_IS',
       agent_original_payload: {
         allocated_qty: 6,
@@ -279,7 +341,7 @@ const SCENARIO_A_MOCK: WorkspaceStateResponse = {
     },
   ],
   latest_run: {
-    id: 'run-demo-a',
+    id: IDS.runs.scenarioA,
     goal_prompt:
       'Rekonsiliasi seluruh pesanan kloter SABTU_PAGI: periksa bukti transfer terhadap mutasi e-wallet, cegah struk tidak cocok memotong kuota, lalu ajukan alokasi yang valid.',
     scenario_tag: 'SCENARIO_A',
@@ -323,7 +385,7 @@ const SCENARIO_A_MOCK: WorkspaceStateResponse = {
         step: 4,
         tool_name: 'verify_bank_mutation',
         summary:
-          '3 pesanan (17 box) cocok mutasi e-wallet; 1 pesanan (8 box, TRF-2027-FAKE01) tidak ditemukan di mutasi.',
+          '3 pesanan (17 box) cocok mutasi e-wallet; 1 pesanan (8 box, GPY-2027-FAKE01) tidak ditemukan di mutasi.',
       },
       {
         seq: 5,
@@ -332,18 +394,17 @@ const SCENARIO_A_MOCK: WorkspaceStateResponse = {
         step: 5,
         tool_name: 'propose_fraud_hold_and_report',
         summary:
-          'Menyiapkan 1 item verifikasi risiko tinggi dan 1 alokasi valid di halaman Perlu Dicek.',
+          'Menyiapkan 1 item verifikasi risiko tinggi dan 1 alokasi valid (5 box) di halaman Perlu Dicek.',
       },
     ],
   },
 }
 
 const SCENARIO_B_MOCK: WorkspaceStateResponse = {
-  ...SCENARIO_A_MOCK,
   active_scenario: 'SCENARIO_B',
   stocks: [
     {
-      id: 'stk-minggu-pagi',
+      id: IDS.stocks.mingguPagi,
       sku_code: 'DMS-MNT-MP',
       menu_name: 'Dimsum Mentai Isi 8',
       category: 'Camilan & Dimsum',
@@ -355,7 +416,7 @@ const SCENARIO_B_MOCK: WorkspaceStateResponse = {
       updated_at: '2026-12-27T09:00:00Z',
     },
     {
-      id: 'stk-minggu-sore',
+      id: IDS.stocks.mingguSore,
       sku_code: 'DMS-MNT-MS',
       menu_name: 'Dimsum Mentai Isi 8',
       category: 'Camilan & Dimsum',
@@ -367,13 +428,107 @@ const SCENARIO_B_MOCK: WorkspaceStateResponse = {
       updated_at: '2026-12-27T09:00:00Z',
     },
   ],
+  chats: [
+    {
+      id: IDS.chats.b1,
+      source_channel: 'META_WA',
+      external_message_id: 'wamid.demo.b1',
+      sender_phone_masked: '62813****0202',
+      sender_display_name: 'Ibu Ratna [SINTETIS]',
+      message_text:
+        'Bu Sari, pesan 8 box Dimsum Mentai untuk Minggu Pagi ya. Sudah bayar GoPay Rp 304.000.',
+      has_receipt_image: true,
+      receipt_sha256: SHA256.b1,
+      extracted_receipt_cache: {
+        claimed_amount_idr: 304000,
+        claimed_sender_name: 'Ratna Kusuma',
+        claimed_reference_code: 'GPY-2027-B001',
+        claimed_timestamp: '2026-12-27T08:40:00Z',
+        visual_anomaly_notes: null,
+      },
+      processing_status: 'ALLOCATED',
+      received_at: '2026-12-27T08:41:00Z',
+    },
+    {
+      id: IDS.chats.b2,
+      source_channel: 'WEB_SIMULATOR',
+      external_message_id: 'sim.demo.b2',
+      sender_phone_masked: '62857****0303',
+      sender_display_name: 'Pak Hendra [SINTETIS]',
+      message_text:
+        'Pesan 7 box Dimsum Mentai Minggu Pagi untuk acara keluarga. ShopeePay lunas Rp 266.000.',
+      has_receipt_image: true,
+      receipt_sha256: SHA256.b2,
+      extracted_receipt_cache: {
+        claimed_amount_idr: 266000,
+        claimed_sender_name: 'Hendra Wijaya',
+        claimed_reference_code: 'SPY-2027-B002',
+        claimed_timestamp: '2026-12-27T08:45:00Z',
+        visual_anomaly_notes: null,
+      },
+      processing_status: 'ALLOCATED',
+      received_at: '2026-12-27T08:46:00Z',
+    },
+    {
+      id: IDS.chats.b3,
+      source_channel: 'META_WA',
+      external_message_id: 'wamid.demo.b3',
+      sender_phone_masked: '62819****0404',
+      sender_display_name: 'Mbak Nadia [SINTETIS]',
+      message_text:
+        'Assalamualaikum Bu, pesan 5 box Dimsum Mentai Minggu Pagi ya. Transfer DANA Rp 190.000 terlampir.',
+      has_receipt_image: true,
+      receipt_sha256: SHA256.b3,
+      extracted_receipt_cache: {
+        claimed_amount_idr: 190000,
+        claimed_sender_name: 'Nadia Putri',
+        claimed_reference_code: 'DNA-2027-B003',
+        claimed_timestamp: '2026-12-27T08:55:00Z',
+        visual_anomaly_notes: null,
+      },
+      processing_status: 'AWAITING_APPROVAL',
+      received_at: '2026-12-27T08:56:00Z',
+    },
+  ],
+  mutations: [
+    {
+      id: IDS.mutations.b1,
+      reference_code: 'GPY-2027-B001',
+      sender_bank_name: 'GoPay [SINTETIS]',
+      sender_account_masked: '0813****0202',
+      amount_idr: 304000,
+      mutation_time: '2026-12-27T08:40:15Z',
+      raw_description: 'GOPAY MASUK RATNA KUSUMA',
+      claimed_by_chat_id: IDS.chats.b1,
+    },
+    {
+      id: IDS.mutations.b2,
+      reference_code: 'SPY-2027-B002',
+      sender_bank_name: 'ShopeePay [SINTETIS]',
+      sender_account_masked: '0857****0303',
+      amount_idr: 266000,
+      mutation_time: '2026-12-27T08:45:10Z',
+      raw_description: 'SHOPEEPAY MASUK HENDRA WIJAYA',
+      claimed_by_chat_id: IDS.chats.b2,
+    },
+    {
+      id: IDS.mutations.b3,
+      reference_code: 'DNA-2027-B003',
+      sender_bank_name: 'DANA [SINTETIS]',
+      sender_account_masked: '0819****0404',
+      amount_idr: 190000,
+      mutation_time: '2026-12-27T08:55:08Z',
+      raw_description: 'DANA MASUK NADIA PUTRI',
+      claimed_by_chat_id: null,
+    },
+  ],
   pending_approvals: [
     {
-      id: 'apr-med-b1',
-      agent_run_id: 'run-demo-b',
-      chat_id: 'chat-a4',
-      matched_mutation_id: 'mut-03',
-      target_stock_id: 'stk-minggu-sore',
+      id: IDS.approvals.bMed1,
+      agent_run_id: IDS.runs.scenarioB,
+      chat_id: IDS.chats.b3,
+      matched_mutation_id: IDS.mutations.b3,
+      target_stock_id: IDS.stocks.mingguSore,
       risk_level: 'MEDIUM',
       tool_name: 'propose_reschedule_offer',
       agent_proposed_payload: {
@@ -381,36 +536,265 @@ const SCENARIO_B_MOCK: WorkspaceStateResponse = {
         offered_slot: 'MINGGU_SORE',
         kitchen_note: 'Pindah ke jadwal Minggu Sore',
         draft_offer_message:
-          'Halo Mbak Nadia, transfer sudah cocok, namun jadwal Minggu Pagi sudah penuh. Apakah berkenan 5 box Dimsum Mentai kami alihkan ke jadwal Minggu Sore?',
+          'Halo Mbak Nadia, transfer Rp 190.000 sudah cocok, namun jadwal Minggu Pagi sudah penuh. Apakah berkenan 5 box Dimsum Mentai kami alihkan ke jadwal Minggu Sore?',
       },
       agent_reasoning:
-        'Mutasi valid 100%, namun Minggu Pagi sudah penuh (15/15). Minggu Sore masih tersisa 8 box.',
+        'Mutasi Rp 190.000 (DNA-2027-B003) valid 100%, namun Minggu Pagi sudah penuh (15/15). Minggu Sore masih tersisa 8 box.',
       approval_status: 'PENDING',
       created_at: '2026-12-27T09:02:00Z',
       decided_at: null,
     },
   ],
+  kitchen_tickets: [
+    {
+      stock_id: IDS.stocks.mingguPagi,
+      sku_code: 'DMS-MNT-MP',
+      menu_name: 'Dimsum Mentai Isi 8',
+      po_slot: 'MINGGU_PAGI',
+      confirmed_qty: 15,
+      quota_total: 15,
+      orders: [
+        {
+          chat_id: IDS.chats.b1,
+          sender_display_name: 'Ibu Ratna [SINTETIS]',
+          sender_phone_masked: '62813****0202',
+          allocated_qty: 8,
+          kitchen_note: 'Saus mentai ekstra',
+          executed_at: '2026-12-27T08:43:00Z',
+        },
+        {
+          chat_id: IDS.chats.b2,
+          sender_display_name: 'Pak Hendra [SINTETIS]',
+          sender_phone_masked: '62857****0303',
+          allocated_qty: 7,
+          kitchen_note: 'Kemas dus keluarga',
+          executed_at: '2026-12-27T08:48:00Z',
+        },
+      ],
+    },
+  ],
+  audit_logs: [
+    {
+      id: IDS.audits.b1,
+      approval_id: IDS.approvals.bDone1,
+      agent_run_id: IDS.runs.scenarioB,
+      chat_id: IDS.chats.b1,
+      decision_type: 'APPROVED_AS_IS',
+      agent_original_payload: {
+        allocated_qty: 8,
+        kitchen_note: 'Saus mentai ekstra',
+      },
+      human_final_payload: {
+        allocated_qty: 8,
+        kitchen_note: 'Saus mentai ekstra',
+      },
+      human_edit_diff: {},
+      outbound_channel: 'META_WA',
+      outbound_delivery_status: 'SENT',
+      outbound_payload_log: {
+        to_masked: '62813****0202',
+        body: 'Pesanan 8 box Dimsum Mentai untuk Minggu Pagi sudah terkonfirmasi.',
+      },
+      iasc_pdf_ready: false,
+      executed_at: '2026-12-27T08:43:00Z',
+    },
+    {
+      id: IDS.audits.b2,
+      approval_id: IDS.approvals.bDone2,
+      agent_run_id: IDS.runs.scenarioB,
+      chat_id: IDS.chats.b2,
+      decision_type: 'APPROVED_AS_IS',
+      agent_original_payload: {
+        allocated_qty: 7,
+        kitchen_note: 'Kemas dus keluarga',
+      },
+      human_final_payload: {
+        allocated_qty: 7,
+        kitchen_note: 'Kemas dus keluarga',
+      },
+      human_edit_diff: {},
+      outbound_channel: 'WEB_SIMULATOR',
+      outbound_delivery_status: 'SIMULATOR_LOGGED',
+      outbound_payload_log: {
+        to_masked: '62857****0303',
+        body: 'Pesanan 7 box Dimsum Mentai untuk Minggu Pagi sudah tercatat.',
+      },
+      iasc_pdf_ready: false,
+      executed_at: '2026-12-27T08:48:00Z',
+    },
+  ],
+  latest_run: {
+    id: IDS.runs.scenarioB,
+    goal_prompt:
+      'Periksa pesanan Dimsum Mentai Minggu Pagi yang sudah penuh: verifikasi mutasi e-wallet lalu cari jadwal pengganti Minggu Sore untuk pembeli yang sah.',
+    scenario_tag: 'SCENARIO_B',
+    run_status: 'AWAITING_HUMAN',
+    steps_taken: 4,
+    tool_calls_count: 6,
+    prompt_tokens: 1120,
+    completion_tokens: 410,
+    total_tokens: 1530,
+    replan_triggered: true,
+    started_at: '2026-12-27T09:01:40Z',
+    finished_at: '2026-12-27T09:02:00Z',
+    trace_events: [
+      {
+        seq: 1,
+        timestamp: '2026-12-27T09:01:40Z',
+        event_type: 'RUN_STARTED',
+        step: 1,
+        summary: 'Memeriksa antrean Dimsum Mentai kloter Minggu Pagi (15/15 penuh).',
+      },
+      {
+        seq: 2,
+        timestamp: '2026-12-27T09:01:46Z',
+        event_type: 'TOOL_RESULT',
+        step: 2,
+        tool_name: 'verify_bank_mutation',
+        summary: 'Mutasi DANA Rp 190.000 (DNA-2027-B003) milik Mbak Nadia cocok dan belum diklaim.',
+      },
+      {
+        seq: 3,
+        timestamp: '2026-12-27T09:01:53Z',
+        event_type: 'TOOL_CALL',
+        step: 3,
+        tool_name: 'find_fallback_slot_or_menu',
+        summary: 'Menemukan jadwal pengganti Minggu Sore dengan sisa 8 box Dimsum Mentai.',
+      },
+      {
+        seq: 4,
+        timestamp: '2026-12-27T09:02:00Z',
+        event_type: 'PROPOSAL_QUEUED',
+        step: 4,
+        tool_name: 'propose_reschedule_offer',
+        summary: 'Menyiapkan usulan pindah jadwal 5 box ke Minggu Sore di halaman Perlu Dicek.',
+      },
+    ],
+  },
 }
 
 const SCENARIO_C_MOCK: WorkspaceStateResponse = {
-  ...SCENARIO_A_MOCK,
   active_scenario: 'SCENARIO_C',
+  stocks: structuredClone(SCENARIO_A_MOCK.stocks),
+  chats: [
+    {
+      id: IDS.chats.c1,
+      source_channel: 'META_WA',
+      external_message_id: 'wamid.demo.c1',
+      sender_phone_masked: '62821****0505',
+      sender_display_name: 'Rudi Hartono [SINTETIS]',
+      message_text:
+        'Halo Bu, saya pesan 6 box Nasi Kebuli Ayam Sabtu Pagi. Bukti bayar GoPay Rp 270.000 sudah saya kirim ya.',
+      has_receipt_image: true,
+      receipt_sha256: SHA256.a2,
+      extracted_receipt_cache: {
+        claimed_amount_idr: 270000,
+        claimed_sender_name: 'Ratna Kusuma',
+        claimed_reference_code: 'GPY-2027-OK01',
+        claimed_timestamp: '2026-12-27T07:58:00Z',
+        visual_anomaly_notes:
+          'Hash file dan kode referensi identik dengan struk pesanan Ibu Ratna',
+      },
+      processing_status: 'HOLD_VERIFICATION',
+      received_at: '2026-12-27T08:04:00Z',
+    },
+    structuredClone(SCENARIO_A_MOCK.chats[1]),
+    structuredClone(SCENARIO_A_MOCK.chats[2]),
+    structuredClone(SCENARIO_A_MOCK.chats[3]),
+  ],
+  mutations: structuredClone(SCENARIO_A_MOCK.mutations),
   pending_approvals: [
     {
-      ...SCENARIO_A_MOCK.pending_approvals[0],
-      id: 'apr-high-c1',
+      id: IDS.approvals.cHigh1,
+      agent_run_id: IDS.runs.scenarioC,
+      chat_id: IDS.chats.c1,
+      matched_mutation_id: IDS.mutations.a1,
+      target_stock_id: IDS.stocks.sabtuPagi,
+      risk_level: 'HIGH',
+      tool_name: 'propose_fraud_hold_and_report',
       agent_proposed_payload: {
         anomaly_category: 'DUPLICATE_CLAIM',
         claimed_amount_idr: 270000,
         discrepancy_evidence:
-          'Kode referensi TRF-2027-OK01 sudah dipakai oleh pesanan Ibu Ratna sebelumnya.',
+          'Kode referensi GPY-2027-OK01 (Rp 270.000) sudah diklaim oleh pesanan Ibu Ratna sebelumnya.',
         draft_hold_reply:
-          'Halo, kode referensi transfer yang dilampirkan sudah tercatat pada pesanan lain. Mohon kirim bukti transfer milik Anda sendiri agar kami bisa memproses pesanan.',
+          'Halo Pak Rudi, kode referensi GoPay GPY-2027-OK01 sudah tercatat pada pesanan lain. Mohon kirim bukti transfer milik Anda sendiri agar kami bisa memproses pesanan.',
       },
       agent_reasoning:
-        'Klaim ulang kode referensi transfer terdeteksi. Tahan klaim kedua secara terpisah.',
+        'Klaim ulang kode referensi e-wallet GPY-2027-OK01 terdeteksi. Tahan klaim kedua secara terpisah agar kuota tidak terpotong ganda.',
+      approval_status: 'PENDING',
+      created_at: '2026-12-27T08:09:10Z',
+      decided_at: null,
+    },
+    {
+      ...structuredClone(SCENARIO_A_MOCK.pending_approvals[1]),
+      id: IDS.approvals.cMed1,
+      agent_run_id: IDS.runs.scenarioC,
     },
   ],
+  kitchen_tickets: structuredClone(SCENARIO_A_MOCK.kitchen_tickets),
+  audit_logs: [
+    {
+      ...structuredClone(SCENARIO_A_MOCK.audit_logs[0]),
+      id: IDS.audits.c1,
+      agent_run_id: IDS.runs.scenarioC,
+    },
+    {
+      ...structuredClone(SCENARIO_A_MOCK.audit_logs[1]),
+      id: IDS.audits.c2,
+      agent_run_id: IDS.runs.scenarioC,
+    },
+  ],
+  latest_run: {
+    id: IDS.runs.scenarioC,
+    goal_prompt:
+      'Deteksi klaim ulang bukti transfer e-wallet pada kloter SABTU_PAGI dan tahan pesanan duplikat sebelum memotong kuota dapur.',
+    scenario_tag: 'SCENARIO_C',
+    run_status: 'AWAITING_HUMAN',
+    steps_taken: 4,
+    tool_calls_count: 7,
+    prompt_tokens: 1240,
+    completion_tokens: 468,
+    total_tokens: 1708,
+    replan_triggered: false,
+    started_at: '2026-12-27T08:08:50Z',
+    finished_at: '2026-12-27T08:09:10Z',
+    trace_events: [
+      {
+        seq: 1,
+        timestamp: '2026-12-27T08:08:50Z',
+        event_type: 'RUN_STARTED',
+        step: 1,
+        summary: 'Memeriksa 4 pesan masuk kloter Sabtu Pagi terhadap riwayat klaim e-wallet.',
+      },
+      {
+        seq: 2,
+        timestamp: '2026-12-27T08:08:56Z',
+        event_type: 'TOOL_CALL',
+        step: 2,
+        tool_name: 'inspect_receipt_image',
+        summary: 'Menemukan kode referensi GPY-2027-OK01 muncul pada dua pesan berbeda.',
+      },
+      {
+        seq: 3,
+        timestamp: '2026-12-27T08:09:03Z',
+        event_type: 'TOOL_RESULT',
+        step: 3,
+        tool_name: 'verify_bank_mutation',
+        summary:
+          'Mutasi GPY-2027-OK01 sudah diklaim Ibu Ratna; klaim kedua oleh Rudi Hartono ditandai DUPLICATE_CLAIM.',
+      },
+      {
+        seq: 4,
+        timestamp: '2026-12-27T08:09:10Z',
+        event_type: 'PROPOSAL_QUEUED',
+        step: 4,
+        tool_name: 'propose_fraud_hold_and_report',
+        summary:
+          'Menahan klaim duplikat (6 box) untuk putusan 1-per-1 dan mengajukan alokasi valid 5 box Mbak Nadia.',
+      },
+    ],
+  },
 }
 
 export function getMockWorkspace(
