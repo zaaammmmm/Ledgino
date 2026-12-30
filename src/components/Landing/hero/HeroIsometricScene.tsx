@@ -47,7 +47,7 @@ export function HeroIsometricScene({
   onSelectNode,
 }: HeroIsometricSceneProps) {
   return (
-    <div className="order-1 overflow-hidden bg-[#eef2f6] lg:order-none lg:col-[1/-1] lg:row-[1/-1]">
+    <div className="order-1 overflow-hidden rounded-[20px] border border-hairline bg-[#eef2f6] lg:order-none lg:col-[1/-1] lg:row-[1/-1] lg:rounded-[24px]">
       <div
         ref={sceneWrapRef}
         className="h-full w-full will-change-transform"
@@ -87,23 +87,17 @@ export function HeroIsometricScene({
               />
             </clipPath>
 
-            {/* Isometric floor-socket clip masks for the 9 satellite cubes */}
+            {/* Isometric floor-socket clip masks for the 9 rounded satellite cubes (padded so rounded bevels never clip) */}
             {FLOOR_CUBES.map((cube, idx) => {
               const t0 = iso(cube.u, cube.v, cube.h)
               const b1 = iso(cube.u + cube.size, cube.v, 0)
               const b2 = iso(cube.u + cube.size, cube.v + cube.size, 0)
               const b3 = iso(cube.u, cube.v + cube.size, 0)
-              const topY = t0[1] - 24
+              const topY = t0[1] - 28
               return (
                 <clipPath key={`sat-clip-${idx}`} id={`sat-socket-clip-${idx}`}>
-                  <polygon
-                    points={poly([
-                      [b3[0] - 2, topY],
-                      [b1[0] + 2, topY],
-                      [b1[0] + 2, b1[1]],
-                      b2,
-                      [b3[0] - 2, b3[1]],
-                    ])}
+                  <path
+                    d={`M ${b3[0] - 6} ${topY} L ${b1[0] + 6} ${topY} L ${b1[0] + 6} ${b1[1] + 2} Q ${b1[0] + 6} ${b1[1] + 5} ${b1[0] + 2} ${b1[1] + 6} L ${b2[0] + 4} ${b2[1] + 4} Q ${b2[0]} ${b2[1] + 6.5} ${b2[0] - 4} ${b2[1] + 4} L ${b3[0] - 2} ${b3[1] + 6} Q ${b3[0] - 6} ${b3[1] + 5} ${b3[0] - 6} ${b3[1] + 2} Z`}
                   />
                 </clipPath>
               )
@@ -133,40 +127,68 @@ export function HeroIsometricScene({
             ))}
           </g>
 
-          {/* 9 Auxiliary Satellite Cubes (clean architectural matte blocks, press animation preserved) */}
+          {/* 9 Auxiliary Satellite Cubes (soft rounded clay blocks, press animation preserved) */}
           <g aria-hidden="true">
             {FLOOR_CUBES.map((cube, idx) => {
-              const t0 = iso(cube.u, cube.v, cube.h)
-              const t1 = iso(cube.u + cube.size, cube.v, cube.h)
-              const t2 = iso(cube.u + cube.size, cube.v + cube.size, cube.h)
-              const t3 = iso(cube.u, cube.v + cube.size, cube.h)
-              const b1 = iso(cube.u + cube.size, cube.v, 0)
-              const b2 = iso(cube.u + cube.size, cube.v + cube.size, 0)
-              const b3 = iso(cube.u, cube.v + cube.size, 0)
+              const pad = 0.055
+              const u0 = cube.u + pad
+              const v0 = cube.v + pad
+              const u1 = cube.u + cube.size - pad
+              const v1 = cube.v + cube.size - pad
+              const t0 = iso(u0, v0, cube.h)
+              const t1 = iso(u1, v0, cube.h)
+              const t2 = iso(u1, v1, cube.h)
+              const t3 = iso(u0, v1, cube.h)
+              const b1 = iso(u1, v0, 0)
+              const b2 = iso(u1, v1, 0)
+              const b3 = iso(u0, v1, 0)
               return (
                 <g key={`floor-cube-${idx}`}>
                   <polygon
                     points={poly([
-                      iso(cube.u + 0.08, cube.v + 0.08, 0),
-                      iso(cube.u + cube.size + 0.08, cube.v + 0.08, 0),
-                      iso(cube.u + cube.size + 0.08, cube.v + cube.size + 0.08, 0),
-                      iso(cube.u + 0.08, cube.v + cube.size + 0.08, 0),
+                      iso(u0 + 0.08, v0 + 0.08, 0),
+                      iso(u1 + 0.08, v0 + 0.08, 0),
+                      iso(u1 + 0.08, v1 + 0.08, 0),
+                      iso(u0 + 0.08, v1 + 0.08, 0),
                     ])}
                     fill="rgba(15, 23, 42, 0.1)"
+                    stroke="rgba(15, 23, 42, 0.1)"
+                    strokeWidth="9"
+                    strokeLinejoin="round"
                   />
                   <g clipPath={`url(#sat-socket-clip-${idx})`}>
                     <g
                       className="iso-floor-press"
                       style={{ '--t': cube.pressDelay } as CSSProperties}
                     >
-                      <polygon points={poly([t0, t1, t2, t3])} fill={cube.top} />
-                      <polygon points={poly([t3, t2, b2, b3])} fill={cube.left} />
-                      <polygon points={poly([t2, t1, b1, b2])} fill={cube.right} />
+                      <polygon
+                        points={poly([t3, t2, b2, b3])}
+                        fill={cube.left}
+                        stroke={cube.left}
+                        strokeWidth="9"
+                        strokeLinejoin="round"
+                      />
+                      <polygon
+                        points={poly([t2, t1, b1, b2])}
+                        fill={cube.right}
+                        stroke={cube.right}
+                        strokeWidth="9"
+                        strokeLinejoin="round"
+                      />
+                      <polygon
+                        points={poly([t0, t1, t2, t3])}
+                        fill={cube.top}
+                        stroke={cube.top}
+                        strokeWidth="9"
+                        strokeLinejoin="round"
+                      />
                       <polyline
                         points={poly([t3, t2, t1])}
                         fill="none"
                         stroke="rgba(255, 255, 255, 0.52)"
-                        strokeWidth="0.8"
+                        strokeWidth="0.95"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
                       />
                     </g>
                   </g>
@@ -207,6 +229,9 @@ export function HeroIsometricScene({
                   iso(BELT_U0, BELT_V1, 0),
                 ])}
                 fill="#334155"
+                stroke="#334155"
+                strokeWidth="6"
+                strokeLinejoin="round"
               />
               <polygon
                 points={poly([
@@ -216,6 +241,9 @@ export function HeroIsometricScene({
                   iso(BELT_U1, BELT_V1, 0),
                 ])}
                 fill="#1e293b"
+                stroke="#1e293b"
+                strokeWidth="6"
+                strokeLinejoin="round"
               />
               <polygon
                 points={poly([
@@ -225,6 +253,9 @@ export function HeroIsometricScene({
                   iso(BELT_U0, BELT_V1, BELT_H),
                 ])}
                 fill="#475569"
+                stroke="#475569"
+                strokeWidth="6"
+                strokeLinejoin="round"
               />
               <polygon
                 points={poly([
@@ -332,18 +363,30 @@ export function HeroIsometricScene({
                       <polygon
                         points={`${fx},${fy + 1} ${fx + 10},${fy + 6} ${fx},${fy + 11} ${fx - 10},${fy + 6}`}
                         fill="rgba(2, 6, 23, 0.32)"
-                      />
-                      <polygon
-                        points={`${fx},${fy - 11} ${fx + 9.5},${fy - 5.5} ${fx},${fy} ${fx - 9.5},${fy - 5.5}`}
-                        fill={seg.cubeTop}
+                        stroke="rgba(2, 6, 23, 0.32)"
+                        strokeWidth="4"
+                        strokeLinejoin="round"
                       />
                       <polygon
                         points={`${fx - 9.5},${fy - 5.5} ${fx},${fy} ${fx},${fy + 8} ${fx - 9.5},${fy + 2.5}`}
                         fill={seg.cubeLeft}
+                        stroke={seg.cubeLeft}
+                        strokeWidth="4.5"
+                        strokeLinejoin="round"
                       />
                       <polygon
                         points={`${fx},${fy} ${fx + 9.5},${fy - 5.5} ${fx + 9.5},${fy + 2.5} ${fx},${fy + 8}`}
                         fill={seg.cubeRight}
+                        stroke={seg.cubeRight}
+                        strokeWidth="4.5"
+                        strokeLinejoin="round"
+                      />
+                      <polygon
+                        points={`${fx},${fy - 11} ${fx + 9.5},${fy - 5.5} ${fx},${fy} ${fx - 9.5},${fy - 5.5}`}
+                        fill={seg.cubeTop}
+                        stroke={seg.cubeTop}
+                        strokeWidth="4.5"
+                        strokeLinejoin="round"
                       />
                       <polyline
                         points={`${fx - 9.5},${fy - 5.5} ${fx},${fy} ${fx + 9.5},${fy - 5.5}`}
@@ -396,7 +439,7 @@ export function HeroIsometricScene({
                   }
                 }}
               >
-                {/* Crisp flat architectural cast shadow */}
+                {/* Soft rounded clay cast shadow */}
                 <polygon
                   points={poly([
                     iso(node.u0 + 0.14, node.v0 + 0.14, 0),
@@ -404,31 +447,42 @@ export function HeroIsometricScene({
                     iso(node.u1 + 0.22, node.v1 + 0.22, 0),
                     iso(node.u0 + 0.14, node.v1 + 0.22, 0),
                   ])}
-                  fill="rgba(15, 23, 42, 0.11)"
+                  fill="rgba(15, 23, 42, 0.1)"
+                  stroke="rgba(15, 23, 42, 0.1)"
+                  strokeWidth="14"
+                  strokeLinejoin="round"
                 />
 
                 <g className="iso-block-lift">
                   <polygon
-                    points={poly([t0, t1, t2, t3])}
-                    fill={node.palette.top}
-                    stroke="rgba(15, 23, 42, 0.1)"
-                    strokeWidth="0.75"
-                  />
-                  <polygon
                     points={poly([t3, t2, b2, b3])}
                     fill={node.palette.left}
+                    stroke={node.palette.left}
+                    strokeWidth="14"
+                    strokeLinejoin="round"
                   />
                   <polygon
                     points={poly([t2, t1, b1, b2])}
                     fill={node.palette.right}
+                    stroke={node.palette.right}
+                    strokeWidth="14"
+                    strokeLinejoin="round"
+                  />
+                  <polygon
+                    points={poly([t0, t1, t2, t3])}
+                    fill={node.palette.top}
+                    stroke={node.palette.top}
+                    strokeWidth="14"
+                    strokeLinejoin="round"
                   />
 
                   <g aria-hidden="true" fill="none">
                     <polyline
                       points={poly([t3, t2, t1])}
                       stroke={node.palette.rimLight}
-                      strokeOpacity="0.7"
-                      strokeWidth="1"
+                      strokeOpacity="0.62"
+                      strokeWidth="1.25"
+                      strokeLinecap="round"
                       strokeLinejoin="round"
                     />
                     <line
@@ -437,13 +491,9 @@ export function HeroIsometricScene({
                       x2={b2[0]}
                       y2={b2[1]}
                       stroke={node.palette.rimLight}
-                      strokeOpacity="0.28"
-                      strokeWidth="0.9"
-                    />
-                    <polyline
-                      points={poly([b3, b2, b1])}
-                      stroke="rgba(2, 6, 23, 0.18)"
-                      strokeWidth="0.9"
+                      strokeOpacity="0.25"
+                      strokeWidth="1"
+                      strokeLinecap="round"
                     />
                   </g>
 
@@ -467,6 +517,9 @@ export function HeroIsometricScene({
                           PORTAL_R_BOT,
                         ])}
                         fill="#0f172a"
+                        stroke="#0f172a"
+                        strokeWidth="4"
+                        strokeLinejoin="round"
                       />
                       <polyline
                         points={poly([PORTAL_L_TOP, PORTAL_R_TOP])}
@@ -506,6 +559,9 @@ export function HeroIsometricScene({
                         iso(node.u1 - 0.56, node.v0 + 1.25, node.h),
                       ])}
                       fill="#dc2626"
+                      stroke="#dc2626"
+                      strokeWidth="4"
+                      strokeLinejoin="round"
                       className="iso-risk-blink"
                     />
                   )}
@@ -525,7 +581,7 @@ export function HeroIsometricScene({
                             y={10 + row * 17}
                             width="11"
                             height="11"
-                            rx="1"
+                            rx="3.5"
                             fill={
                               cellIdx === 17
                                 ? 'rgba(5, 46, 22, 0.35)'
@@ -556,6 +612,9 @@ export function HeroIsometricScene({
                         iso(node.u1 - 0.85, node.v1 - 0.42, node.h),
                       ])}
                       fill="#38bdf8"
+                      stroke="#38bdf8"
+                      strokeWidth="4"
+                      strokeLinejoin="round"
                       className="iso-keycap-press"
                     />
                   )}
@@ -640,14 +699,33 @@ export function HeroIsometricScene({
                     ])}
                     fill="rgba(2, 6, 23, 0.24)"
                   />
-                  <polygon points={poly([t0, t1, t2, t3])} fill={cube.top} />
-                  <polygon points={poly([t3, t2, b2, b3])} fill={cube.left} />
-                  <polygon points={poly([t2, t1, b1, b2])} fill={cube.right} />
+                  <polygon
+                    points={poly([t3, t2, b2, b3])}
+                    fill={cube.left}
+                    stroke={cube.left}
+                    strokeWidth="5"
+                    strokeLinejoin="round"
+                  />
+                  <polygon
+                    points={poly([t2, t1, b1, b2])}
+                    fill={cube.right}
+                    stroke={cube.right}
+                    strokeWidth="5"
+                    strokeLinejoin="round"
+                  />
+                  <polygon
+                    points={poly([t0, t1, t2, t3])}
+                    fill={cube.top}
+                    stroke={cube.top}
+                    strokeWidth="5"
+                    strokeLinejoin="round"
+                  />
                   <polyline
                     points={poly([t3, t2, t1])}
                     fill="none"
                     stroke="rgba(255, 255, 255, 0.55)"
-                    strokeWidth="0.75"
+                    strokeWidth="0.85"
+                    strokeLinejoin="round"
                   />
                 </g>
               )

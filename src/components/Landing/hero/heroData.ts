@@ -292,12 +292,33 @@ export function poly(pts: Array<[number, number]>) {
   return pts.map(([x, y]) => `${x},${y}`).join(' ')
 }
 
-function tileDiamond(u: number, v: number, inset = 0.045): string {
+function lerpPt(
+  a: [number, number],
+  b: [number, number],
+  t: number,
+): [number, number] {
+  return [
+    Math.round((a[0] + (b[0] - a[0]) * t) * 10) / 10,
+    Math.round((a[1] + (b[1] - a[1]) * t) * 10) / 10,
+  ]
+}
+
+function tileDiamond(u: number, v: number, inset = 0.055, corner = 0.24): string {
   const p0 = iso(u + inset, v + inset, 0)
   const p1 = iso(u + 1 - inset, v + inset, 0)
   const p2 = iso(u + 1 - inset, v + 1 - inset, 0)
   const p3 = iso(u + inset, v + 1 - inset, 0)
-  return `M ${p0[0]} ${p0[1]} L ${p1[0]} ${p1[1]} L ${p2[0]} ${p2[1]} L ${p3[0]} ${p3[1]} Z`
+
+  const a0 = lerpPt(p0, p1, corner)
+  const b0 = lerpPt(p1, p0, corner)
+  const a1 = lerpPt(p1, p2, corner)
+  const b1 = lerpPt(p2, p1, corner)
+  const a2 = lerpPt(p2, p3, corner)
+  const b2 = lerpPt(p3, p2, corner)
+  const a3 = lerpPt(p3, p0, corner)
+  const b3 = lerpPt(p0, p3, corner)
+
+  return `M ${a0[0]} ${a0[1]} L ${b0[0]} ${b0[1]} Q ${p1[0]} ${p1[1]} ${a1[0]} ${a1[1]} L ${b1[0]} ${b1[1]} Q ${p2[0]} ${p2[1]} ${a2[0]} ${a2[1]} L ${b2[0]} ${b2[1]} Q ${p3[0]} ${p3[1]} ${a3[0]} ${a3[1]} L ${b3[0]} ${b3[1]} Q ${p0[0]} ${p0[1]} ${a0[0]} ${a0[1]} Z`
 }
 
 // Wide architectural floor tiles filling the entire 1400×580 hero canvas + 3-tier tinted station zones (aifordevs.org pattern)

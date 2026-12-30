@@ -105,11 +105,11 @@ export function ClosingIsometricGrid({
     }
   }, [])
 
-  // Black isometric slab tray corners
-  const tu0 = -TRAY_PAD
-  const tv0 = -TRAY_PAD
-  const tu1 = GRID_SPAN + TRAY_PAD
-  const tv1 = GRID_SPAN + TRAY_PAD
+  // Black isometric slab tray corners (slightly inset so strokeLinejoin="round" creates a smooth 9px clay bezel)
+  const tu0 = -(TRAY_PAD - 0.06)
+  const tv0 = -(TRAY_PAD - 0.06)
+  const tu1 = GRID_SPAN + (TRAY_PAD - 0.06)
+  const tv1 = GRID_SPAN + (TRAY_PAD - 0.06)
 
   const trayTop0 = project(tu0, tv0, TRAY_H)
   const trayTop1 = project(tu1, tv0, TRAY_H)
@@ -121,8 +121,8 @@ export function ClosingIsometricGrid({
   const trayBot3 = project(tu0, tv1, 0)
 
   // Etched side-wall label anchors
-  const [leftWallX, leftWallY] = project(tu0 + 0.35, tv1, TRAY_H * 0.42)
-  const [rightWallX, rightWallY] = project(tu1, tv1 - 0.35, TRAY_H * 0.42)
+  const [leftWallX, leftWallY] = project(tu0 + 0.34, tv1 + 0.08, TRAY_H * 0.32)
+  const [rightWallX, rightWallY] = project(tu1 + 0.08, tv1 - 0.34, TRAY_H * 0.32)
 
   return (
     <div ref={wrapRef} className="relative w-full select-none">
@@ -151,19 +151,28 @@ export function ClosingIsometricGrid({
           </filter>
         </defs>
 
-        {/* === SOLID DARK ISOMETRIC SLAB TRAY === */}
+        {/* === SOLID DARK ROUNDED ISOMETRIC SLAB TRAY === */}
         <g filter="url(#cta-tray-shadow)">
           <polygon
             points={points([trayTop3, trayTop2, trayBot2, trayBot3])}
             fill="#0b1220"
+            stroke="#0b1220"
+            strokeWidth="18"
+            strokeLinejoin="round"
           />
           <polygon
             points={points([trayTop1, trayTop2, trayBot2, trayBot1])}
             fill="#1e293b"
+            stroke="#1e293b"
+            strokeWidth="18"
+            strokeLinejoin="round"
           />
           <polygon
             points={points([trayTop0, trayTop1, trayTop2, trayTop3])}
             fill="#0f172a"
+            stroke="#0f172a"
+            strokeWidth="18"
+            strokeLinejoin="round"
           />
         </g>
 
@@ -197,12 +206,18 @@ export function ClosingIsometricGrid({
           </text>
         </g>
 
-        {/* === 4x4 TIGHTLY-PACKED INTERACTIVE ISOMETRIC TILES === */}
+        {/* === 4x4 ROUNDED CLAY KEYCAP ISOMETRIC TILES === */}
         {tiles.map((tile, idx) => {
-          const u0 = tile.u * STEP
-          const v0 = tile.v * STEP
-          const u1 = u0 + SIZE
-          const v1 = v0 + SIZE
+          const rawU0 = tile.u * STEP
+          const rawV0 = tile.v * STEP
+          const rawU1 = rawU0 + SIZE
+          const rawV1 = rawV0 + SIZE
+          // Slight inset keeps crisp dark gaps between rounded keycaps
+          const pad = 0.065
+          const u0 = rawU0 + pad
+          const v0 = rawV0 + pad
+          const u1 = rawU1 - pad
+          const v1 = rawV1 - pad
           const isActive = idx === activeIndex
           const zBase = TRAY_H
           const zTop = zBase + TILE_H
@@ -216,11 +231,22 @@ export function ClosingIsometricGrid({
           const b2 = project(u1, v1, zBase)
           const b3 = project(u0, v1, zBase)
 
-          const [cx, cy] = project(u0 + SIZE / 2, v0 + SIZE / 2, zTop)
+          // Full-cell stationary hit area for forgiving hover
+          const ht0 = project(rawU0, rawV0, zTop)
+          const ht1 = project(rawU1, rawV0, zTop)
+          const ht3 = project(rawU0, rawV1, zTop)
+          const hb1 = project(rawU1, rawV0, zBase)
+          const hb2 = project(rawU1, rawV1, zBase)
+          const hb3 = project(rawU0, rawV1, zBase)
+
+          const [cx, cy] = project(rawU0 + SIZE / 2, rawV0 + SIZE / 2, zTop)
+          const leftColor = isActive ? tile.activeLeft : tile.left
+          const rightColor = isActive ? tile.activeRight : tile.right
+          const topColor = isActive ? tile.activeTop : tile.top
 
           return (
             <g key={tile.id} className="cta-tile-enter">
-              {/* Animated visual cube (pointer-events-none so lifting never causes hover jitter) */}
+              {/* Animated visual rounded keycap (pointer-events-none so lifting never causes hover jitter) */}
               <g
                 className="pointer-events-none transition-transform duration-200 ease-out motion-reduce:transition-none"
                 style={{
@@ -229,22 +255,33 @@ export function ClosingIsometricGrid({
               >
                 <polygon
                   points={points([t3, t2, b2, b3])}
-                  fill={isActive ? tile.activeLeft : tile.left}
+                  fill={leftColor}
+                  stroke={leftColor}
+                  strokeWidth="9"
+                  strokeLinejoin="round"
                 />
                 <polygon
                   points={points([t1, t2, b2, b1])}
-                  fill={isActive ? tile.activeRight : tile.right}
+                  fill={rightColor}
+                  stroke={rightColor}
+                  strokeWidth="9"
+                  strokeLinejoin="round"
                 />
                 <polygon
                   points={points([t0, t1, t2, t3])}
-                  fill={isActive ? tile.activeTop : tile.top}
+                  fill={topColor}
+                  stroke={topColor}
+                  strokeWidth="9"
+                  strokeLinejoin="round"
                 />
                 <polyline
                   points={points([t3, t0, t1])}
                   fill="none"
                   stroke="#ffffff"
-                  strokeOpacity={isActive ? 0.65 : 0.45}
-                  strokeWidth="0.9"
+                  strokeOpacity={isActive ? 0.62 : 0.44}
+                  strokeWidth="1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
 
                 <g transform={`matrix(0.866 -0.5 0.866 0.5 ${cx} ${cy})`}>
@@ -282,7 +319,7 @@ export function ClosingIsometricGrid({
                 tabIndex={0}
                 aria-label={`${tile.category}: ${tile.summary}`}
                 aria-pressed={isActive}
-                points={points([t0, t1, b1, b2, b3, t3])}
+                points={points([ht0, ht1, hb1, hb2, hb3, ht3])}
                 fill="transparent"
                 onMouseEnter={() => onSelect(idx)}
                 onFocus={() => onSelect(idx)}
