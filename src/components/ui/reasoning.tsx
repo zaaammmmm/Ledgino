@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 
 type ReasoningContextType = {
   isOpen: boolean
+  isStreaming: boolean
   onOpenChange: (open: boolean) => void
 }
 
@@ -53,7 +54,9 @@ function Reasoning({
   }
 
   return (
-    <ReasoningContext.Provider value={{ isOpen, onOpenChange: handleOpenChange }}>
+    <ReasoningContext.Provider
+      value={{ isOpen, isStreaming, onOpenChange: handleOpenChange }}
+    >
       <div className={className}>{children}</div>
     </ReasoningContext.Provider>
   )
@@ -70,23 +73,38 @@ function ReasoningTrigger({
   type = 'button',
   ...props
 }: ReasoningTriggerProps) {
-  const { isOpen, onOpenChange } = useReasoningContext()
+  const { isOpen, isStreaming, onOpenChange } = useReasoningContext()
 
   return (
     <button
       type={type}
       aria-expanded={isOpen}
       className={cn(
-        'inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-ink transition-colors hover:text-accent',
+        'group inline-flex min-h-9 cursor-pointer items-center gap-2 text-xs sm:text-sm font-semibold text-ink transition-colors hover:text-accent',
         className,
       )}
       onClick={() => onOpenChange(!isOpen)}
       {...props}
     >
-      <span>{children}</span>
+      <span
+        aria-hidden="true"
+        className={cn(
+          'size-2 shrink-0 rounded-full transition-colors duration-300',
+          isStreaming
+            ? 'bg-accent animate-pulse motion-reduce:animate-none'
+            : 'bg-safe',
+        )}
+      />
+      <span
+        className={cn(
+          isStreaming && 'animate-pulse motion-reduce:animate-none text-accent',
+        )}
+      >
+        {children}
+      </span>
       <ChevronDownIcon
         className={cn(
-          'size-4 text-ink-muted transition-transform duration-200',
+          'size-4 text-ink-muted transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
           isOpen && 'rotate-180',
         )}
         aria-hidden="true"
@@ -109,7 +127,7 @@ function renderInline(text: string): React.ReactNode[] {
       return (
         <code
           key={i}
-          className="rounded bg-subtle px-1.5 py-0.5 font-mono text-xs text-ink"
+          className="rounded bg-subtle px-1.5 py-0.5 font-mono text-[11px] text-ink"
         >
           {part.slice(1, -1)}
         </code>
@@ -119,23 +137,40 @@ function renderInline(text: string): React.ReactNode[] {
   })
 }
 
-function SimpleMarkdown({ text }: { text: string }) {
+function SimpleMarkdown({
+  text,
+  showCursor,
+}: {
+  text: string
+  showCursor?: boolean
+}) {
   const lines = text.split('\n').filter((line) => line.trim() !== '')
   return (
-    <div className="space-y-2 text-sm leading-relaxed text-ink-muted">
+    <div className="space-y-2.5 text-xs sm:text-[13px] leading-relaxed text-ink-muted">
       {lines.map((raw, idx) => {
         const line = raw.trim()
+        const isLast = idx === lines.length - 1
+        const cursor =
+          showCursor && isLast ? (
+            <span
+              aria-hidden="true"
+              className="ml-1 inline-block h-3.5 w-[2px] translate-y-0.5 rounded-full bg-accent animate-pulse motion-reduce:hidden"
+            />
+          ) : null
+
         if (line.startsWith('## ')) {
           return (
-            <p key={idx} className="pt-1 font-sans text-sm font-semibold text-ink">
+            <p key={idx} className="pt-1 font-sans text-xs font-bold text-ink">
               {renderInline(line.slice(3))}
+              {cursor}
             </p>
           )
         }
         if (line.startsWith('# ')) {
           return (
-            <p key={idx} className="font-sans text-base font-bold text-ink">
+            <p key={idx} className="font-sans text-sm font-bold text-ink">
               {renderInline(line.slice(2))}
+              {cursor}
             </p>
           )
         }
@@ -143,22 +178,25 @@ function SimpleMarkdown({ text }: { text: string }) {
           return (
             <blockquote
               key={idx}
-              className="rounded-[8px] border-l-2 border-accent bg-info-bg px-3 py-2 text-sm text-ink"
+              className="rounded-r-[12px] border-l-2 border-accent bg-accent-soft/40 px-3.5 py-2.5 font-sans text-xs sm:text-[13px] text-ink"
             >
               {renderInline(line.slice(2))}
+              {cursor}
             </blockquote>
           )
         }
         if (line.startsWith('- ')) {
           return (
-            <p key={idx} className="pl-3 font-serif text-sm text-ink-muted">
+            <p key={idx} className="pl-2 font-sans text-xs sm:text-[13px] text-ink-muted">
               • {renderInline(line.slice(2))}
+              {cursor}
             </p>
           )
         }
         return (
-          <p key={idx} className="font-serif text-sm text-ink-muted">
+          <p key={idx} className="font-sans text-xs sm:text-[13px] text-ink-muted">
             {renderInline(line)}
+            {cursor}
           </p>
         )
       })}
@@ -180,20 +218,26 @@ function ReasoningContent({
   markdown = false,
   ...props
 }: ReasoningContentProps) {
-  const { isOpen } = useReasoningContext()
+  const { isOpen, isStreaming } = useReasoningContext()
 
   return (
     <div
       className={cn(
-        'grid transition-[grid-template-rows,opacity] duration-200 ease-out',
+        'grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
         isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
       )}
       {...props}
     >
       <div className="overflow-hidden">
-        <div className={cn('pt-2', className, contentClassName)}>
+        <div
+          className={cn(
+            'mt-2 border-l-2 border-hairline pl-4 pb-1',
+            className,
+            contentClassName,
+          )}
+        >
           {markdown && typeof children === 'string' ? (
-            <SimpleMarkdown text={children} />
+            <SimpleMarkdown text={children} showCursor={isStreaming} />
           ) : (
             children
           )}

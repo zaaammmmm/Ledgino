@@ -1,7 +1,20 @@
-import { useEffect, useState } from 'react'
-import { ArrowRight, ChevronDown, RefreshCw } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import gsap from 'gsap'
+import {
+  ArrowRight,
+  ChevronDown,
+  RefreshCw,
+  RotateCcw,
+  ShieldAlert,
+} from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { BrandMark } from '../components/BrandMark'
+import { CountUpNumber } from '../components/ui/CountUpNumber'
+import {
+  Reasoning,
+  ReasoningContent,
+  ReasoningTrigger,
+} from '../components/ui/reasoning'
 import { apiFetch } from '../lib/http'
 import type { AgentTraceEvent, PreviewShowcaseResponse } from '../types/api'
 
@@ -95,26 +108,12 @@ const FALLBACK_SHOWCASE: PreviewShowcaseResponse = {
 const EVENT_LABELS: Record<AgentTraceEvent['event_type'], string> = {
   RUN_STARTED: 'Mulai Rekonsiliasi',
   THINKING: 'Analisis Antrean',
-  REPLAN: 'Re-plan Adaptif',
-  TOOL_CALL: 'Panggil Alat Cek',
+  REPLAN: 'Adaptasi Rencana (Re-plan)',
+  TOOL_CALL: 'Cek Mutasi Bank',
   TOOL_RESULT: 'Hasil Pemeriksaan',
   PROPOSAL_QUEUED: 'Usulan ke Pemilik',
   RUN_FINISHED: 'Rekonsiliasi Selesai',
   RUN_FAILED: 'Pemeriksaan Terhenti',
-}
-
-const MATCH_STATUS_LABELS: Record<string, string> = {
-  UNVERIFIED_MUTATION: 'Mutasi Tidak Ditemukan',
-  AMOUNT_MISMATCH: 'Nominal Tidak Cocok',
-  DUPLICATE_CLAIM: 'Klaim Referensi Ganda',
-  MATCHED: 'Mutasi Cocok',
-}
-
-const DECISION_LABELS: Record<string, string> = {
-  APPROVED_WITH_EDIT: 'Disetujui dengan Koreksi',
-  APPROVED_AS_PROPOSED: 'Disetujui Sesuai Usulan',
-  HELD_FOR_INVESTIGATION: 'Ditahan untuk Tinjauan',
-  REJECTED: 'Ditolak Pemilik',
 }
 
 const PAYLOAD_FIELD_LABELS: Record<string, string> = {
@@ -148,11 +147,123 @@ function formatPayloadValue(key: string, value: unknown): string {
   return String(value)
 }
 
+function buildReasoningMarkdown(trace: AgentTraceEvent[]): {
+  fullText: string
+  tokens: string[]
+  stepEndTokenIdx: number[]
+} {
+  const lines = trace.map((item) => {
+    const label = EVENT_LABELS[item.event_type] ?? item.event_type
+    const clock = formatClock(item.timestamp)
+    const prefix = item.event_type === 'REPLAN' ? '> ' : ''
+    return `${prefix}**${clock} · ${label}:** ${item.summary}`
+  })
+
+  const tokens: string[] = []
+  const stepEndTokenIdx: number[] = []
+  lines.forEach((line, idx) => {
+    const words = line.split(' ')
+    words.forEach((w, wIdx) => {
+      tokens.push(wIdx === 0 && idx > 0 ? `\n${w}` : w)
+    })
+    stepEndTokenIdx.push(tokens.length)
+  })
+
+  return { fullText: lines.join('\n'), tokens, stepEndTokenIdx }
+}
+
+// Stepped-radius donut arc helpers matching QuotaRadialBoard.tsx
+function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180
+  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) }
+}
+
+function describeAnnularSector(
+  cx: number,
+  cy: number,
+  innerR: number,
+  outerR: number,
+  startDeg: number,
+  endDeg: number,
+): string {
+  const sweep = Math.min(359.99, Math.max(0.5, endDeg - startDeg))
+  const finalEnd = startDeg + sweep
+  const outerStart = polarToCartesian(cx, cy, outerR, startDeg)
+  const outerEnd = polarToCartesian(cx, cy, outerR, finalEnd)
+  const innerEnd = polarToCartesian(cx, cy, innerR, finalEnd)
+  const innerStart = polarToCartesian(cx, cy, innerR, startDeg)
+  const largeArc = sweep > 180 ? 1 : 0
+
+  return [
+    `M ${outerStart.x.toFixed(2)} ${outerStart.y.toFixed(2)}`,
+    `A ${outerR} ${outerR} 0 ${largeArc} 1 ${outerEnd.x.toFixed(2)} ${outerEnd.y.toFixed(2)}`,
+    `L ${innerEnd.x.toFixed(2)} ${innerEnd.y.toFixed(2)}`,
+    `A ${innerR} ${innerR} 0 ${largeArc} 0 ${innerStart.x.toFixed(2)} ${innerStart.y.toFixed(2)}`,
+    'Z',
+  ].join(' ')
+}
+
+function describeArcLine(
+  cx: number,
+  cy: number,
+  r: number,
+  startDeg: number,
+  endDeg: number,
+): string {
+  const sweep = Math.min(359.99, Math.max(1, endDeg - startDeg))
+  const finalEnd = startDeg + sweep
+  const start = polarToCartesian(cx, cy, r, startDeg)
+  const end = polarToCartesian(cx, cy, r, finalEnd)
+  const largeArc = sweep > 180 ? 1 : 0
+  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`
+}
+
+function sliceOffset(startDeg: number, endDeg: number, distance: number) {
+  const midDeg = (startDeg + endDeg) / 2
+  const rad = ((midDeg - 90) * Math.PI) / 180
+  return { x: Math.cos(rad) * distance, y: Math.sin(rad) * distance }
+}
+
 export function PreviewPage() {
   const [liveData, setLiveData] = useState<PreviewShowcaseResponse | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isOffline, setIsOffline] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
+  const [techDrawerOpen, setTechDrawerOpen] = useState(false)
+
+  // Interactive quota slice state (matches QuotaRadialBoard.tsx)
+  const [activeSlice, setActiveSlice] = useState<'allocated' | 'remaining' | null>(
+    null,
+  )
+
+  const data = liveData ?? FALLBACK_SHOWCASE
+  const reasoningScript = useMemo(
+    () => buildReasoningMarkdown(data.sample_trace),
+    [data.sample_trace],
+  )
+
+  // prompt-kit Reasoning streaming state: auto-opens while isStreaming=true, auto-collapses on completion
+  const [isStreamingReasoning, setIsStreamingReasoning] = useState(false)
+  const [streamTokenCount, setStreamTokenCount] = useState<number>(() => {
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return buildReasoningMarkdown(FALLBACK_SHOWCASE.sample_trace).tokens
+        .length
+    }
+    return 0
+  })
+  const [hasStreamedOnce, setHasStreamedOnce] = useState<boolean>(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false,
+  )
+
+  const pieGroupRef = useRef<SVGGElement>(null)
+  const warnArcRef = useRef<SVGPathElement>(null)
+  const reasoningSectionRef = useRef<HTMLDivElement>(null)
+  const autoStartedRef = useRef(false)
 
   function handleRetry() {
     setIsLoading(true)
@@ -161,7 +272,7 @@ export function PreviewPage() {
   }
 
   useEffect(() => {
-    document.title = 'Tinjauan Juri (Baca-Saja) | Ledgino'
+    document.title = 'Tinjauan Juri | Ledgino'
     let cancelled = false
 
     apiFetch<PreviewShowcaseResponse>('/api/preview/showcase')
@@ -185,20 +296,132 @@ export function PreviewPage() {
     }
   }, [reloadKey])
 
-  const data = liveData ?? FALLBACK_SHOWCASE
   const quotaTotal = Math.max(1, data.metrics.quota_total)
   const quotaAllocated = Math.min(quotaTotal, data.metrics.quota_allocated)
   const quotaRemaining = Math.max(0, quotaTotal - quotaAllocated)
+  const allocRatio = quotaAllocated / quotaTotal
+  const allocatedPct = Math.round(allocRatio * 100)
+  const remainingPct = Math.max(0, 100 - allocatedPct)
+
+  // Dashboard-matched QuotaRadialBoard GSAP pie entrance + warning arc draw
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    const tweens: gsap.core.Tween[] = []
+    if (pieGroupRef.current) {
+      tweens.push(
+        gsap.fromTo(
+          pieGroupRef.current,
+          { scale: 0.9, opacity: 0.4, transformOrigin: '130px 130px' },
+          { scale: 1, opacity: 1, duration: 0.65, ease: 'power3.out' },
+        ),
+      )
+    }
+    if (warnArcRef.current) {
+      const len = warnArcRef.current.getTotalLength()
+      tweens.push(
+        gsap.fromTo(
+          warnArcRef.current,
+          { strokeDasharray: len, strokeDashoffset: len },
+          {
+            strokeDashoffset: 0,
+            duration: 0.95,
+            delay: 0.25,
+            ease: 'power3.out',
+          },
+        ),
+      )
+    }
+
+    return () => {
+      tweens.forEach((t) => t.kill())
+    }
+  }, [quotaAllocated, quotaTotal])
+
+  // Auto-start prompt-kit reasoning stream once scrolled into view
+  useEffect(() => {
+    const el = reasoningSectionRef.current
+    if (!el || autoStartedRef.current) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && !autoStartedRef.current) {
+          autoStartedRef.current = true
+          setStreamTokenCount(0)
+          setIsStreamingReasoning(true)
+          observer.disconnect()
+        }
+      },
+      { threshold: 0.2 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  // Word-by-word streaming engine for prompt-kit Reasoning
+  useEffect(() => {
+    if (!isStreamingReasoning) return
+
+    const total = reasoningScript.tokens.length
+    if (streamTokenCount >= total) {
+      // Calm settle beat before prompt-kit auto-collapses into the summary trigger
+      const finishTimer = window.setTimeout(() => {
+        setIsStreamingReasoning(false)
+        setHasStreamedOnce(true)
+      }, 850)
+      return () => window.clearTimeout(finishTimer)
+    }
+
+    const timer = window.setTimeout(() => {
+      setStreamTokenCount((prev) => Math.min(total, prev + 1))
+    }, 42)
+
+    return () => window.clearTimeout(timer)
+  }, [isStreamingReasoning, streamTokenCount, reasoningScript.tokens.length])
+
+  function handleReplayReasoning() {
+    autoStartedRef.current = true
+    setStreamTokenCount(0)
+    setIsStreamingReasoning(true)
+  }
+
+  const displayedReasoning =
+    streamTokenCount >= reasoningScript.tokens.length
+      ? reasoningScript.fullText
+      : reasoningScript.tokens.slice(0, streamTokenCount).join(' ')
+
+  // Derive currently streaming trace step to keep cross-card focus highlights alive
+  const currentStreamStepIdx = isStreamingReasoning
+    ? reasoningScript.stepEndTokenIdx.findIndex(
+        (endIdx) => streamTokenCount <= endIdx,
+      )
+    : -1
+  const activeTraceEvent =
+    currentStreamStepIdx >= 0 ? data.sample_trace[currentStreamStepIdx] : null
+  const isReplanFocused = activeTraceEvent?.event_type === 'REPLAN'
+  const isFraudHoldFocused =
+    activeTraceEvent?.tool_name === 'propose_fraud_hold_and_report' ||
+    activeTraceEvent?.tool_name === 'verify_bank_mutation'
+
+  // Stepped-radius pie angles matching QuotaRadialBoard
+  const gapDeg = quotaAllocated > 0 && quotaRemaining > 0 ? 4 : 0
+  const allocSweep = Math.max(0, allocRatio * 360 - gapDeg)
+  const allocStart = gapDeg / 2
+  const allocEnd = allocStart + allocSweep
+  const remStart = allocEnd + gapDeg
+  const remEnd = 360 - gapDeg / 2
+  const allocShift =
+    activeSlice === 'allocated'
+      ? sliceOffset(allocStart, allocEnd, 7)
+      : { x: 0, y: 0 }
+  const remShift =
+    activeSlice === 'remaining'
+      ? sliceOffset(remStart, remEnd, 7)
+      : { x: 0, y: 0 }
 
   const fraud = data.sample_fraud_comparison
-  const fraudStatusLabel =
-    MATCH_STATUS_LABELS[fraud.mutation_match_status] ??
-    fraud.mutation_match_status
-
   const audit = data.sample_audit_diff
-  const decisionLabel =
-    DECISION_LABELS[audit.decision_type] ?? audit.decision_type
-
   const payloadKeys = Array.from(
     new Set([
       ...Object.keys(audit.agent_original_payload),
@@ -207,10 +430,10 @@ export function PreviewPage() {
   )
 
   return (
-    <div className="dashboard-style-surface min-h-dvh bg-canvas text-ink">
-      {/* Minimalist Judge Utility Bar (no marketing nav links) */}
-      <header className="sticky top-0 z-30 border-b border-hairline bg-canvas/92 backdrop-blur-md">
-        <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
+    <div className="min-h-dvh bg-canvas text-ink font-sans flex flex-col">
+      {/* Clean Wayfarer Top Header Bar (matches AppShell.tsx) */}
+      <header className="sticky top-0 z-30 border-b border-hairline bg-canvas/92 backdrop-blur-md pt-[env(safe-area-inset-top,0px)]">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 sm:py-3.5 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <Link
               to="/"
@@ -222,59 +445,34 @@ export function PreviewPage() {
               aria-hidden="true"
               className="hidden h-4 w-px shrink-0 bg-hairline sm:inline-block"
             />
-            <span className="hidden truncate text-xs font-semibold text-ink-muted sm:inline-block">
-              Tinjauan Juri · Baca-Saja
+            <span className="hidden truncate text-sm font-medium text-ink-muted sm:inline-block">
+              Tinjauan Juri · Mode Baca-Saja
             </span>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <span
-              role="status"
-              aria-live="polite"
-              className={`hidden items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold md:inline-flex ${
-                liveData
-                  ? 'border-safe-border bg-safe-bg text-safe'
-                  : 'border-hairline bg-surface text-ink-muted'
-              }`}
-            >
-              <span
-                aria-hidden="true"
-                className={`size-1.5 rounded-full ${
-                  liveData ? 'bg-safe' : 'bg-accent'
-                }`}
-              />
-              <span>
-                {isLoading
-                  ? 'Memeriksa API...'
-                  : liveData
-                    ? 'Live API'
-                    : 'Cuplikan Lokal'}
-              </span>
-            </span>
-
             {!isLoading && isOffline && (
               <button
                 type="button"
                 onClick={handleRetry}
-                aria-label="Coba sambungkan ulang ke server live"
-                className="t-press inline-flex min-h-10 items-center gap-1.5 rounded-full border border-hairline bg-surface px-3 text-xs font-semibold text-ink hover:border-ink"
+                className="t-press inline-flex min-h-11 items-center gap-2 rounded-full border border-hairline bg-surface px-4 text-xs sm:text-sm font-semibold text-ink hover:border-ink"
               >
                 <RefreshCw
-                  className="size-3.5"
-                  strokeWidth={2}
+                  className="size-3.5 shrink-0"
+                  strokeWidth={1.85}
                   aria-hidden="true"
                 />
-                <span className="hidden sm:inline">Coba Live</span>
+                <span className="hidden sm:inline">Perbarui</span>
               </button>
             )}
 
             <Link
-              to="/login"
-              className="t-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ink px-4 text-xs font-semibold text-white no-underline hover:bg-ink-hover sm:text-sm"
+              to="/dashboard"
+              className="t-press inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 text-xs sm:text-sm font-semibold text-white no-underline hover:bg-ink-hover"
             >
-              <span>Masuk Aplikasi</span>
+              <span>Buka Dashboard</span>
               <ArrowRight
-                className="size-3.5"
+                className="size-4 shrink-0"
                 strokeWidth={2}
                 aria-hidden="true"
               />
@@ -283,301 +481,458 @@ export function PreviewPage() {
         </div>
       </header>
 
-      {/* Judge Audit Dossier (single utilitarian column, zero marketing bloat) */}
-      <main className="mx-auto w-full max-w-5xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
-        {/* Dossier Summary & 1-Row KPI Ledger */}
+      <main className="t-page-enter mx-auto w-full max-w-6xl flex-1 space-y-4 px-4 py-5 sm:px-6 sm:py-6 lg:space-y-6 lg:px-8 lg:py-8">
+        {/* 1. Hero Bento Card (mirrors DashboardPage.tsx desktop hero + interactive QuotaRadialBoard dial) */}
         <section
-          aria-labelledby="dossier-title"
-          className="space-y-4 rounded-[20px] border border-hairline bg-surface p-5 sm:p-6"
+          aria-labelledby="preview-hero-title"
+          className="t-stagger-item grid grid-cols-1 items-center gap-6 rounded-[20px] border border-hairline bg-surface p-5 sm:p-7 lg:grid-cols-12 lg:gap-8 lg:rounded-[26px] lg:p-8"
+          style={{ '--stagger-i': 0 } as React.CSSProperties}
         >
-          <div className="space-y-1.5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-accent">
-              Lembar Audit Rekonsiliasi · Tanpa Login
-            </p>
-            <h1
-              id="dossier-title"
-              className="font-display text-xl font-bold leading-snug tracking-[-0.025em] text-ink sm:text-2xl"
-            >
-              {data.scenario_title}
-            </h1>
-            <p className="max-w-[74ch] text-sm leading-relaxed text-ink-muted">
-              {data.summary}
-            </p>
-          </div>
-
-          <dl className="grid grid-cols-2 divide-y divide-hairline overflow-hidden rounded-[14px] border border-hairline bg-canvas tabular-nums sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-            <div className="p-3.5 sm:p-4">
-              <dt className="text-[11px] font-semibold text-ink-muted">
-                Kuota Aman
-              </dt>
-              <dd className="mt-1 font-display text-lg font-bold text-safe sm:text-xl">
-                {quotaAllocated} / {quotaTotal} box
-              </dd>
-              <p className="mt-0.5 text-[11px] text-ink-muted">
-                Sisa {quotaRemaining} box · 0 bocor
+          <div className="space-y-5 lg:col-span-7">
+            <div className="space-y-2">
+              <h1
+                id="preview-hero-title"
+                className="font-sans text-[clamp(1.75rem,3.2vw,2.75rem)] font-bold leading-[1.08] tracking-[-0.03em] text-ink"
+              >
+                Tinjauan Audit Agen.
+              </h1>
+              <p className="text-sm font-medium leading-relaxed text-ink-muted">
+                Tersisa{' '}
+                <strong className="text-ink tabular-nums">
+                  <CountUpNumber value={quotaRemaining} /> dari {quotaTotal} box
+                </strong>{' '}
+                kloter Sabtu Pagi ·{' '}
+                <strong className="text-safe tabular-nums">
+                  <CountUpNumber value={quotaAllocated} /> box sah
+                </strong>{' '}
+                aman,{' '}
+                <strong className="text-risk tabular-nums">
+                  {data.metrics.held_orders} struk
+                </strong>{' '}
+                ditahan.
               </p>
             </div>
 
-            <div className="p-3.5 sm:p-4">
-              <dt className="text-[11px] font-semibold text-ink-muted">
-                Struk Ditahan
-              </dt>
-              <dd className="mt-1 font-display text-lg font-bold text-risk sm:text-xl">
-                {data.metrics.held_orders} pesanan
-              </dd>
-              <p className="mt-0.5 text-[11px] text-ink-muted">
-                8 box tidak terpotong
-              </p>
-            </div>
-
-            <div className="p-3.5 sm:p-4">
-              <dt className="text-[11px] font-semibold text-ink-muted">
-                Langkah Agen
-              </dt>
-              <dd className="mt-1 font-display text-lg font-bold text-ink sm:text-xl">
-                {data.metrics.steps_taken} / {data.metrics.max_steps}
-              </dd>
-              <p className="mt-0.5 text-[11px] text-ink-muted">
-                Re-plan adaptif aktif
-              </p>
-            </div>
-
-            <div className="p-3.5 sm:p-4">
-              <dt className="text-[11px] font-semibold text-ink-muted">
-                Total Token
-              </dt>
-              <dd className="mt-1 font-display text-lg font-bold text-ink sm:text-xl">
-                {data.metrics.total_tokens.toLocaleString('id-ID')}
-              </dd>
-              <p className="mt-0.5 text-[11px] text-ink-muted">
-                1 siklus kloter
-              </p>
-            </div>
-          </dl>
-        </section>
-
-        {/* Bukti 01: Perbandingan Struk vs Mutasi Bank */}
-        <section
-          aria-labelledby="evidence-fraud-heading"
-          className="overflow-hidden rounded-[20px] border border-hairline bg-surface"
-        >
-          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3.5">
-            <h2
-              id="evidence-fraud-heading"
-              className="text-sm font-bold tracking-[-0.01em] text-ink"
-            >
-              01 · Perbandingan Struk vs Mutasi Bank
-            </h2>
-            <span className="rounded-full border border-risk-border bg-risk-bg px-3 py-0.5 text-[11px] font-semibold text-risk">
-              {fraudStatusLabel}
-            </span>
-          </header>
-
-          <div className="grid grid-cols-1 divide-y divide-hairline sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-            <div className="space-y-2 p-5">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.05em] text-ink-muted">
-                Klaim Foto Struk
-              </p>
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="text-sm font-bold text-ink">
-                  {cleanDisplayName(fraud.sender_display_name)}
-                </p>
-                <span className="font-mono text-xs text-ink-muted tabular-nums">
-                  {fraud.sender_phone_masked}
-                </span>
+            {/* Calm Rose Highlighted Sensitive Alert Card (exact DashboardPage pattern) */}
+            <div className="flex flex-col gap-4 rounded-[18px] border border-risk-border bg-risk-bg p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+              <div className="flex items-start gap-3">
+                <ShieldAlert
+                  className="mt-0.5 size-5 shrink-0 text-risk"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+                <div className="space-y-0.5">
+                  <p className="text-sm font-bold text-risk">
+                    {data.metrics.held_orders} Struk Bermasalah Ditahan (
+                    {formatIdr(fraud.claimed_amount_idr)})
+                  </p>
+                  <p className="text-xs font-medium leading-relaxed text-ink-muted">
+                    Klaim atas nama {cleanDisplayName(fraud.sender_display_name)}{' '}
+                    tidak cocok mutasi rekening dan belum memotong kuota loyang.
+                  </p>
+                </div>
               </div>
-              <p className="font-display text-2xl font-bold tracking-[-0.025em] text-ink tabular-nums">
-                {formatIdr(fraud.claimed_amount_idr)}
-              </p>
-              <p className="font-mono text-xs text-ink-muted">
-                Ref: {fraud.claimed_reference_code}
-              </p>
-            </div>
 
-            <div className="space-y-2 bg-risk-bg/55 p-5">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.05em] text-risk">
-                Catatan Mutasi Rekening
-              </p>
-              <p className="font-display text-2xl font-bold tracking-[-0.025em] text-risk tabular-nums">
-                Rp 0 ditemukan
-              </p>
-              <p className="text-xs leading-relaxed text-ink sm:text-[13px]">
-                {fraud.discrepancy_evidence}
-              </p>
-              <p className="pt-1 text-xs font-semibold text-risk">
-                Tindakan: Ditahan ke gerbang tinjau 1-per-1 pemilik (kuota dapur
-                utuh).
-              </p>
+              <Link
+                to="/dashboard"
+                className="t-press inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-ink px-6 py-2.5 text-sm font-semibold text-white no-underline hover:bg-ink-hover whitespace-nowrap"
+              >
+                <span>Uji Langsung</span>
+                <ArrowRight
+                  className="size-4"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+              </Link>
             </div>
           </div>
-        </section>
 
-        {/* Bukti 02: Re-plan Adaptif & Jejak Penalaran Agen */}
-        <section
-          aria-labelledby="evidence-trace-heading"
-          className="overflow-hidden rounded-[20px] border border-hairline bg-surface"
-        >
-          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3.5">
-            <h2
-              id="evidence-trace-heading"
-              className="text-sm font-bold tracking-[-0.01em] text-ink"
-            >
-              02 · Re-plan Adaptif &amp; Jejak Penalaran Agen
-            </h2>
-            <span className="rounded-full border border-hairline bg-canvas px-3 py-0.5 text-[11px] font-semibold text-ink-muted tabular-nums">
-              {data.sample_trace.length} langkah
-            </span>
-          </header>
-
-          <div className="border-b border-accent/20 bg-accent-soft/35 px-5 py-3.5 text-xs leading-relaxed text-ink sm:text-[13px]">
-            <strong className="font-semibold text-accent">
-              Keputusan Re-plan:
-            </strong>{' '}
-            {data.replan_highlight}
-          </div>
-
-          <ol className="divide-y divide-hairline">
-            {data.sample_trace.map((item) => {
-              const isReplan = item.event_type === 'REPLAN'
-              const label = EVENT_LABELS[item.event_type] ?? item.event_type
-
-              return (
-                <li
-                  key={item.seq}
-                  className={`flex items-start gap-3.5 px-5 py-3.5 ${
-                    isReplan ? 'bg-accent-soft/20' : ''
-                  }`}
-                >
-                  <span
-                    className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold tabular-nums ${
-                      isReplan
-                        ? 'bg-accent text-white'
-                        : 'border border-hairline bg-canvas text-ink-muted'
-                    }`}
-                  >
-                    {item.step}
-                  </span>
-
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`text-xs font-bold ${
-                            isReplan ? 'text-accent' : 'text-ink'
-                          }`}
-                        >
-                          {label}
-                        </span>
-                        {item.tool_name && (
-                          <span className="rounded-full border border-hairline bg-canvas px-2 py-0.5 font-mono text-[10px] text-ink-muted">
-                            {item.tool_name}
-                          </span>
+          {/* Right 5 cols: Interactive Stepped-Radius Quota Gauge (exact QuotaRadialBoard.tsx animation & hover) */}
+          <div className="flex flex-col items-center justify-center lg:col-span-5">
+            <div className="relative flex w-full max-w-[236px] items-center justify-center">
+              <svg
+                viewBox="0 0 260 260"
+                className="h-auto w-full overflow-visible"
+                role="img"
+                aria-label={`Diagram kuota Sabtu Pagi: ${quotaAllocated} dari ${quotaTotal} box terisi, tersisa ${quotaRemaining} box`}
+              >
+                <circle
+                  cx="130"
+                  cy="130"
+                  r="96"
+                  fill="none"
+                  stroke="#e2e8f0"
+                  strokeWidth="1"
+                  strokeDasharray="3 4"
+                />
+                <g ref={pieGroupRef}>
+                  {quotaAllocated > 0 && (
+                    <g
+                      style={{
+                        transform: `translate(${allocShift.x.toFixed(1)}px, ${allocShift.y.toFixed(1)}px)`,
+                      }}
+                      className="cursor-pointer transition-transform duration-200 ease-out"
+                      onMouseEnter={() => setActiveSlice('allocated')}
+                      onMouseLeave={() => setActiveSlice(null)}
+                      onClick={() =>
+                        setActiveSlice((prev) =>
+                          prev === 'allocated' ? null : 'allocated',
+                        )
+                      }
+                    >
+                      <path
+                        d={describeAnnularSector(
+                          130,
+                          130,
+                          54,
+                          96,
+                          allocStart,
+                          allocEnd,
                         )}
-                      </div>
-                      <span className="font-mono text-[11px] text-ink-muted tabular-nums">
-                        {formatClock(item.timestamp)}
-                      </span>
-                    </div>
-                    <p className="text-xs leading-relaxed text-ink-muted sm:text-[13px]">
-                      {item.summary}
-                    </p>
-                  </div>
-                </li>
-              )
-            })}
-          </ol>
+                        fill="#0f172a"
+                        opacity={activeSlice === 'remaining' ? 0.55 : 1}
+                        className="transition-opacity duration-200"
+                      />
+                    </g>
+                  )}
+                  {quotaRemaining > 0 && (
+                    <g
+                      style={{
+                        transform: `translate(${remShift.x.toFixed(1)}px, ${remShift.y.toFixed(1)}px)`,
+                      }}
+                      className="cursor-pointer transition-transform duration-200 ease-out"
+                      onMouseEnter={() => setActiveSlice('remaining')}
+                      onMouseLeave={() => setActiveSlice(null)}
+                      onClick={() =>
+                        setActiveSlice((prev) =>
+                          prev === 'remaining' ? null : 'remaining',
+                        )
+                      }
+                    >
+                      <path
+                        d={describeAnnularSector(
+                          130,
+                          130,
+                          54,
+                          82,
+                          remStart,
+                          remEnd,
+                        )}
+                        fill="#e0f2fe"
+                        stroke="#0369a1"
+                        strokeWidth="1.5"
+                        strokeDasharray="4 3"
+                        opacity={activeSlice === 'allocated' ? 0.5 : 1}
+                        className="transition-opacity duration-200"
+                      />
+                    </g>
+                  )}
+                  <path
+                    ref={warnArcRef}
+                    d={describeArcLine(130, 130, 104, remStart, remStart + 72)}
+                    fill="none"
+                    stroke="#96383e"
+                    strokeWidth="4.5"
+                    strokeLinecap="round"
+                  />
+                </g>
+              </svg>
+
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center tabular-nums">
+                {activeSlice === 'allocated' ? (
+                  <>
+                    <span className="text-[10px] font-bold uppercase tracking-[0.08em] text-accent">
+                      Dipesan
+                    </span>
+                    <span className="mt-0.5 font-sans text-3xl font-bold leading-none text-ink">
+                      {quotaAllocated}
+                    </span>
+                    <span className="mt-1 text-[11px] font-semibold text-ink-muted">
+                      {allocatedPct}% · dari {quotaTotal}
+                    </span>
+                  </>
+                ) : activeSlice === 'remaining' ? (
+                  <>
+                    <span className="text-[10px] font-bold uppercase tracking-[0.08em] text-accent">
+                      Tersisa
+                    </span>
+                    <span className="mt-0.5 font-sans text-3xl font-bold leading-none text-ink">
+                      {quotaRemaining}
+                    </span>
+                    <span className="mt-1 text-[11px] font-semibold text-ink-muted">
+                      {remainingPct}% kosong
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-[10px] font-bold uppercase tracking-[0.08em] text-ink-muted">
+                      Sisa Box
+                    </span>
+                    <span className="mt-0.5 font-sans text-4xl font-bold leading-none tracking-[-0.04em] text-ink">
+                      <CountUpNumber value={quotaRemaining} />
+                    </span>
+                    <span className="mt-1 text-[11px] font-semibold text-ink-muted">
+                      {quotaAllocated}/{quotaTotal} terisi
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
         </section>
 
-        {/* Bukti 03: Audit Keputusan Pemilik (HITL Diff) */}
+        {/* 2. 7/5 Bento Row (mirrors QuotaRadialBoard + OrderFlowBoard clean layout) */}
         <section
-          aria-labelledby="evidence-audit-heading"
-          className="overflow-hidden rounded-[20px] border border-hairline bg-surface"
+          aria-label="Detail verifikasi struk dan jejak penalaran"
+          className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-6"
         >
-          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3.5">
-            <h2
-              id="evidence-audit-heading"
-              className="text-sm font-bold tracking-[-0.01em] text-ink"
-            >
-              03 · Audit Keputusan Pemilik (HITL)
-            </h2>
-            <span className="rounded-full border border-safe-border bg-safe-bg px-3 py-0.5 text-[11px] font-semibold text-safe">
-              {decisionLabel}
-            </span>
-          </header>
+          {/* Left 7 cols: Perbandingan Struk & prompt-kit Reasoning Stream */}
+          <div
+            className="t-stagger-item space-y-5 rounded-[20px] border border-hairline bg-surface p-5 sm:rounded-[22px] sm:p-6 lg:col-span-7"
+            style={{ '--stagger-i': 1 } as React.CSSProperties}
+          >
+            <header className="border-b border-hairline pb-4">
+              <h2 className="text-base font-bold tracking-[-0.015em] text-ink">
+                Verifikasi Struk &amp; Jejak Agen
+              </h2>
+              <p className="mt-0.5 text-xs font-medium text-ink-muted">
+                {data.scenario_title}
+              </p>
+            </header>
 
-          <div className="divide-y divide-hairline">
-            <div className="hidden grid-cols-12 gap-4 bg-canvas px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-ink-muted sm:grid">
-              <span className="col-span-3">Field</span>
-              <span className="col-span-4">Usulan Awal Agen</span>
-              <span className="col-span-5 text-accent">
-                Keputusan Akhir Pemilik
+            {/* Clean side-by-side comparison cards (pulses subtly while reasoning checks/holds fraud) */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div
+                className={`space-y-1.5 rounded-[16px] border p-4 transition-all duration-300 ${
+                  isFraudHoldFocused
+                    ? 'border-accent/50 bg-surface shadow-[0_6px_18px_rgba(3,105,161,0.08)]'
+                    : 'border-hairline bg-canvas'
+                }`}
+              >
+                <span className="block text-[11px] font-semibold text-ink-muted">
+                  Klaim Foto Struk · {fraud.claimed_reference_code}
+                </span>
+                <p className="text-sm font-bold text-ink">
+                  {cleanDisplayName(fraud.sender_display_name)}{' '}
+                  <span className="font-normal text-ink-muted tabular-nums">
+                    ({fraud.sender_phone_masked})
+                  </span>
+                </p>
+                <p className="font-sans text-xl font-bold tracking-[-0.02em] text-ink tabular-nums">
+                  {formatIdr(fraud.claimed_amount_idr)}
+                </p>
+              </div>
+
+              <div
+                className={`space-y-1.5 rounded-[16px] border p-4 transition-all duration-300 ${
+                  isFraudHoldFocused
+                    ? 'border-risk bg-risk-bg ring-2 ring-risk/20 shadow-[0_6px_18px_rgba(150,56,62,0.12)]'
+                    : 'border-risk-border bg-risk-bg/70'
+                }`}
+              >
+                <span className="block text-[11px] font-semibold text-risk">
+                  Catatan Mutasi Rekening
+                </span>
+                <p className="font-sans text-xl font-bold tracking-[-0.02em] text-risk tabular-nums">
+                  Rp 0 ditemukan
+                </p>
+                <p className="text-xs leading-relaxed text-ink-muted">
+                  {fraud.discrepancy_evidence}
+                </p>
+              </div>
+            </div>
+
+            {/* prompt-kit Reasoning: auto-opens while streaming, smoothly collapses on completion */}
+            <div
+              ref={reasoningSectionRef}
+              className="space-y-3 rounded-[16px] border border-hairline bg-canvas/65 p-4"
+            >
+              <Reasoning isStreaming={isStreamingReasoning}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <ReasoningTrigger>
+                    {isStreamingReasoning
+                      ? 'Agen sedang menalar mutasi & kuota...'
+                      : `Lihat penalaran agen (${data.sample_trace.length} langkah)`}
+                  </ReasoningTrigger>
+
+                  <button
+                    type="button"
+                    onClick={handleReplayReasoning}
+                    className="t-press inline-flex min-h-8 items-center gap-1.5 rounded-full border border-hairline bg-surface px-3 text-[11px] font-semibold text-ink hover:border-ink"
+                  >
+                    <RotateCcw
+                      className={`size-3 shrink-0 ${isStreamingReasoning ? 'animate-spin' : ''}`}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {isStreamingReasoning ? 'Menalar...' : 'Putar Ulang'}
+                    </span>
+                  </button>
+                </div>
+
+                <ReasoningContent markdown>
+                  {displayedReasoning}
+                </ReasoningContent>
+              </Reasoning>
+
+              {/* Crisp outcome summary beneath Reasoning (visible once streaming completes) */}
+              {hasStreamedOnce && !isStreamingReasoning && (
+                <p className="t-panel-swap border-t border-hairline pt-3 text-xs sm:text-[13px] leading-relaxed text-ink">
+                  <strong className="font-semibold text-safe">
+                    Kesimpulan agen:
+                  </strong>{' '}
+                  {quotaAllocated} box dari 3 pembeli sah siap disetujui (sisa{' '}
+                  {quotaRemaining} box), sementara {data.metrics.held_orders}{' '}
+                  klaim {formatIdr(fraud.claimed_amount_idr)} ditahan 1-per-1
+                  tanpa memotong stok dapur.
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Right 5 cols: Re-plan (synced live with reasoning stream), Audit Keputusan Pemilik & Metrik Ringkas */}
+          <div
+            className="t-stagger-item flex flex-col justify-between space-y-5 rounded-[20px] border border-hairline bg-surface p-5 sm:rounded-[22px] sm:p-6 lg:col-span-5"
+            style={{ '--stagger-i': 2 } as React.CSSProperties}
+          >
+            <div className="space-y-5">
+              <header className="border-b border-hairline pb-4">
+                <h2 className="text-base font-bold tracking-[-0.015em] text-ink">
+                  Audit Keputusan Pemilik
+                </h2>
+                <p className="mt-0.5 text-xs font-medium text-ink-muted">
+                  Usulan agen tetap dikoreksi pemilik sebelum kunci stok
+                </p>
+              </header>
+
+              {/* Calm adaptive re-plan box — illuminates cleanly when reasoning streams step 3 */}
+              <div
+                className={`space-y-1.5 rounded-[16px] border p-4 transition-all duration-300 ${
+                  isReplanFocused
+                    ? 'border-accent bg-accent-soft/65 ring-2 ring-accent/20 shadow-[0_8px_22px_rgba(3,105,161,0.12)]'
+                    : 'border-accent/25 bg-accent-soft/35'
+                }`}
+              >
+                <p className="text-xs font-bold text-accent">
+                  Adaptasi Rencana (Re-plan)
+                </p>
+                <p className="text-xs leading-relaxed text-ink">
+                  {data.replan_highlight}
+                </p>
+              </div>
+
+              {/* Quiet HITL diff list (no nested card soup) */}
+              <div className="divide-y divide-hairline">
+                {payloadKeys.map((key) => {
+                  const before = formatPayloadValue(
+                    key,
+                    audit.agent_original_payload[key],
+                  )
+                  const after = formatPayloadValue(
+                    key,
+                    audit.human_final_payload[key],
+                  )
+                  const fieldLabel = PAYLOAD_FIELD_LABELS[key] ?? key
+
+                  return (
+                    <div
+                      key={key}
+                      className="space-y-1 py-3 first:pt-0 last:pb-0"
+                    >
+                      <p className="text-xs font-semibold text-ink-muted">
+                        {fieldLabel}
+                      </p>
+                      <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                        <span className="text-ink-muted line-through decoration-ink/30">
+                          {before}
+                        </span>
+                        <span className="font-bold text-ink">{after}</span>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Clean 2-col metric strip at bottom (matches DashboardPage money strip) */}
+            <dl className="grid grid-cols-2 divide-x divide-hairline overflow-hidden rounded-[14px] border border-hairline bg-canvas tabular-nums">
+              <div className="p-3.5">
+                <dt className="text-[11px] font-semibold text-ink-muted">
+                  Langkah Agen
+                </dt>
+                <dd className="mt-0.5 text-base font-bold text-ink">
+                  {data.metrics.steps_taken} / {data.metrics.max_steps}
+                </dd>
+              </div>
+              <div className="p-3.5">
+                <dt className="text-[11px] font-semibold text-ink-muted">
+                  Total Token
+                </dt>
+                <dd className="mt-0.5 text-base font-bold text-ink">
+                  <CountUpNumber value={data.metrics.total_tokens} />
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+
+        {/* 3. Collapsible Technical Details for Judges (exact DashboardPage.tsx accordion pattern) */}
+        <section
+          aria-labelledby="preview-tech-heading"
+          className="t-stagger-item overflow-hidden rounded-[14px] border border-hairline bg-surface"
+          style={{ '--stagger-i': 3 } as React.CSSProperties}
+        >
+          <button
+            type="button"
+            id="preview-tech-heading"
+            aria-expanded={techDrawerOpen}
+            aria-controls="preview-tech-content"
+            onClick={() => setTechDrawerOpen((prev) => !prev)}
+            className="flex min-h-14 w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-subtle/60"
+          >
+            <div className="space-y-0.5">
+              <span className="block text-sm font-semibold text-ink sm:text-base">
+                Detail Teknis (untuk Juri)
+              </span>
+              <span className="block text-xs text-ink-muted tabular-nums">
+                Sumber: {liveData ? 'Live API' : 'Cuplikan Lokal'} · Langkah:{' '}
+                {data.metrics.steps_taken} / {data.metrics.max_steps} · Token:{' '}
+                {data.metrics.total_tokens.toLocaleString('id-ID')}
               </span>
             </div>
+            <ChevronDown
+              className={`size-5 shrink-0 text-ink-muted transition-transform duration-200 ${
+                techDrawerOpen ? 'rotate-180' : ''
+              }`}
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+          </button>
 
-            {payloadKeys.map((key) => {
-              const before = formatPayloadValue(
-                key,
-                audit.agent_original_payload[key],
-              )
-              const after = formatPayloadValue(
-                key,
-                audit.human_final_payload[key],
-              )
-              const fieldLabel = PAYLOAD_FIELD_LABELS[key] ?? key
-
-              return (
-                <div
-                  key={key}
-                  className="grid grid-cols-1 gap-1.5 px-5 py-3.5 text-xs sm:grid-cols-12 sm:items-center sm:gap-4 sm:text-[13px]"
-                >
-                  <span className="font-semibold text-ink sm:col-span-3">
-                    {fieldLabel}
-                  </span>
-                  <span className="text-ink-muted line-through decoration-ink/30 sm:col-span-4">
-                    <span className="mr-1.5 font-normal no-underline sm:hidden">
-                      Usulan:
-                    </span>
-                    {before}
-                  </span>
-                  <span className="font-semibold text-ink sm:col-span-5">
-                    <span className="mr-1.5 font-normal text-accent sm:hidden">
-                      Akhir:
-                    </span>
-                    {after}
-                  </span>
-                </div>
-              )
-            })}
-          </div>
-
-          <details className="group border-t border-hairline bg-canvas/70">
-            <summary className="flex min-h-11 list-none items-center justify-between gap-2 px-5 py-2.5 text-xs font-semibold text-ink-muted hover:text-ink [&::-webkit-details-marker]:hidden">
-              <span>Lihat payload JSON mentah</span>
-              <ChevronDown
-                className="size-4 shrink-0 transition-transform duration-200 group-open:rotate-180"
-                strokeWidth={2}
-                aria-hidden="true"
-              />
-            </summary>
-            <div className="grid grid-cols-1 gap-3 border-t border-hairline p-4 text-[11px] sm:grid-cols-2 sm:p-5">
-              <div>
-                <span className="mb-1.5 block font-semibold text-ink-muted">
+          {techDrawerOpen && (
+            <div
+              id="preview-tech-content"
+              className="t-collapse-in grid grid-cols-1 gap-4 border-t border-hairline bg-canvas p-4 sm:grid-cols-2 sm:p-5 text-xs"
+            >
+              <div className="space-y-1.5">
+                <span className="block font-semibold text-ink-muted">
                   agent_original_payload
                 </span>
-                <pre className="whitespace-pre-wrap break-words rounded-[12px] border border-hairline bg-surface p-3 font-mono text-ink">
+                <pre className="whitespace-pre-wrap break-words rounded-[12px] border border-hairline bg-surface p-3.5 font-mono text-[11px] text-ink">
                   {JSON.stringify(audit.agent_original_payload, null, 2)}
                 </pre>
               </div>
-              <div>
-                <span className="mb-1.5 block font-semibold text-accent">
+              <div className="space-y-1.5">
+                <span className="block font-semibold text-accent">
                   human_final_payload
                 </span>
-                <pre className="whitespace-pre-wrap break-words rounded-[12px] border border-accent/25 bg-surface p-3 font-mono text-ink">
+                <pre className="whitespace-pre-wrap break-words rounded-[12px] border border-accent/25 bg-surface p-3.5 font-mono text-[11px] text-ink">
                   {JSON.stringify(audit.human_final_payload, null, 2)}
                 </pre>
               </div>
             </div>
-          </details>
+          )}
         </section>
       </main>
     </div>
