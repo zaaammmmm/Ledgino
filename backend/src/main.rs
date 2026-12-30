@@ -7,6 +7,7 @@ mod demo;
 mod error;
 mod outbox;
 mod pdf;
+mod profile;
 mod rate_limit;
 mod webhooks;
 mod workspace;
@@ -77,7 +78,7 @@ fn build_cors(allowed_origins: &[String]) -> CorsLayer {
         .collect();
 
     let layer = CorsLayer::new()
-        .allow_methods([Method::GET, Method::POST, Method::OPTIONS])
+        .allow_methods([Method::GET, Method::POST, Method::PUT, Method::OPTIONS])
         .allow_headers(Any);
 
     if origins.is_empty() {
@@ -93,10 +94,16 @@ fn build_router(state: AppState) -> Router {
     Router::new()
         .route("/api/health", get(health))
         .route("/api/auth/login", post(auth::login))
+        .route("/api/auth/register", post(auth::register))
         .route("/api/auth/session", get(auth::session))
         .route("/api/auth/logout", post(auth::logout))
+        .route(
+            "/api/profile",
+            get(profile::get_profile).put(profile::update_profile),
+        )
         .route("/api/preview/showcase", get(workspace::preview_showcase))
         .route("/api/workspace/state", get(workspace::get_state))
+        .route("/api/stocks", post(workspace::create_stock))
         .route("/api/chats/{id}/receipt", get(workspace::get_chat_receipt))
         .route("/api/demo/reset", post(demo::reset))
         .route("/api/webhooks/incoming", post(webhooks::incoming))

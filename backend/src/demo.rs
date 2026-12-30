@@ -137,8 +137,8 @@ async fn seed_scenario_a(
 ) -> Result<(usize, usize, usize), AppError> {
     // 18 box total, 4 chats totaling 25 box (3 valid = 17 box, 1 unverified receipt = 8 box).
     sqlx::query(
-        "INSERT INTO kitchen_stocks (sku_code, menu_name, po_slot, unit_price_idr, quota_total, quota_allocated)
-         VALUES ($1, $2, $3, $4, $5, 0)",
+        "INSERT INTO kitchen_stocks (sku_code, menu_name, category, po_slot, unit_price_idr, quota_total, quota_allocated)
+         VALUES ($1, $2, 'Makanan Berat', $3, $4, $5, 0)",
     )
     .persistent(false)
     .bind("NKA-01")
@@ -295,8 +295,8 @@ async fn seed_scenario_b(
     // MINGGU_PAGI has 15 box, MINGGU_SORE has 12 box fallback; 3 valid chats total 20 box.
     for (slot, total) in [("MINGGU_PAGI", 15_i32), ("MINGGU_SORE", 12_i32)] {
         sqlx::query(
-            "INSERT INTO kitchen_stocks (sku_code, menu_name, po_slot, unit_price_idr, quota_total, quota_allocated)
-             VALUES ('DMT-01', 'Dimsum Mentai', $1, 35000, $2, 0)",
+            "INSERT INTO kitchen_stocks (sku_code, menu_name, category, po_slot, unit_price_idr, quota_total, quota_allocated)
+             VALUES ('DMT-01', 'Dimsum Mentai', 'Camilan & Dimsum', $1, 35000, $2, 0)",
         )
         .persistent(false)
         .bind(slot)
@@ -367,8 +367,8 @@ async fn seed_scenario_c(
 ) -> Result<(usize, usize, usize), AppError> {
     // Replay receipt: 2 different senders upload the exact same receipt image & reference REF-RPL-001.
     sqlx::query(
-        "INSERT INTO kitchen_stocks (sku_code, menu_name, po_slot, unit_price_idr, quota_total, quota_allocated)
-         VALUES ('NKA-01', 'Nasi Kebuli Ayam', 'SABTU_PAGI', 45000, 18, 0)",
+        "INSERT INTO kitchen_stocks (sku_code, menu_name, category, po_slot, unit_price_idr, quota_total, quota_allocated)
+         VALUES ('NKA-01', 'Nasi Kebuli Ayam', 'Makanan Berat', 'SABTU_PAGI', 45000, 18, 0)",
     )
     .persistent(false)
     .execute(&mut **tx)

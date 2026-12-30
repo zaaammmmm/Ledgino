@@ -492,6 +492,7 @@ pub async fn batch_medium(
                     "channel": chat.source_channel,
                     "to_masked": mask_phone(&chat.sender_phone),
                     "recipient_name": chat.sender_display_name,
+                    "body": final_reply,
                     "message_body": final_reply,
                 });
 
@@ -679,6 +680,7 @@ pub async fn decide_high(
                 "channel": chat.source_channel,
                 "to_masked": mask_phone(&chat.sender_phone),
                 "recipient_name": chat.sender_display_name,
+                "body": final_reply,
                 "message_body": final_reply,
             });
 

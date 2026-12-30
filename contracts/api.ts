@@ -1,5 +1,5 @@
-// Shared API contract for Ledgino (17 endpoints).
-// Source of truth: plan/PRD.md (Chapters 4-9). Locked on 25 Dec 2026 [M1].
+// Shared API contract for Ledgino (21 endpoints).
+// Source of truth: plan/PRD.md (Chapters 4-9). Updated to align with FE extensions.
 
 export type UUID = string;
 export type IsoTimestamp = string;
@@ -87,6 +87,13 @@ export interface LoginRequest {
   password: string;
 }
 
+// === 2b. POST /api/auth/register ===
+export interface RegisterRequest {
+  full_name: string;
+  email: string;
+  password: string;
+}
+
 export interface DemoOwnerProfile {
   email: string;
   display_name: string;
@@ -111,17 +118,39 @@ export interface LogoutResponse {
   logged_out: true;
 }
 
+// === 4b. GET & PUT /api/profile ===
+export interface UmkmProfile {
+  business_name: string;
+  category: string;
+  whatsapp_number: string;
+  ewallet_provider: string;
+  ewallet_number: string;
+}
+
+export type UpdateProfileRequest = UmkmProfile;
+
 // === Domain Entities ===
 export interface KitchenStock {
   id: UUID;
   sku_code: string;
   menu_name: string;
+  category: string;
   po_slot: string;
   unit_price_idr: number;
   quota_total: number;
   quota_allocated: number;
   quota_remaining: number;
   updated_at: IsoTimestamp;
+}
+
+// === 6b. POST /api/stocks ===
+export interface CreateStockRequest {
+  sku_code: string;
+  menu_name: string;
+  category?: string;
+  po_slot: string;
+  unit_price_idr: number;
+  quota_total: number;
 }
 
 export interface BankMutation {

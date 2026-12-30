@@ -1,7 +1,8 @@
 use axum::extract::{Path, State};
+use axum::http::StatusCode;
 use axum::Json;
 use chrono::{DateTime, Utc};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sqlx::FromRow;
 use std::collections::HashMap;
@@ -16,6 +17,7 @@ pub struct KitchenStockDto {
     pub id: Uuid,
     pub sku_code: String,
     pub menu_name: String,
+    pub category: String,
     pub po_slot: String,
     pub unit_price_idr: i64,
     pub quota_total: i32,
@@ -24,11 +26,22 @@ pub struct KitchenStockDto {
     pub updated_at: DateTime<Utc>,
 }
 
+#[derive(Deserialize)]
+pub struct CreateStockRequest {
+    pub sku_code: String,
+    pub menu_name: String,
+    pub category: Option<String>,
+    pub po_slot: String,
+    pub unit_price_idr: i64,
+    pub quota_total: i32,
+}
+
 #[derive(FromRow)]
 struct StockRow {
     id: Uuid,
     sku_code: String,
     menu_name: String,
+    category: String,
     po_slot: String,
     unit_price_idr: i64,
     quota_total: i32,
@@ -245,7 +258,7 @@ pub async fn get_state(
     })?;
 
     let stock_rows: Vec<StockRow> = sqlx::query_as(
-        "SELECT id, sku_code, menu_name, po_slot, unit_price_idr, quota_total, quota_allocated, updated_at
+        "SELECT id, sku_code, menu_name, category, po_slot, unit_price_idr, quota_total, quota_allocated, updated_at
          FROM kitchen_stocks
          ORDER BY po_slot ASC, sku_code ASC",
     )
@@ -263,6 +276,7 @@ pub async fn get_state(
             id: s.id,
             sku_code: s.sku_code,
             menu_name: s.menu_name,
+            category: s.category,
             po_slot: s.po_slot,
             unit_price_idr: s.unit_price_idr,
             quota_total: s.quota_total,
@@ -449,6 +463,89 @@ fn build_kitchen_tickets(
             }
         })
         .collect()
+}
+
+/// POST /api/stocks
+pub async fn create_stock(
+    _session: AuthSession,
+    State(state): State<AppState>,
+    Json(req): Json<CreateStockRequest>,
+) -> Result<(StatusCode, Json<KitchenStockDto>), AppError> {
+    let sku_code = req.sku_code.trim();
+    if sku_code.is_empty() || sku_code.len() > 40 {
+        return Err(AppError::validation(
+            "sku_code wajib diisi (maks 40 karakter).",
+        ));
+    }
+    let menu_name = req.menu_name.trim();
+    if menu_name.is_empty() || menu_name.len() > 120 {
+        return Err(AppError::validation(
+            "menu_name wajib diisi (maks 120 karakter).",
+        ));
+    }
+    let po_slot = req.po_slot.trim();
+    if po_slot.is_empty() || po_slot.len() > 60 {
+        return Err(AppError::validation(
+            "po_slot wajib diisi (maks 60 karakter).",
+        ));
+    }
+    let category = req
+        .category
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("Produk Utama");
+    if category.len() > 80 {
+        return Err(AppError::validation("category maksimal 80 karakter."));
+    }
+    if req.unit_price_idr <= 0 {
+        return Err(AppError::validation("unit_price_idr wajib lebih dari 0."));
+    }
+    if req.quota_total <= 0 {
+        return Err(AppError::validation("quota_total wajib lebih dari 0."));
+    }
+
+    let insert_res: Result<StockRow, sqlx::Error> = sqlx::query_as(
+        "INSERT INTO kitchen_stocks (sku_code, menu_name, category, po_slot, unit_price_idr, quota_total, quota_allocated)
+         VALUES ($1, $2, $3, $4, $5, $6, 0)
+         RETURNING id, sku_code, menu_name, category, po_slot, unit_price_idr, quota_total, quota_allocated, updated_at",
+    )
+    .persistent(false)
+    .bind(sku_code)
+    .bind(menu_name)
+    .bind(category)
+    .bind(po_slot)
+    .bind(req.unit_price_idr)
+    .bind(req.quota_total)
+    .fetch_one(&state.db)
+    .await;
+
+    match insert_res {
+        Ok(s) => Ok((
+            StatusCode::CREATED,
+            Json(KitchenStockDto {
+                id: s.id,
+                sku_code: s.sku_code,
+                menu_name: s.menu_name,
+                category: s.category,
+                po_slot: s.po_slot,
+                unit_price_idr: s.unit_price_idr,
+                quota_total: s.quota_total,
+                quota_allocated: s.quota_allocated,
+                quota_remaining: (s.quota_total - s.quota_allocated).max(0),
+                updated_at: s.updated_at,
+            }),
+        )),
+        Err(sqlx::Error::Database(db_err)) if db_err.code().as_deref() == Some("23505") => {
+            Err(AppError::conflict(
+                "Stok dengan sku_code dan po_slot tersebut sudah terdaftar.",
+            ))
+        }
+        Err(err) => {
+            tracing::error!(error = %err, "failed to insert kitchen_stocks");
+            Err(AppError::internal("gagal menambahkan stok baru"))
+        }
+    }
 }
 
 pub async fn get_chat_receipt(
