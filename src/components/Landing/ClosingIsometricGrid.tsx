@@ -127,19 +127,26 @@ export function ClosingIsometricGrid({
   return (
     <div ref={wrapRef} className="relative w-full select-none">
       <svg
-        viewBox="20 18 520 322"
-        className="mx-auto block h-auto w-full max-w-[520px] lg:max-w-none"
+        viewBox="-6 14 572 368"
+        className="mx-auto block h-auto w-full max-w-[560px] lg:max-w-none"
         role="group"
         aria-label="Grid isometrik interaktif 16 skenario buku kas demo Ledgino"
       >
         <defs>
-          <filter id="cta-tray-shadow" x="-14%" y="-12%" width="128%" height="134%">
+          <filter
+            id="cta-tray-shadow"
+            filterUnits="userSpaceOnUse"
+            x="-6"
+            y="14"
+            width="572"
+            height="368"
+          >
             <feDropShadow
               dx="0"
-              dy="12"
-              stdDeviation="10"
+              dy="14"
+              stdDeviation="11"
               floodColor="#0b1220"
-              floodOpacity="0.22"
+              floodOpacity="0.24"
             />
           </filter>
         </defs>
