@@ -60,6 +60,15 @@ export interface WorkspaceStateResponse {
   audit_logs: ExecutedOrderAudit[]
 }
 
+export interface CreateStockRequest {
+  sku_code: string
+  menu_name: string
+  category?: string
+  po_slot: string
+  unit_price_idr: number
+  quota_total: number
+}
+
 export interface ChatReceiptResponse {
   chat_id: UUID
   receipt_image_data: string

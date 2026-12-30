@@ -3,14 +3,18 @@ import type { FormEvent } from 'react'
 import { LogOut, Store } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useWorkspace } from '@/hooks/useWorkspace'
-import { clearToken } from '@/lib/auth'
+import { clearToken, isAuthenticated } from '@/lib/auth'
+import { ApiError, apiFetch } from '@/lib/http'
 import {
   DEFAULT_UMKM_PROFILE,
+  fetchUmkmProfileFromApi,
   loadUmkmProfile,
   saveUmkmProfile,
+  syncUmkmProfileToApi,
   UMKM_PROFILE_UPDATED_EVENT,
   type UmkmSetupProfile,
 } from '@/lib/umkmProfile'
+import type { LogoutResponse } from '@/types/api'
 import { ProfileDetailsCard } from './ProfileDetailsCard'
 import { ProfileIdentityCard } from './ProfileIdentityCard'
 
@@ -24,6 +28,7 @@ export function ProfilePage() {
   const [draft, setDraft] = useState<UmkmSetupProfile>(savedProfile)
   const [isEditing, setIsEditing] = useState(false)
   const [savedNotice, setSavedNotice] = useState<string | null>(null)
+  const [errorNotice, setErrorNotice] = useState<string | null>(null)
 
   useEffect(() => {
     document.title = 'Profil Usaha | Ledgino'
@@ -40,6 +45,9 @@ export function ProfilePage() {
       setDraft(next)
     }
     window.addEventListener(UMKM_PROFILE_UPDATED_EVENT, onUpdated)
+    if (isAuthenticated()) {
+      void fetchUmkmProfileFromApi()
+    }
     return () => {
       window.removeEventListener(UMKM_PROFILE_UPDATED_EVENT, onUpdated)
     }
@@ -59,11 +67,13 @@ export function ProfilePage() {
   function startEditing() {
     setDraft(savedProfile)
     setSavedNotice(null)
+    setErrorNotice(null)
     setIsEditing(true)
   }
 
   function cancelEditing() {
     setDraft(savedProfile)
+    setErrorNotice(null)
     setIsEditing(false)
   }
 
@@ -71,8 +81,9 @@ export function ProfilePage() {
     setDraft((prev) => ({ ...prev, ...patch }))
   }
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    setErrorNotice(null)
     const nextProfile: UmkmSetupProfile = {
       businessName:
         draft.businessName.trim() || DEFAULT_UMKM_PROFILE.businessName,
@@ -81,14 +92,32 @@ export function ProfilePage() {
       ewalletProvider: draft.ewalletProvider,
       ewalletNumber: draft.ewalletNumber.trim(),
     }
-    saveUmkmProfile(nextProfile)
-    setSavedProfile(nextProfile)
-    setDraft(nextProfile)
-    setIsEditing(false)
-    setSavedNotice('Profil usaha dan mutasi e-wallet berhasil diperbarui.')
+
+    try {
+      const synced = await syncUmkmProfileToApi(nextProfile)
+      setSavedProfile(synced)
+      setDraft(synced)
+      setIsEditing(false)
+      setSavedNotice('Profil usaha dan mutasi e-wallet berhasil disimpan ke server.')
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 400) {
+        setErrorNotice(err.message)
+        return
+      }
+      saveUmkmProfile(nextProfile)
+      setSavedProfile(nextProfile)
+      setDraft(nextProfile)
+      setIsEditing(false)
+      setSavedNotice('Profil usaha disimpan lokal (server tidak terjangkau).')
+    }
   }
 
-  function handleLogout() {
+  async function handleLogout() {
+    if (isAuthenticated()) {
+      await apiFetch<LogoutResponse>('/api/auth/logout', {
+        method: 'POST',
+      }).catch(() => undefined)
+    }
     clearToken()
     navigate('/login', { replace: true })
   }
@@ -125,7 +154,7 @@ export function ProfilePage() {
 
           <button
             type="button"
-            onClick={handleLogout}
+            onClick={() => void handleLogout()}
             className="t-press inline-flex min-h-12 flex-1 sm:flex-none items-center justify-center gap-2 rounded-full border border-hairline bg-surface px-5 text-xs sm:text-sm font-semibold text-ink hover:border-risk-border hover:bg-risk-bg hover:text-risk whitespace-nowrap"
           >
             <LogOut className="size-4 shrink-0" strokeWidth={1.9} aria-hidden="true" />
@@ -133,6 +162,15 @@ export function ProfilePage() {
           </button>
         </div>
       </header>
+
+      {errorNotice && (
+        <div
+          role="alert"
+          className="rounded-[16px] border border-risk-border bg-risk-bg px-4 py-3 text-xs sm:text-sm font-semibold text-risk"
+        >
+          {errorNotice}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-4 lg:gap-6 lg:grid-cols-12 lg:items-start">
         <ProfileIdentityCard

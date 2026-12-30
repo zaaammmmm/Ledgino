@@ -2,8 +2,10 @@ import { useState } from 'react'
 import type { FormEvent, RefObject } from 'react'
 import { ArrowRight, Mail, User } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { markAccountCreated, setToken } from '@/lib/auth'
+import { isAuthGuardBypassed, markAccountCreated, setToken } from '@/lib/auth'
+import { ApiError, apiFetch } from '@/lib/http'
 import { markOnboardingPending } from '@/lib/umkmProfile'
+import type { LoginResponse, RegisterRequest } from '@/types/api'
 import { BrandMark } from '@/components/BrandMark'
 import { PasswordInputField } from './PasswordInputField'
 import { PasswordStrengthMeter } from './PasswordStrengthMeter'
@@ -36,7 +38,7 @@ export function RegisterForm({
   const isConfirmMatch =
     confirmPassword.length > 0 && confirmPassword === password
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (isSubmitting) return
 
@@ -61,12 +63,41 @@ export function RegisterForm({
       return
     }
 
-    // Local signup until backend POST /api/auth/register exists; routes to dedicated 4-step onboarding page
-    markAccountCreated()
-    markOnboardingPending()
-    setToken('local-owner-session')
-    setIsSubmitting(false)
-    navigate('/onboarding', { replace: true })
+    const payload: RegisterRequest = {
+      full_name: fullName.trim(),
+      email: email.trim(),
+      password,
+    }
+
+    try {
+      const data = await apiFetch<LoginResponse>('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      })
+      markAccountCreated()
+      markOnboardingPending()
+      setToken(data.token, data.expires_at)
+      navigate('/onboarding', { replace: true })
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 400 || err.status === 409 || err.status === 429)) {
+        onError(err.message)
+      } else if (isAuthGuardBypassed()) {
+        markAccountCreated()
+        markOnboardingPending()
+        setToken('local-owner-session')
+        navigate('/onboarding', { replace: true })
+        return
+      } else {
+        onError(
+          err instanceof Error
+            ? `Gagal mendaftarkan akun: ${err.message}`
+            : 'Terjadi kesalahan saat mendaftar. Coba beberapa saat lagi.',
+        )
+      }
+      queueMicrotask(() => errorRef.current?.focus())
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -75,7 +106,7 @@ export function RegisterForm({
         <div className="pb-1 lg:hidden">
           <Link
             to="/"
-            aria-label="Ledgino — Beranda"
+            aria-label="Ledgino, Beranda"
             className="inline-flex items-center no-underline"
           >
             <BrandMark tone="light" size="sm" />

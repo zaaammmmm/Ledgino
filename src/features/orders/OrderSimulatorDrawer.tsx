@@ -1,12 +1,7 @@
+import { useEffect } from 'react'
 import type { CSSProperties } from 'react'
-import { Send, X } from 'lucide-react'
-import {
-  BUSINESS_CATEGORIES,
-  getInitials,
-  PAYMENT_CHANNELS,
-  type BusinessCategoryOption,
-  type PaymentChannelOption,
-} from '@/lib/orders/orderFilters'
+import { ImagePlus, Send, Trash2, X } from 'lucide-react'
+import { getInitials } from '@/lib/orders/orderFilters'
 import { useOrderSimulator } from '@/hooks/orders/useOrderSimulator'
 
 interface OrderSimulatorDrawerProps {
@@ -24,6 +19,15 @@ export function OrderSimulatorDrawer({
 }: OrderSimulatorDrawerProps) {
   const sim = useOrderSimulator({ isMockMode, onSuccessRefresh })
 
+  useEffect(() => {
+    if (!isOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isOpen, onClose])
+
   if (!isOpen) return null
 
   return (
@@ -33,7 +37,7 @@ export function OrderSimulatorDrawer({
     >
       <section
         data-surface="dark"
-        aria-label="Form Simulator Pesan Uji"
+        aria-label="Form Simulator Pesan Uji Pembeli"
         onClick={(e) => e.stopPropagation()}
         style={{ '--t-origin': 'top right' } as CSSProperties}
         className="t-modal-surface lg:t-collapse-in w-full max-h-[86dvh] overflow-y-auto lg:max-h-none lg:overflow-visible rounded-[22px] bg-night p-5 sm:p-7 text-on-night space-y-5 lg:space-y-6 shadow-[0_24px_60px_rgba(15,23,42,0.4)] lg:shadow-none"
@@ -42,10 +46,10 @@ export function OrderSimulatorDrawer({
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-0.5">
               <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-focus-dark">
-                Simulator Inbox Web
+                Simulator WhatsApp Web
               </p>
               <h2 className="text-base sm:text-xl font-bold tracking-[-0.02em] text-white">
-                Kirim Pesan Uji Pelanggan
+                Kirim Pesan Pesanan Pembeli
               </h2>
             </div>
             <button
@@ -65,16 +69,16 @@ export function OrderSimulatorDrawer({
             <button
               type="button"
               onClick={() => sim.applySimulatorPreset('VALID')}
-              className="t-press min-h-10 rounded-full border border-white/20 bg-white/8 px-3.5 text-xs font-semibold text-white hover:bg-white/16"
+              className="t-press min-h-11 rounded-full border border-white/20 bg-white/8 px-3.5 text-xs font-semibold text-white hover:bg-white/16"
             >
-              Contoh GoPay
+              Contoh Pesanan Sah
             </button>
             <button
               type="button"
               onClick={() => sim.applySimulatorPreset('MISMATCH')}
-              className="t-press min-h-10 rounded-full border border-white/20 bg-white/8 px-3.5 text-xs font-semibold text-white hover:bg-white/16"
+              className="t-press min-h-11 rounded-full border border-white/20 bg-white/8 px-3.5 text-xs font-semibold text-white hover:bg-white/16"
             >
-              Contoh ShopeePay
+              Contoh Struk Selisih
             </button>
           </div>
         </div>
@@ -100,161 +104,177 @@ export function OrderSimulatorDrawer({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <label
-                  htmlFor="sim-business-name"
+                  htmlFor="sim-sender-name"
                   className="block text-xs font-semibold text-on-night-muted"
                 >
-                  Nama Usaha (UMKM) *
+                  Nama Pembeli *
                 </label>
                 <input
-                  id="sim-business-name"
+                  id="sim-sender-name"
                   type="text"
                   required
-                  value={sim.businessName}
-                  onChange={(e) => sim.setBusinessName(e.target.value)}
-                  placeholder="Contoh: Dapur Kebuli Ibu Sari"
+                  value={sim.senderDisplayName}
+                  onChange={(e) => sim.setSenderDisplayName(e.target.value)}
+                  placeholder="Contoh: Rina Kartika"
                   className="min-h-12 w-full rounded-[14px] border border-white/18 bg-white/6 px-4 text-sm text-white placeholder:text-on-night-muted/70 focus:border-focus-dark focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label
-                  htmlFor="sim-category"
+                  htmlFor="sim-sender-phone"
                   className="block text-xs font-semibold text-on-night-muted"
                 >
-                  Kategori Usaha *
-                </label>
-                <select
-                  id="sim-category"
-                  value={sim.businessCategory}
-                  onChange={(e) =>
-                    sim.setBusinessCategory(
-                      e.target.value as BusinessCategoryOption,
-                    )
-                  }
-                  className="min-h-12 w-full rounded-[14px] border border-white/18 bg-night-card px-4 text-sm font-medium text-white focus:border-focus-dark focus:outline-none"
-                >
-                  {BUSINESS_CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat} className="bg-night text-white">
-                      {cat}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="sim-phone"
-                  className="block text-xs font-semibold text-on-night-muted"
-                >
-                  No HP (WhatsApp) *
+                  No HP WhatsApp Pembeli *
                 </label>
                 <input
-                  id="sim-phone"
+                  id="sim-sender-phone"
                   type="tel"
                   required
                   value={sim.senderPhone}
                   onChange={(e) => sim.setSenderPhone(e.target.value)}
-                  placeholder="62812xxxx"
+                  placeholder="628120000xxxx"
                   className="min-h-12 w-full rounded-[14px] border border-white/18 bg-white/6 px-4 text-sm tabular-nums text-white placeholder:text-on-night-muted/70 focus:border-focus-dark focus:outline-none"
                 />
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="sim-payment-channel"
-                  className="block text-xs font-semibold text-on-night-muted"
-                >
-                  Mutasi E-Wallet *
-                </label>
-                <select
-                  id="sim-payment-channel"
-                  value={sim.paymentChannel}
-                  onChange={(e) =>
-                    sim.setPaymentChannel(e.target.value as PaymentChannelOption)
-                  }
-                  className="min-h-12 w-full rounded-[14px] border border-white/18 bg-night-card px-4 text-sm font-medium text-white focus:border-focus-dark focus:outline-none"
-                >
-                  {PAYMENT_CHANNELS.map((ch) => (
-                    <option
-                      key={ch.value}
-                      value={ch.value}
-                      className="bg-night text-white"
-                    >
-                      {ch.label}
-                    </option>
-                  ))}
-                </select>
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label
-                htmlFor="sim-ewallet-number"
-                className="block text-xs font-semibold text-focus-dark"
-              >
-                Nomor E-Wallet ({sim.selectedPaymentMeta.label}) *
-              </label>
-              <input
-                id="sim-ewallet-number"
-                type="tel"
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="sim-message-text"
+                  className="block text-xs font-semibold text-on-night-muted"
+                >
+                  Isi Chat Pesanan (Menu, Jumlah, Kloter, Nominal, Ref) *
+                </label>
+                <span className="font-mono text-[11px] text-on-night-muted tabular-nums">
+                  {sim.messageText.length}/{sim.maxMessageChars}
+                </span>
+              </div>
+              <textarea
+                id="sim-message-text"
+                rows={3}
                 required
-                value={sim.ewalletNumber}
-                onChange={(e) => sim.setEwalletNumber(e.target.value)}
-                placeholder="Contoh: 081234567890"
-                className="min-h-12 w-full rounded-[14px] border border-focus-dark/45 bg-white/8 px-4 text-sm tabular-nums text-white placeholder:text-on-night-muted/70 focus:border-focus-dark focus:outline-none"
+                maxLength={sim.maxMessageChars}
+                value={sim.messageText}
+                onChange={(e) => sim.setMessageText(e.target.value)}
+                placeholder="Contoh: Kak pesan Nasi Kebuli Ayam 6 box untuk PO Sabtu Pagi, transfer Rp270.000 ref REF-SBA-001."
+                className="w-full rounded-[14px] border border-white/18 bg-white/6 px-4 py-3 text-sm leading-relaxed text-white placeholder:text-on-night-muted/70 focus:border-focus-dark focus:outline-none"
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="sim-receipt-file"
+                className="block text-xs font-semibold text-on-night-muted"
+              >
+                Lampiran Foto Struk (Opsional, otomatis diperkecil maks 768px)
+              </label>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <label
+                  htmlFor="sim-receipt-file"
+                  className="t-press inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-white/22 bg-white/8 px-4 text-xs font-semibold text-white hover:bg-white/16"
+                >
+                  <ImagePlus
+                    className="size-4 shrink-0 text-focus-dark"
+                    strokeWidth={1.9}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {sim.isCompressingReceipt
+                      ? 'Mengompresi gambar...'
+                      : sim.receiptFileName
+                        ? 'Ganti Foto Struk'
+                        : 'Pilih Foto Struk'}
+                  </span>
+                </label>
+                <input
+                  id="sim-receipt-file"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(e) => void sim.handleReceiptFileChange(e)}
+                  className="sr-only"
+                />
+
+                {sim.receiptFileName && (
+                  <div className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/14 bg-white/6 pl-3.5 pr-2 text-xs text-white/90">
+                    <span className="max-w-[180px] truncate">
+                      {sim.receiptFileName}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={sim.clearReceipt}
+                      aria-label="Hapus lampiran foto struk"
+                      className="inline-flex size-8 items-center justify-center rounded-full text-red-200 hover:bg-red-500/20"
+                    >
+                      <Trash2 className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="pt-1">
               <button
                 type="submit"
-                disabled={sim.isSubmitting}
+                disabled={sim.isSubmitting || sim.isCompressingReceipt}
                 className="t-press inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-ink hover:bg-canvas disabled:opacity-60 whitespace-nowrap"
               >
                 <Send className="size-4" strokeWidth={1.8} aria-hidden="true" />
                 <span>
-                  {sim.isSubmitting ? 'Mengirim...' : 'Jalankan Simulasi'}
+                  {sim.isSubmitting ? 'Mengirim...' : 'Kirim ke Inbox Agen'}
                 </span>
               </button>
             </div>
           </form>
 
           <aside
-            aria-label="Pratinjau Simulasi UMKM"
+            aria-label="Pratinjau Pesan Pembeli"
             className="rounded-[18px] border border-white/14 bg-white/5 p-5 space-y-4 lg:col-span-5"
           >
             <div className="flex items-center justify-between gap-2 border-b border-white/12 pb-3">
               <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-focus-dark">
-                Pratinjau Data Simulasi
+                Pratinjau Chat Masuk
               </span>
               <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold text-white">
-                {sim.businessCategory}
+                WEB_SIMULATOR
               </span>
             </div>
 
             <div className="flex items-start gap-3">
               <span
                 aria-hidden="true"
-                className="flex size-12 shrink-0 items-center justify-center rounded-[12px] bg-white/14 text-xs font-bold text-white"
+                className="flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-white/14 text-xs font-bold text-white"
               >
-                {getInitials(sim.businessName || 'UMKM')}
+                {getInitials(sim.senderDisplayName || 'PB')}
               </span>
-              <div className="min-w-0 flex-1 space-y-1">
-                <p className="truncate text-sm font-bold text-white">
-                  {sim.businessName || 'Nama Usaha UMKM'}
-                </p>
-                <p className="text-xs text-on-night-muted tabular-nums">
-                  WA: {sim.senderPhone || '6281200001122'}
-                </p>
-                <div className="rounded-[12px] border border-white/12 bg-white/8 p-3 text-xs leading-relaxed text-white/90 space-y-1 tabular-nums">
-                  <p className="font-semibold text-focus-dark">
-                    E-Wallet · {sim.selectedPaymentMeta.label}
+              <div className="min-w-0 flex-1 space-y-2">
+                <div>
+                  <p className="truncate text-sm font-bold text-white">
+                    {sim.senderDisplayName || 'Nama Pembeli'}
                   </p>
-                  <p className="text-white">
-                    No. E-Wallet: {sim.ewalletNumber || 'Belum diisi'}
+                  <p className="text-xs text-on-night-muted tabular-nums">
+                    {sim.senderPhone || '628120000xxxx'}
                   </p>
+                </div>
+
+                <div className="rounded-[14px] rounded-tl-[4px] border border-white/12 bg-white/8 p-3.5 text-xs leading-relaxed text-white/95 space-y-2.5">
+                  <p className="whitespace-pre-wrap break-words">
+                    {sim.messageText || 'Tulis isi pesan pesanan pembeli...'}
+                  </p>
+                  {sim.receiptDataUrl ? (
+                    <img
+                      src={sim.receiptDataUrl}
+                      alt="Pratinjau foto struk transfer yang diunggah"
+                      width={320}
+                      height={180}
+                      className="max-h-36 w-auto rounded-[10px] border border-white/15 object-cover"
+                    />
+                  ) : (
+                    <p className="text-[11px] text-on-night-muted">
+                      Tanpa lampiran gambar struk.
+                    </p>
+                  )}
                 </div>
               </div>
             </div>

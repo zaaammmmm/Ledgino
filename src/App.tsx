@@ -6,6 +6,7 @@ import {
   Routes,
   useNavigate,
 } from 'react-router-dom'
+import { AppLaunchSplash } from '@/components/AppLaunchSplash'
 import { NotFoundPage } from '@/components/NotFoundPage'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { ApprovalsPage } from '@/features/approvals/ApprovalsPage'
@@ -59,6 +60,7 @@ function AppRoutes() {
 function App() {
   return (
     <BrowserRouter>
+      <AppLaunchSplash />
       <AppRoutes />
     </BrowserRouter>
   )

@@ -40,6 +40,12 @@ const FRIENDLY_OUTBOX: Record<
 }
 
 function extractMessageBody(payload: Record<string, unknown>): string {
+  if (payload.skipped === true) {
+    if (payload.reason === 'REJECTED_BY_HUMAN') {
+      return 'Ditolak pemilik, tidak ada pesan balasan yang dikirim ke pembeli.'
+    }
+    return 'Pengiriman balasan dilewati oleh sistem.'
+  }
   const candidates = ['body', 'text', 'message', 'draft_reply_message']
   for (const key of candidates) {
     if (typeof payload[key] === 'string' && payload[key]) {

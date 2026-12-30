@@ -1,73 +1,168 @@
 import { useState } from 'react'
-import type { FormEvent } from 'react'
+import type { ChangeEvent, FormEvent } from 'react'
 import { apiFetch } from '@/lib/http'
-import {
-  PAYMENT_CHANNELS,
-  type BusinessCategoryOption,
-  type PaymentChannelOption,
-} from '@/lib/orders/orderFilters'
 import type {
   IncomingWebhookResponse,
   NormalizedIncomingMessage,
 } from '@/types/api'
+
+const MAX_MESSAGE_CHARS = 1000
+const MAX_IMAGE_DIM = 768
+const MAX_COMPRESSED_BYTES = 250 * 1024
 
 interface UseOrderSimulatorOptions {
   isMockMode: boolean
   onSuccessRefresh: () => void
 }
 
+function estimateDataUrlBytes(dataUrl: string): number {
+  const commaIdx = dataUrl.indexOf(',')
+  const base64 = commaIdx === -1 ? dataUrl : dataUrl.slice(commaIdx + 1)
+  return Math.ceil((base64.length * 3) / 4)
+}
+
+async function compressReceiptToJpeg(file: File): Promise<string> {
+  const objectUrl = URL.createObjectURL(file)
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image()
+      el.onload = () => resolve(el)
+      el.onerror = () => reject(new Error('File gambar tidak bisa dibaca.'))
+      el.src = objectUrl
+    })
+
+    const maxSide = Math.max(img.naturalWidth, img.naturalHeight, 1)
+    const scale = maxSide > MAX_IMAGE_DIM ? MAX_IMAGE_DIM / maxSide : 1
+    const targetW = Math.max(1, Math.round(img.naturalWidth * scale))
+    const targetH = Math.max(1, Math.round(img.naturalHeight * scale))
+
+    const canvas = document.createElement('canvas')
+    canvas.width = targetW
+    canvas.height = targetH
+    const ctx = canvas.getContext('2d')
+    if (!ctx) {
+      throw new Error('Browser tidak mendukung kompresi gambar struk.')
+    }
+    ctx.fillStyle = '#FFFFFF'
+    ctx.fillRect(0, 0, targetW, targetH)
+    ctx.drawImage(img, 0, 0, targetW, targetH)
+
+    for (const quality of [0.82, 0.7, 0.56, 0.42]) {
+      const dataUrl = canvas.toDataURL('image/jpeg', quality)
+      if (estimateDataUrlBytes(dataUrl) <= MAX_COMPRESSED_BYTES) {
+        return dataUrl
+      }
+    }
+    throw new Error('Ukuran gambar struk melebihi batas 250 KB setelah dikompresi.')
+  } finally {
+    URL.revokeObjectURL(objectUrl)
+  }
+}
+
 export function useOrderSimulator({
   isMockMode,
   onSuccessRefresh,
 }: UseOrderSimulatorOptions) {
-  const [businessName, setBusinessName] = useState('Dapur Kebuli Ibu Sari')
-  const [businessCategory, setBusinessCategory] =
-    useState<BusinessCategoryOption>('F&B / Kuliner')
-  const [senderPhone, setSenderPhone] = useState('6281200001122')
-  const [paymentChannel, setPaymentChannel] =
-    useState<PaymentChannelOption>('EWALLET_GOPAY')
-  const [ewalletNumber, setEwalletNumber] = useState('081200001122')
+  const [senderDisplayName, setSenderDisplayName] = useState(
+    'Rina Kartika [DATA SINTETIS DEMO]',
+  )
+  const [senderPhone, setSenderPhone] = useState('6281200000101')
+  const [messageText, setMessageText] = useState(
+    'Kak pesan Nasi Kebuli Ayam 6 box untuk PO Sabtu Pagi ya, sudah transfer Rp270.000 (ref REF-SBA-001).',
+  )
+  const [receiptDataUrl, setReceiptDataUrl] = useState<string | null>(null)
+  const [receiptFileName, setReceiptFileName] = useState<string | null>(null)
+  const [isCompressingReceipt, setIsCompressingReceipt] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [formFeedback, setFormFeedback] = useState<{
     type: 'success' | 'error'
     text: string
   } | null>(null)
 
-  const selectedPaymentMeta =
-    PAYMENT_CHANNELS.find((p) => p.value === paymentChannel) ??
-    PAYMENT_CHANNELS[0]
-
   function applySimulatorPreset(kind: 'VALID' | 'MISMATCH') {
     setFormFeedback(null)
     if (kind === 'VALID') {
-      setBusinessName('Dapur Kebuli Ibu Sari')
-      setBusinessCategory('F&B / Kuliner')
-      setSenderPhone('6281200004455')
-      setPaymentChannel('EWALLET_GOPAY')
-      setEwalletNumber('081200004455')
+      setSenderDisplayName('Rina Kartika [DATA SINTETIS DEMO]')
+      setSenderPhone('6281200000101')
+      setMessageText(
+        'Kak pesan Nasi Kebuli Ayam 6 box untuk PO Sabtu Pagi ya, sudah transfer Rp270.000 (ref REF-SBA-001).',
+      )
     } else {
-      setBusinessName('Kue Basah Mbak Rina')
-      setBusinessCategory('F&B / Kuliner')
-      setSenderPhone('6285700009911')
-      setPaymentChannel('EWALLET_SHOPEEPAY')
-      setEwalletNumber('085700009911')
+      setSenderDisplayName('Hendra Wijaya [DATA SINTETIS DEMO]')
+      setSenderPhone('6281200000103')
+      setMessageText(
+        'Pesan cepat Nasi Kebuli Ayam 8 box PO Sabtu Pagi, ini struk transfer Rp360.000 ref REF-FAKE-999 tolong segera dimasak!',
+      )
     }
+  }
+
+  async function handleReceiptFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+
+    if (!file.type.startsWith('image/')) {
+      setFormFeedback({
+        type: 'error',
+        text: 'Format berkas harus berupa gambar (JPG, PNG, atau WebP).',
+      })
+      return
+    }
+
+    setIsCompressingReceipt(true)
+    setFormFeedback(null)
+    try {
+      const compressed = await compressReceiptToJpeg(file)
+      setReceiptDataUrl(compressed)
+      setReceiptFileName(file.name)
+    } catch (err) {
+      setFormFeedback({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Gagal memproses gambar struk.',
+      })
+    } finally {
+      setIsCompressingReceipt(false)
+    }
+  }
+
+  function clearReceipt() {
+    setReceiptDataUrl(null)
+    setReceiptFileName(null)
   }
 
   async function handleSubmitTestOrder(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (isSubmitting) return
+    if (isSubmitting || isCompressingReceipt) return
+
+    const cleanName = senderDisplayName.trim()
+    const cleanPhone = senderPhone.trim()
+    const cleanMessage = messageText.trim()
+
+    if (!cleanName || !cleanPhone || !cleanMessage) {
+      setFormFeedback({
+        type: 'error',
+        text: 'Nama pembeli, nomor WhatsApp, dan pesan pesanan wajib diisi.',
+      })
+      return
+    }
+    if (cleanMessage.length > MAX_MESSAGE_CHARS) {
+      setFormFeedback({
+        type: 'error',
+        text: `Panjang pesan maksimal ${MAX_MESSAGE_CHARS} karakter.`,
+      })
+      return
+    }
 
     setIsSubmitting(true)
     setFormFeedback(null)
 
-    const paymentSummary = `${selectedPaymentMeta.label} (${ewalletNumber.trim()})`
-    const composedMessage = `Simulasi UMKM ${businessName.trim()} [${businessCategory}] · Mutasi E-Wallet: ${paymentSummary}.`
-
     if (isMockMode) {
       setFormFeedback({
         type: 'success',
-        text: `Simulasi ${businessName.trim()} (${businessCategory}) lewat ${paymentSummary} siap dikirim ke backend.`,
+        text: `Pesan simulasi dari ${cleanName} siap dikirim saat terhubung ke server backend.`,
       })
       setIsSubmitting(false)
       return
@@ -76,10 +171,10 @@ export function useOrderSimulator({
     const payload: NormalizedIncomingMessage = {
       source_channel: 'WEB_SIMULATOR',
       external_message_id: `sim-${Date.now()}`,
-      sender_phone: senderPhone.trim(),
-      sender_display_name: businessName.trim(),
-      message_text: composedMessage,
-      receipt_image_base64: null,
+      sender_phone: cleanPhone,
+      sender_display_name: cleanName,
+      message_text: cleanMessage,
+      receipt_image_base64: receiptDataUrl,
     }
 
     try {
@@ -89,8 +184,9 @@ export function useOrderSimulator({
       })
       setFormFeedback({
         type: 'success',
-        text: 'Simulasi UMKM berhasil masuk ke daftar pesanan.',
+        text: 'Pesan uji pembeli masuk ke daftar pesanan. Klik "Jalankan Agen" di Ringkasan untuk memproses.',
       })
+      clearReceipt()
       onSuccessRefresh()
     } catch (err) {
       setFormFeedback({
@@ -106,20 +202,21 @@ export function useOrderSimulator({
   }
 
   return {
-    businessName,
-    setBusinessName,
-    businessCategory,
-    setBusinessCategory,
+    senderDisplayName,
+    setSenderDisplayName,
     senderPhone,
     setSenderPhone,
-    paymentChannel,
-    setPaymentChannel,
-    ewalletNumber,
-    setEwalletNumber,
+    messageText,
+    setMessageText,
+    maxMessageChars: MAX_MESSAGE_CHARS,
+    receiptDataUrl,
+    receiptFileName,
+    isCompressingReceipt,
     isSubmitting,
     formFeedback,
-    selectedPaymentMeta,
     applySimulatorPreset,
+    handleReceiptFileChange,
+    clearReceipt,
     handleSubmitTestOrder,
   }
 }

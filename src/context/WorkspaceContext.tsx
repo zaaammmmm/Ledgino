@@ -20,19 +20,11 @@ import {
   WorkspaceContext,
   type WorkspaceContextValue,
 } from '@/hooks/useWorkspace'
-
-const CUSTOM_STOCKS_KEY = 'ledgino_custom_stocks_v1'
-
-function loadCustomStocks(): KitchenStock[] {
-  try {
-    const raw = localStorage.getItem(CUSTOM_STOCKS_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as KitchenStock[]) : []
-  } catch {
-    return []
-  }
-}
+import {
+  createStockApi,
+  loadCustomStocks,
+  saveCustomStocks,
+} from '@/lib/stockTemplates'
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [rawWorkspace, setWorkspace] = useState<WorkspaceStateResponse | null>(
@@ -65,6 +57,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const refreshWorkspace = useCallback(() => {
     setIsLoading(true)
     setIsMockMode(false)
+    setErrorMessage(null)
+    setReloadTick((prev) => prev + 1)
+  }, [])
+
+  const silentRefreshWorkspace = useCallback(() => {
     setErrorMessage(null)
     setReloadTick((prev) => prev + 1)
   }, [])
@@ -117,7 +114,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       })
       .catch(async (err: unknown) => {
         if (cancelled) return
-        if (import.meta.env.DEV || isAuthGuardBypassed()) {
+        const isUnauthorized = err instanceof ApiError && err.status === 401
+        if (!isUnauthorized && (import.meta.env.DEV || isAuthGuardBypassed())) {
           // Brief 280ms settle in mock fallback so section skeletons never flash abruptly
           await new Promise((resolve) => window.setTimeout(resolve, 280))
           if (cancelled) return
@@ -160,21 +158,44 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       }
 
       const promptToUse = (customPrompt ?? goalPrompt).trim()
+      const resolvedPrompt =
+        promptToUse || DEFAULT_SCENARIO_PROMPTS[selectedScenario]
 
       try {
-        await apiFetch<StartAgentRunResponse>('/api/agent/run', {
+        const started = await apiFetch<StartAgentRunResponse>('/api/agent/run', {
           method: 'POST',
           body: JSON.stringify({
-            goal_prompt:
-              promptToUse || DEFAULT_SCENARIO_PROMPTS[selectedScenario],
+            goal_prompt: resolvedPrompt,
             scenario_tag: selectedScenario,
           }),
         })
+        setWorkspace((prev) =>
+          prev
+            ? {
+                ...prev,
+                latest_run: {
+                  id: started.run_id,
+                  goal_prompt: resolvedPrompt,
+                  scenario_tag: selectedScenario,
+                  run_status: started.run_status,
+                  steps_taken: 0,
+                  tool_calls_count: 0,
+                  prompt_tokens: 0,
+                  completion_tokens: 0,
+                  total_tokens: 0,
+                  replan_triggered: false,
+                  trace_events: [],
+                  started_at: new Date().toISOString(),
+                  finished_at: null,
+                },
+              }
+            : prev,
+        )
         setActionMessage({
           type: 'success',
           text: 'Pengecekan pesanan dan mutasi e-wallet dimulai. Pantau progres di bawah.',
         })
-        refreshWorkspace()
+        silentRefreshWorkspace()
       } catch (err: unknown) {
         if (err instanceof ApiError && err.status === 429) {
           setActionMessage({
@@ -199,7 +220,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         setIsRunningAgent(false)
       }
     },
-    [goalPrompt, isMockMode, isRunningAgent, refreshWorkspace, selectedScenario],
+    [
+      goalPrompt,
+      isMockMode,
+      isRunningAgent,
+      selectedScenario,
+      silentRefreshWorkspace,
+    ],
   )
 
   const resetScenario = useCallback(
@@ -247,28 +274,38 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     [isMockMode, isResetting, refreshWorkspace],
   )
 
-  const addStock = useCallback((stock: KitchenStock) => {
-    setCustomStocks((prev) => {
-      const next = [stock, ...prev]
-      try {
-        localStorage.setItem(CUSTOM_STOCKS_KEY, JSON.stringify(next))
-      } catch {
-        // Ignore storage quota errors
+  const addStock = useCallback(
+    async (stock: KitchenStock): Promise<KitchenStock> => {
+      if (isMockMode) {
+        setCustomStocks((prev) => {
+          const next = [stock, ...prev]
+          saveCustomStocks(next)
+          return next
+        })
+        return stock
       }
-      return next
-    })
-  }, [])
+
+      const created = await createStockApi(stock)
+      setWorkspace((prev) => {
+        if (!prev) return prev
+        const withoutDup = prev.stocks.filter((s) => s.id !== created.id)
+        return { ...prev, stocks: [...withoutDup, created] }
+      })
+      return created
+    },
+    [isMockMode],
+  )
 
   const workspace = useMemo<WorkspaceStateResponse | null>(() => {
     if (!rawWorkspace) return null
-    if (customStocks.length === 0) return rawWorkspace
+    if (!isMockMode || customStocks.length === 0) return rawWorkspace
     const existingIds = new Set(rawWorkspace.stocks.map((s) => s.id))
     const merged = [
       ...rawWorkspace.stocks,
       ...customStocks.filter((s) => !existingIds.has(s.id)),
     ]
     return { ...rawWorkspace, stocks: merged }
-  }, [rawWorkspace, customStocks])
+  }, [rawWorkspace, isMockMode, customStocks])
 
   const value = useMemo<WorkspaceContextValue>(
     () => ({

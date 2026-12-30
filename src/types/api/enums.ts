@@ -84,6 +84,12 @@ export interface LoginRequest {
   password: string
 }
 
+export interface RegisterRequest {
+  full_name: string
+  email: string
+  password: string
+}
+
 export interface DemoOwnerProfile {
   email: string
   display_name: string
@@ -105,3 +111,13 @@ export interface SessionResponse {
 export interface LogoutResponse {
   logged_out: true
 }
+
+export interface UmkmProfile {
+  business_name: string
+  category: string
+  whatsapp_number: string
+  ewallet_provider: string
+  ewallet_number: string
+}
+
+export type UpdateProfileRequest = UmkmProfile

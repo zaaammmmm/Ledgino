@@ -36,7 +36,7 @@ export interface WorkspaceContextValue {
   refreshWorkspace: () => void
   runAgent: (customPrompt?: string) => Promise<void>
   resetScenario: (scenario: ScenarioTag) => Promise<void>
-  addStock: (stock: KitchenStock) => void
+  addStock: (stock: KitchenStock) => Promise<KitchenStock>
 }
 
 export const WorkspaceContext = createContext<WorkspaceContextValue | null>(

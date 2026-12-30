@@ -1,3 +1,6 @@
+import type { UmkmProfile, UpdateProfileRequest } from '@/types/api'
+import { apiFetch } from './http'
+
 export type UmkmCategory =
   | 'F&B / Kuliner'
   | 'Fashion & Busana'
@@ -123,4 +126,56 @@ export function getBusinessInitials(name: string): string {
   if (parts.length === 0) return 'UM'
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+}
+
+export function toApiProfile(profile: UmkmSetupProfile): UpdateProfileRequest {
+  return {
+    business_name:
+      profile.businessName.trim() || DEFAULT_UMKM_PROFILE.businessName,
+    category: profile.category,
+    whatsapp_number:
+      profile.whatsappNumber.trim() || DEFAULT_UMKM_PROFILE.whatsappNumber,
+    ewallet_provider: profile.ewalletProvider,
+    ewallet_number:
+      profile.ewalletNumber.trim() || DEFAULT_UMKM_PROFILE.ewalletNumber,
+  }
+}
+
+export function fromApiProfile(dto: UmkmProfile): UmkmSetupProfile {
+  return {
+    businessName: dto.business_name?.trim() || DEFAULT_UMKM_PROFILE.businessName,
+    category: UMKM_CATEGORIES.includes(dto.category as UmkmCategory)
+      ? (dto.category as UmkmCategory)
+      : DEFAULT_UMKM_PROFILE.category,
+    whatsappNumber: dto.whatsapp_number?.trim() ?? '',
+    ewalletProvider: EWALLET_PROVIDERS.includes(
+      dto.ewallet_provider as EwalletProvider,
+    )
+      ? (dto.ewallet_provider as EwalletProvider)
+      : DEFAULT_UMKM_PROFILE.ewalletProvider,
+    ewalletNumber: dto.ewallet_number?.trim() ?? '',
+  }
+}
+
+export async function fetchUmkmProfileFromApi(): Promise<UmkmSetupProfile | null> {
+  try {
+    const dto = await apiFetch<UmkmProfile>('/api/profile')
+    const mapped = fromApiProfile(dto)
+    saveUmkmProfile(mapped)
+    return mapped
+  } catch {
+    return null
+  }
+}
+
+export async function syncUmkmProfileToApi(
+  profile: UmkmSetupProfile,
+): Promise<UmkmSetupProfile> {
+  const dto = await apiFetch<UmkmProfile>('/api/profile', {
+    method: 'PUT',
+    body: JSON.stringify(toApiProfile(profile)),
+  })
+  const mapped = fromApiProfile(dto)
+  saveUmkmProfile(mapped)
+  return mapped
 }

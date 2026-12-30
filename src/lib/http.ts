@@ -60,7 +60,11 @@ export async function apiFetch<T>(
     headers,
   })
 
-  if (res.status === 401 && path !== '/api/auth/login') {
+  if (
+    res.status === 401 &&
+    path !== '/api/auth/login' &&
+    path !== '/api/auth/register'
+  ) {
     notifyUnauthorized()
   }
 

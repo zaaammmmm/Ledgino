@@ -4,8 +4,10 @@ import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-d
 import { WorkspaceProvider } from '@/context/WorkspaceContext'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { usePullToRefresh } from '@/hooks/dashboard/usePullToRefresh'
+import { isAuthenticated } from '@/lib/auth'
 import {
   DEFAULT_UMKM_PROFILE,
+  fetchUmkmProfileFromApi,
   isOnboardingPending,
   loadUmkmProfile,
   UMKM_PROFILE_UPDATED_EVENT,
@@ -38,13 +40,16 @@ function AppShellInner() {
     }
   })
 
-  // Sync header profile live when updated from /onboarding or /profil
+  // Sync header profile live when updated from /onboarding, /profil, or backend GET /api/profile
   useEffect(() => {
     const onProfileUpdated = (e: Event) => {
       const detail = (e as CustomEvent<UmkmSetupProfile>).detail
       setUmkmProfile(detail ?? loadUmkmProfile())
     }
     window.addEventListener(UMKM_PROFILE_UPDATED_EVENT, onProfileUpdated)
+    if (!isOnboardingPending() && isAuthenticated()) {
+      void fetchUmkmProfileFromApi()
+    }
     return () => {
       window.removeEventListener(UMKM_PROFILE_UPDATED_EVENT, onProfileUpdated)
     }
@@ -73,6 +78,14 @@ function AppShellInner() {
 
   const displayBusinessName =
     umkmProfile?.businessName || DEFAULT_UMKM_PROFILE.businessName
+  const isEwalletConnected = Boolean(
+    umkmProfile?.ewalletProvider && umkmProfile.ewalletNumber?.trim(),
+  )
+  const ewalletStatusLabel = isEwalletConnected
+    ? `${umkmProfile?.ewalletProvider} Terhubung`
+    : umkmProfile?.ewalletProvider
+      ? `${umkmProfile.ewalletProvider} Belum Terhubung`
+      : 'E-Wallet Belum Terhubung'
 
   return (
     <div className="min-h-dvh bg-canvas text-ink font-sans flex flex-col">
@@ -122,10 +135,21 @@ function AppShellInner() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden md:inline-block rounded-full border border-hairline bg-surface px-3 py-1 text-[11px] font-semibold tracking-[0.04em] text-ink-muted">
-              {umkmProfile?.ewalletProvider
-                ? `${umkmProfile.ewalletProvider} Terhubung`
-                : 'DATA SINTETIS DEMO'}
+            <span
+              role="status"
+              className={`hidden md:inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[11px] font-semibold tracking-[0.02em] ${
+                isEwalletConnected
+                  ? 'border-safe-border bg-safe-bg text-safe'
+                  : 'border-risk-border bg-risk-bg text-risk'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`size-1.5 shrink-0 rounded-full ${
+                  isEwalletConnected ? 'bg-safe' : 'bg-risk'
+                }`}
+              />
+              {ewalletStatusLabel}
             </span>
             <NotificationBell />
             <button
