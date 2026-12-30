@@ -17,10 +17,7 @@ interface AddStockDrawerProps {
   isOpen: boolean
   businessCategory: UmkmCategory
   onClose: () => void
-  onCreateStock: (
-    stock: KitchenStock,
-    feedbackMessage: string,
-  ) => Promise<void> | void
+  onCreateStock: (stock: KitchenStock, feedbackMessage: string) => void
 }
 
 export function AddStockDrawer({
@@ -40,7 +37,6 @@ export function AddStockDrawer({
   const [stockQuotaTotal, setStockQuotaTotal] = useState('15')
   const [stockUnitPrice, setStockUnitPrice] = useState('45000')
   const [formError, setFormError] = useState<string | null>(null)
-  const [isSubmitting, setIsSubmitting] = useState(false)
 
   useEffect(() => {
     if (!isOpen) return
@@ -60,10 +56,8 @@ export function AddStockDrawer({
       : (templates[0] ?? OTHER_STOCK_CATEGORY)
   const isOtherSelected = activeChoice === OTHER_STOCK_CATEGORY
 
-  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (isSubmitting) return
-
     const cleanName = stockMenuName.trim()
     if (!cleanName) {
       setFormError('Silakan tulis nama produk terlebih dahulu.')
@@ -93,25 +87,14 @@ export function AddStockDrawer({
     })
 
     setFormError(null)
-    setIsSubmitting(true)
-    try {
-      await onCreateStock(
-        newStock,
-        `Stok "${newStock.menu_name}" (${newStock.category} · ${newStock.quota_total} unit · ${formatSlotLabel(newStock.po_slot)}) berhasil ditambahkan.`,
-      )
-      setStockMenuName('')
-      if (isOtherSelected) {
-        setCustomCategoryInput('')
-      }
-    } catch (err) {
-      setFormError(
-        err instanceof Error
-          ? err.message
-          : 'Gagal menyimpan stok ke server. Coba lagi.',
-      )
-    } finally {
-      setIsSubmitting(false)
+    setStockMenuName('')
+    if (isOtherSelected) {
+      setCustomCategoryInput('')
     }
+    onCreateStock(
+      newStock,
+      `Stok "${newStock.menu_name}" (${newStock.category} · ${newStock.quota_total} unit · ${formatSlotLabel(newStock.po_slot)}) berhasil ditambahkan.`,
+    )
   }
 
   return (
@@ -350,11 +333,10 @@ export function AddStockDrawer({
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
             <button
               type="submit"
-              disabled={isSubmitting}
-              className="t-press inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-ink hover:bg-canvas disabled:opacity-60 whitespace-nowrap"
+              className="t-press inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-ink hover:bg-canvas whitespace-nowrap"
             >
               <Plus className="size-4" strokeWidth={2.2} aria-hidden="true" />
-              <span>{isSubmitting ? 'Menyimpan...' : 'Simpan Stok'}</span>
+              <span>Simpan Stok</span>
             </button>
           </div>
         </form>

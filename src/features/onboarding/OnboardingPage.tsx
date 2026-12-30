@@ -6,12 +6,10 @@ import { ONBOARDING_STEPS } from '@/data/onboardingSteps'
 import {
   appendCustomStocks,
   buildKitchenStock,
-  createStockApi,
   getStockCategoryTemplates,
   OTHER_STOCK_CATEGORY,
   resolveStockCategoryValue,
 } from '@/lib/stockTemplates'
-import { ApiError } from '@/lib/http'
 import {
   clearOnboardingPending,
   DEFAULT_UMKM_PROFILE,
@@ -19,7 +17,6 @@ import {
   isOnboardingPending,
   loadUmkmProfile,
   saveUmkmProfile,
-  syncUmkmProfileToApi,
   type EwalletProvider,
   type UmkmCategory,
   type UmkmSetupProfile,
@@ -69,7 +66,6 @@ export function OnboardingPage() {
     existingProfile?.ewalletNumber ?? '',
   )
   const [stepError, setStepError] = useState<string | null>(null)
-  const [isSaving, setIsSaving] = useState(false)
 
   useEffect(() => {
     document.title = 'Lengkapi Profil Usaha | Ledgino'
@@ -178,18 +174,14 @@ export function OnboardingPage() {
     return true
   }
 
-  async function handleNextOrSubmit(e: FormEvent<HTMLFormElement>) {
+  function handleNextOrSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (isSaving) return
     if (!validateCurrentStep()) return
 
     if (step < TOTAL_STEPS - 1) {
       setStep((prev) => prev + 1)
       return
     }
-
-    setIsSaving(true)
-    setStepError(null)
 
     const profile: UmkmSetupProfile = {
       businessName: businessName.trim() || DEFAULT_UMKM_PROFILE.businessName,
@@ -198,38 +190,11 @@ export function OnboardingPage() {
       ewalletProvider,
       ewalletNumber: ewalletNumber.trim(),
     }
-
-    try {
-      await syncUmkmProfileToApi(profile)
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 400) {
-        setStepError(err.message)
-        setIsSaving(false)
-        return
-      }
-      saveUmkmProfile(profile)
-    }
-
+    saveUmkmProfile(profile)
     if (addedStocks.length > 0) {
-      const offlinePending: KitchenStock[] = []
-      for (const item of addedStocks) {
-        try {
-          await createStockApi(item)
-        } catch (err) {
-          if (err instanceof ApiError && err.status === 409) {
-            // Stock with identical sku_code + po_slot already exists in DB.
-            continue
-          }
-          offlinePending.push(item)
-        }
-      }
-      if (offlinePending.length > 0) {
-        appendCustomStocks(offlinePending)
-      }
+      appendCustomStocks(addedStocks)
     }
-
     clearOnboardingPending()
-    setIsSaving(false)
     navigate('/dashboard', { replace: true })
   }
 
@@ -351,10 +316,9 @@ export function OnboardingPage() {
 
             <button
               type="submit"
-              disabled={isSaving}
-              className="nav-btn-wipe t-press inline-flex min-h-12 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-ink px-5 text-sm font-semibold text-white disabled:opacity-65 sm:px-6"
+              className="nav-btn-wipe t-press inline-flex min-h-12 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-ink px-5 text-sm font-semibold text-white sm:px-6"
             >
-              <span>{isSaving ? 'Menyimpan...' : activeMeta.nextCta}</span>
+              <span>{activeMeta.nextCta}</span>
               <ArrowRight
                 className="nav-btn-arrow size-4 shrink-0"
                 strokeWidth={2}

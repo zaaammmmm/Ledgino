@@ -1,6 +1,5 @@
 import type { UmkmCategory } from '@/lib/umkmProfile'
-import type { CreateStockRequest, KitchenStock } from '@/types/api'
-import { apiFetch } from '@/lib/http'
+import type { KitchenStock } from '@/types/api'
 
 export const CUSTOM_STOCKS_KEY = 'ledgino_custom_stocks_v1'
 export const OTHER_STOCK_CATEGORY = '__OTHER__'
@@ -113,24 +112,4 @@ export function appendCustomStocks(newStocks: KitchenStock[]): KitchenStock[] {
   const next = [...uniqueIncoming, ...existing]
   saveCustomStocks(next)
   return next
-}
-
-export function toCreateStockRequest(stock: KitchenStock): CreateStockRequest {
-  return {
-    sku_code: stock.sku_code,
-    menu_name: stock.menu_name,
-    category: stock.category,
-    po_slot: stock.po_slot,
-    unit_price_idr: Math.max(1, Math.round(stock.unit_price_idr)),
-    quota_total: Math.max(1, Math.round(stock.quota_total)),
-  }
-}
-
-export async function createStockApi(
-  stock: KitchenStock,
-): Promise<KitchenStock> {
-  return apiFetch<KitchenStock>('/api/stocks', {
-    method: 'POST',
-    body: JSON.stringify(toCreateStockRequest(stock)),
-  })
 }
