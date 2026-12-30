@@ -252,7 +252,10 @@ export function ApprovalsPage() {
   return (
     <div className="space-y-4 lg:space-y-6 text-left">
       {/* 1. Compact Page Header + Quiet Remaining Box Badge */}
-      <header className="flex items-center justify-between gap-3 border-b border-hairline pb-3 lg:pb-5">
+      <header
+        data-tour="approvals-header"
+        className="flex items-center justify-between gap-3 border-b border-hairline pb-3 lg:pb-5"
+      >
         <h1 className="font-sans text-[clamp(1.55rem,3.2vw,2.5rem)] font-bold leading-[1.08] tracking-[-0.03em] text-ink">
           Meja Putusan.
         </h1>
@@ -268,6 +271,7 @@ export function ApprovalsPage() {
           {/* 2. Minimal Visual Queue Proportion Bar + 2 Tactile Jump Chips */}
           {pendingItems.length > 0 && (
             <section
+              data-tour="approvals-queue"
               aria-label="Ringkasan Antrean Putusan"
               className="rounded-[20px] border border-hairline bg-surface p-4 space-y-3"
             >

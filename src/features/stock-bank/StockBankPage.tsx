@@ -551,6 +551,7 @@ export function StockBankPage() {
           {/* 2. Asymmetric Split: Left Visual Calendar Quota Board (7) + Right Deep-Navy E-Wallet Summary (5 on lg+) */}
           <div className="grid grid-cols-1 gap-4 lg:gap-6 lg:grid-cols-12 lg:items-start">
             <section
+              data-tour="stock-calendar"
               aria-labelledby="stocks-heading"
               className="rounded-[22px] border border-hairline bg-surface p-4 sm:p-6 lg:col-span-7"
             >

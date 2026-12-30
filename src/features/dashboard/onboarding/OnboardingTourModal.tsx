@@ -6,35 +6,101 @@ const STORAGE_KEY = 'ledgino_coachmark_seen_v1'
 
 interface TourStep {
   id: string
+  route: string
+  pageLabel: string
   selector: string
   title: string
   body: string
 }
 
-const TOUR_STEPS: TourStep[] = [
+const TOUR_STEPS: readonly TourStep[] = [
   {
     id: 'hero',
+    route: '/dashboard',
+    pageLabel: 'Beranda',
     selector: '[data-tour="hero-quota"]',
     title: 'Ringkasan Dapur Hari Ini',
-    body: 'Pantau sisa loyang kosong dan uang masuk di sini begitu membuka aplikasi.',
+    body: 'Pantau sisa stok kosong dan uang e-wallet masuk di sini begitu membuka aplikasi.',
   },
   {
     id: 'quota',
+    route: '/dashboard',
+    pageLabel: 'Beranda',
     selector: '[data-tour="quota-board"]',
     title: 'Kapasitas Loyang & Kas',
     body: 'Pilih jadwal masak untuk melihat porsi dipesan, tersisa, dan selisihnya.',
   },
   {
     id: 'console',
+    route: '/dashboard',
+    pageLabel: 'Beranda',
     selector: '[data-tour="check-console"]',
-    title: 'Cocokkan Struk Otomatis',
-    body: 'Tekan Periksa Struk agar asisten mencocokkan semua bukti transfer ke mutasi e-wallet.',
+    title: 'Cocokkan Struk & Putusan',
+    body: 'Periksa bukti transfer ke mutasi e-wallet, lalu putuskan pesanan prioritas dari sini.',
+  },
+  {
+    id: 'orders-chart',
+    route: '/pesanan',
+    pageLabel: 'Pesanan',
+    selector: '[data-tour="orders-analytics"]',
+    title: 'Grafik Pesanan Harian',
+    body: 'Klik batang hari atau pilih tanggal untuk melihat rincian pesanan dan nilai uang hari itu.',
+  },
+  {
+    id: 'orders-list',
+    route: '/pesanan',
+    pageLabel: 'Pesanan',
+    selector: '[data-tour="orders-inbox"]',
+    title: 'Riwayat Pesan & Struk',
+    body: 'Pesanan bermasalah tampil paling atas agar Anda bisa langsung memeriksa foto bukti transfernya.',
+  },
+  {
+    id: 'stock-calendar',
+    route: '/stok',
+    pageLabel: 'Stok & E-Wallet',
+    selector: '[data-tour="stock-calendar"]',
+    title: 'Jadwal Stok & Tambah Stok',
+    body: 'Pilih tanggal untuk melihat papan stok harian, atau tekan tombol Tambah Stok (+) untuk input stok baru.',
+  },
+  {
+    id: 'ewallet-ledger',
+    route: '/stok',
+    pageLabel: 'Stok & E-Wallet',
+    selector: '[data-tour="ewallet-ledger"]',
+    title: 'Buku Mutasi E-Wallet',
+    body: 'Pantau mutasi GoPay, ShopeePay, DANA, dan OVO yang sudah terpakai maupun tertahan.',
+  },
+  {
+    id: 'approvals-queue',
+    route: '/persetujuan',
+    pageLabel: 'Perlu Dicek',
+    selector: '[data-tour="approvals-queue"], [data-tour="approvals-header"]',
+    title: 'Meja Putusan Pesanan',
+    body: 'Bandingkan foto struk dengan mutasi e-wallet; kuota stok tidak dipotong sebelum Anda setujui.',
+  },
+  {
+    id: 'reports-summary',
+    route: '/laporan',
+    pageLabel: 'Laporan',
+    selector: '[data-tour="reports-summary"]',
+    title: 'Rekap Dapur & Bukti PDF',
+    body: 'Ketuk kartu berwarna untuk membuka tiket masak, pesan terkirim, atau unduh bukti PDF.',
+  },
+  {
+    id: 'profile-card',
+    route: '/profil',
+    pageLabel: 'Profil Usaha',
+    selector: '[data-tour="profile-card"]',
+    title: 'Data Usaha & E-Wallet',
+    body: 'Cek identitas UMKM dan ketuk ikon pensil di kanan kapan saja bila ingin mengubah data usaha.',
   },
   {
     id: 'nav',
+    route: '/profil',
+    pageLabel: 'Navigasi',
     selector: '[data-tour="nav-dock"]',
     title: 'Pindah Menu Satu Ketuk',
-    body: 'Buka Pesanan, Stok, Cek, atau Rekap dari bilah menu ini kapan saja.',
+    body: 'Gunakan bilah menu ini kapan saja untuk berpindah antara Beranda, Pesanan, Stok, Cek, Rekap, dan Profil.',
   },
 ]
 
@@ -72,35 +138,53 @@ function markTourSeen(): void {
 
 interface OnboardingTourModalProps {
   open: boolean
+  currentPath: string
+  onNavigate: (route: string) => void
   onClose: () => void
 }
 
 /**
- * Interactive Spotlight Coachmark Tour:
- * Highlights real on-screen dashboard elements with a smooth spotlight cutout
- * and anchors a compact directional tooltip popover directly to the target.
+ * Static First-Login Cross-Page Coachmark Tour:
+ * Guides first-time users from Dashboard through Pesanan, Stok, Perlu Dicek,
+ * Laporan, and Profil with zero animation drift on the spotlight box.
  */
 export function OnboardingTourModal({
   open,
+  currentPath,
+  onNavigate,
   onClose,
 }: OnboardingTourModalProps) {
   const [step, setStep] = useState(0)
   const [rect, setRect] = useState<TargetRect | null>(null)
 
-  const handleFinish = useCallback(() => {
-    markTourSeen()
-    setStep(0)
-    setRect(null)
-    onClose()
-  }, [onClose])
+  const handleFinish = useCallback(
+    (returnToDashboard: boolean) => {
+      markTourSeen()
+      setStep(0)
+      setRect(null)
+      onClose()
+      if (returnToDashboard && currentPath !== '/dashboard') {
+        onNavigate('/dashboard')
+      }
+    },
+    [currentPath, onClose, onNavigate],
+  )
+
+  const currentStep = TOUR_STEPS[step] ?? TOUR_STEPS[0]
+
+  // Navigate automatically when current step lives on another route
+  useEffect(() => {
+    if (!open) return
+    if (currentStep.route !== currentPath) {
+      onNavigate(currentStep.route)
+    }
+  }, [open, currentStep.route, currentPath, onNavigate])
 
   const measureCurrentTarget = useCallback(
     (shouldScroll: boolean) => {
-      if (!open) return
-      const current = TOUR_STEPS[step]
-      if (!current) return
+      if (!open || currentStep.route !== currentPath) return
 
-      const el = findVisibleTarget(current.selector)
+      const el = findVisibleTarget(currentStep.selector)
       if (!el) {
         setRect(null)
         return
@@ -121,23 +205,23 @@ export function OnboardingTourModal({
         height: r.height,
       })
     },
-    [open, step],
+    [open, currentPath, currentStep.route, currentStep.selector],
   )
 
   useEffect(() => {
-    if (!open) return
+    if (!open || currentStep.route !== currentPath) return
+
     const frame = window.requestAnimationFrame(() =>
       measureCurrentTarget(true),
     )
-    // Fallback measure after route transition settles (keeps positioning static, no missed targets)
-    const settleTimer = window.setTimeout(() => {
-      measureCurrentTarget(true)
-    }, 120)
+    // Static settle retries after route switch so spotlight never misses newly mounted page targets
+    const settleA = window.setTimeout(() => measureCurrentTarget(true), 140)
+    const settleB = window.setTimeout(() => measureCurrentTarget(true), 360)
 
     const onViewportChange = () => measureCurrentTarget(false)
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        handleFinish()
+        handleFinish(false)
       } else if (e.key === 'ArrowRight') {
         setStep((s) => Math.min(TOUR_STEPS.length - 1, s + 1))
       } else if (e.key === 'ArrowLeft') {
@@ -151,16 +235,23 @@ export function OnboardingTourModal({
 
     return () => {
       window.cancelAnimationFrame(frame)
-      window.clearTimeout(settleTimer)
+      window.clearTimeout(settleA)
+      window.clearTimeout(settleB)
       window.removeEventListener('resize', onViewportChange)
       window.removeEventListener('scroll', onViewportChange)
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [open, step, measureCurrentTarget, handleFinish])
+  }, [open, currentPath, currentStep.route, measureCurrentTarget, handleFinish])
 
-  if (!open || typeof document === 'undefined' || !rect) return null
+  if (
+    !open ||
+    typeof document === 'undefined' ||
+    currentStep.route !== currentPath ||
+    !rect
+  ) {
+    return null
+  }
 
-  const current = TOUR_STEPS[step] ?? TOUR_STEPS[0]
   const isLast = step === TOUR_STEPS.length - 1
 
   const vw = window.innerWidth
@@ -171,9 +262,8 @@ export function OnboardingTourModal({
   const cutWidth = Math.min(vw - 8, rect.width + pad * 2)
   const cutHeight = Math.min(vh - 8, rect.height + pad * 2)
 
-  // Compact tooltip card positioning anchored to the spotlighted element
-  const cardWidth = Math.min(312, vw - 24)
-  const estCardHeight = 168
+  const cardWidth = Math.min(320, vw - 24)
+  const estCardHeight = 178
   const spaceBelow = vh - (cutTop + cutHeight)
   const spaceAbove = cutTop
   const isLeftRail = cutLeft < 90 && cutWidth < 110 && cutHeight > 220
@@ -184,7 +274,6 @@ export function OnboardingTourModal({
   let arrowOffset: number
 
   if (isLeftRail) {
-    // Desktop left floating vertical rail: place popover to its right
     arrowSide = 'left'
     cardLeft = Math.min(vw - cardWidth - 12, cutLeft + cutWidth + 14)
     cardTop = Math.max(
@@ -196,7 +285,6 @@ export function OnboardingTourModal({
       Math.min(estCardHeight - 24, cutTop + cutHeight / 2 - cardTop),
     )
   } else if (spaceBelow >= estCardHeight + 16 || spaceBelow >= spaceAbove) {
-    // Place below target with pointer pointing UP at target
     arrowSide = 'top'
     cardTop = Math.min(vh - estCardHeight - 14, cutTop + cutHeight + 12)
     const targetCenterX = cutLeft + cutWidth / 2
@@ -206,7 +294,6 @@ export function OnboardingTourModal({
     )
     arrowOffset = Math.max(22, Math.min(cardWidth - 22, targetCenterX - cardLeft))
   } else {
-    // Place above target (e.g. Mobile Bottom Navbar) with pointer pointing DOWN at target
     arrowSide = 'bottom'
     cardTop = Math.max(14, cutTop - estCardHeight - 12)
     const targetCenterX = cutLeft + cutWidth / 2
@@ -219,10 +306,9 @@ export function OnboardingTourModal({
 
   return createPortal(
     <div className="fixed inset-0 z-[9990] pointer-events-auto">
-      {/* Transparent Click-Away Shield (Backdrop dim is drawn cleanly by cutout box-shadow) */}
       <div
         aria-hidden="true"
-        onClick={handleFinish}
+        onClick={() => handleFinish(false)}
         className="fixed inset-0 bg-transparent"
       />
 
@@ -251,7 +337,6 @@ export function OnboardingTourModal({
         }}
         className="fixed z-[9992] rounded-[18px] border border-hairline bg-surface p-4 text-left shadow-[0_20px_50px_rgba(15,23,42,0.3)] space-y-3"
       >
-        {/* Directional Pointer Arrow */}
         {arrowSide === 'top' && (
           <span
             aria-hidden="true"
@@ -274,41 +359,43 @@ export function OnboardingTourModal({
           />
         )}
 
-        {/* Top Step Indicator + Close */}
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-bold text-accent tabular-nums">
-            {step + 1} / {TOUR_STEPS.length}
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span className="inline-flex items-center rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-bold text-accent tabular-nums">
+              {step + 1} / {TOUR_STEPS.length}
+            </span>
+            <span className="rounded-full border border-hairline bg-canvas px-2 py-0.5 text-[10px] font-semibold text-ink-muted">
+              {currentStep.pageLabel}
+            </span>
+          </div>
           <button
             type="button"
             aria-label="Tutup panduan"
-            onClick={handleFinish}
+            onClick={() => handleFinish(false)}
             className="t-press inline-flex size-8 items-center justify-center rounded-full text-ink-muted hover:bg-canvas hover:text-ink"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Short Pointed Explanation */}
         <div className="space-y-1">
           <h2
             id="coachmark-title"
             className="text-sm sm:text-base font-bold leading-snug text-ink"
           >
-            {current.title}
+            {currentStep.title}
           </h2>
           <p className="text-xs sm:text-sm font-medium leading-relaxed text-ink-muted">
-            {current.body}
+            {currentStep.body}
           </p>
         </div>
 
-        {/* Compact Thumb-Ready Controls */}
         <div className="flex items-center justify-between gap-2 pt-1">
           {step > 0 ? (
             <button
               type="button"
               onClick={() => setStep((s) => Math.max(0, s - 1))}
-              className="t-press inline-flex min-h-11 items-center gap-1 rounded-full border border-hairline bg-canvas px-3.5 text-xs font-semibold text-ink hover:border-ink/40"
+              className="t-press inline-flex min-h-10 items-center gap-1 rounded-full border border-hairline bg-surface px-3.5 text-xs font-semibold text-ink hover:border-ink/40"
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" />
               <span>Kembali</span>
@@ -316,27 +403,34 @@ export function OnboardingTourModal({
           ) : (
             <button
               type="button"
-              onClick={handleFinish}
-              className="t-press inline-flex min-h-11 items-center rounded-full px-2.5 text-xs font-semibold text-ink-muted hover:text-ink"
+              onClick={() => handleFinish(false)}
+              className="t-press inline-flex min-h-10 items-center rounded-full px-2.5 text-xs font-semibold text-ink-muted hover:text-ink"
             >
               Lewati
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => {
-              if (isLast) {
-                handleFinish()
-              } else {
-                setStep((s) => s + 1)
+          {isLast ? (
+            <button
+              type="button"
+              onClick={() => handleFinish(true)}
+              className="t-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ink px-4 text-xs font-semibold text-white hover:bg-ink-hover"
+            >
+              <span>Mulai Pakai</span>
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                setStep((s) => Math.min(TOUR_STEPS.length - 1, s + 1))
               }
-            }}
-            className="t-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ink px-4 text-xs font-semibold text-white hover:bg-ink-hover"
-          >
-            <span>{isLast ? 'Selesai' : 'Lanjut'}</span>
-            {!isLast && <ArrowRight className="size-3.5" aria-hidden="true" />}
-          </button>
+              className="t-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ink px-4 text-xs font-semibold text-white hover:bg-ink-hover"
+            >
+              <span>Lanjut</span>
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
     </div>,

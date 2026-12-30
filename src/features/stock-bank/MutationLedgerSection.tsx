@@ -28,6 +28,7 @@ export function MutationLedgerSection({
 }: MutationLedgerSectionProps) {
   return (
     <section
+      data-tour="ewallet-ledger"
       aria-labelledby="mutations-heading"
       className="rounded-[20px] sm:rounded-[22px] border border-hairline bg-surface"
     >

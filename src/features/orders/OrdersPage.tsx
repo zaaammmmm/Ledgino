@@ -595,11 +595,13 @@ export function OrdersPage() {
       ) : (
         <>
           {/* 3. Visual Analytics Board */}
-          <OrdersAnalyticsBoard
-            chats={chats}
-            activeFilter={filter}
-            onSelectFilter={setFilter}
-          />
+          <div data-tour="orders-analytics">
+            <OrdersAnalyticsBoard
+              chats={chats}
+              activeFilter={filter}
+              onSelectFilter={setFilter}
+            />
+          </div>
 
           {errorMessage && (
             <div
@@ -619,6 +621,7 @@ export function OrdersPage() {
 
           {/* 4. Upgraded Order History Stream with Origin Menus & 50ms Staggered Rows */}
           <section
+            data-tour="orders-inbox"
             aria-label="Riwayat Pesan dan Struk Masuk"
             className="rounded-[20px] sm:rounded-[22px] border border-hairline bg-surface"
           >

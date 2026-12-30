@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Database,
   FileSpreadsheet,
@@ -38,6 +38,12 @@ interface NavItem {
 function AppShellInner() {
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
+  const navigateToTourRoute = useCallback(
+    (route: string) => {
+      navigate(route)
+    },
+    [navigate],
+  )
   const { workspace, isLoading, refreshWorkspace } = useWorkspace()
 
   const [umkmProfile, setUmkmProfile] = useState<UmkmSetupProfile | null>(() =>
@@ -509,9 +515,13 @@ function AppShellInner() {
         onSave={(profile) => {
           setUmkmProfile(profile)
           setShowUmkmSetup(false)
-          if (new URLSearchParams(search).get('setup') === '1') {
-            navigate(pathname, { replace: true })
+          if (
+            pathname !== '/dashboard' ||
+            new URLSearchParams(search).get('setup') === '1'
+          ) {
+            navigate('/dashboard', { replace: true })
           }
+          setShowOnboarding(true)
         }}
         onSkip={() => {
           if (!hasSavedUmkmProfile()) {
@@ -527,14 +537,11 @@ function AppShellInner() {
         }}
       />
 
-      {/* First-Login Static Spotlight Coachmark Tour (Starts right after UMKM setup closes on /dashboard) */}
+      {/* First-Login Static Cross-Page Coachmark Tour (Dashboard -> Pesanan -> Stok -> Perlu Dicek -> Laporan -> Profil) */}
       <OnboardingTourModal
-        open={
-          !showUmkmSetup &&
-          showOnboarding &&
-          pathname === '/dashboard' &&
-          !isLoading
-        }
+        open={!showUmkmSetup && showOnboarding && !isLoading}
+        currentPath={pathname}
+        onNavigate={navigateToTourRoute}
         onClose={() => setShowOnboarding(false)}
       />
     </div>

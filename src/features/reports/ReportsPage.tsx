@@ -140,6 +140,7 @@ export function ReportsPage() {
         <>
       {/* 2. Distinct Color-Coded Section Cards (2x2 thumb grid on mobile, 4-col on desktop) */}
       <section
+        data-tour="reports-summary"
         aria-label="Ringkasan Cepat Rekap"
         className="grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4"
       >

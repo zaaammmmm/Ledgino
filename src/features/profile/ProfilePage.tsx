@@ -262,6 +262,7 @@ export function ProfilePage() {
         </aside>
 
         <section
+          data-tour="profile-card"
           aria-labelledby="profile-form-heading"
           className="rounded-[22px] border border-hairline bg-surface p-5 sm:p-6 space-y-5 lg:col-span-7"
         >
