@@ -7,9 +7,15 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Build & Dependencies
 node_modules
 dist
 dist-ssr
+target/
+
+# Environment
+.env
+.env.local
 *.local
 
 # Editor directories and files
@@ -23,7 +29,8 @@ dist-ssr
 *.sln
 *.sw?
 
-#folder 
+# Local folders
+plan/
 planning
 progress
 anti-slop
