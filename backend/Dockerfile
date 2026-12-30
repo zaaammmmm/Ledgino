@@ -7,11 +7,11 @@ WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 RUN mkdir -p src && echo "fn main() {}" > src/main.rs \
     && cargo build --release --locked \
-    && rm -rf src target/release/deps/ledgino_backend*
+    && rm -rf src target/release/ledgino-backend target/release/deps/ledgino_backend*
 
 # Build actual backend binary
 COPY src ./src
-RUN cargo build --release --locked
+RUN touch src/main.rs && cargo build --release --locked
 
 FROM debian:bookworm-slim AS runtime
 
