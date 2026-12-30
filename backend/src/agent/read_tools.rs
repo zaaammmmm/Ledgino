@@ -41,6 +41,8 @@ struct ToolError(String);
 impl From<sqlx::Error> for ToolError {
     fn from(err: sqlx::Error) -> Self {
         tracing::error!(error = %err, "agent read tool query failed");
+        #[cfg(test)]
+        eprintln!("agent read tool sqlx error: {err}");
         Self("Database sedang bermasalah. Coba lagi sekali.".to_string())
     }
 }
@@ -695,6 +697,7 @@ mod tests {
 
     async fn chat_id(db: &PgPool, external_id: &str) -> Uuid {
         sqlx::query_scalar("SELECT id FROM incoming_chats WHERE external_message_id = $1")
+            .persistent(false)
             .bind(external_id)
             .fetch_one(db)
             .await
@@ -763,6 +766,7 @@ mod tests {
             let image = base64::engine::general_purpose::STANDARD
                 .encode(include_bytes!("fixtures/receipt_sintetis.jpg"));
             sqlx::query("UPDATE incoming_chats SET extracted_receipt_cache = NULL, receipt_image_data = $1 WHERE id = $2")
+                .persistent(false)
                 .bind(format!("data:image/jpeg;base64,{image}"))
                 .bind(rina)
                 .execute(&db)
@@ -773,6 +777,7 @@ mod tests {
             println!("struk asli: {} {:?}", miss.response, miss.usage);
             assert_eq!(miss.response["cache_hit"], false);
             let cache: Value = sqlx::query_scalar("SELECT extracted_receipt_cache FROM incoming_chats WHERE id = $1")
+                .persistent(false)
                 .bind(rina)
                 .fetch_one(&db)
                 .await

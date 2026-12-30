@@ -358,8 +358,9 @@ mod tests {
         reset(&state, ScenarioTag::ScenarioA).await;
         let db = &state.db;
         let run_id: Uuid = sqlx::query_scalar("INSERT INTO agent_runs (goal_prompt) VALUES ('tes') RETURNING id")
+            .persistent(false)
             .fetch_one(db).await.unwrap();
-        let id = |sql: &'static str| async move { sqlx::query_scalar::<_, Uuid>(sql).fetch_one(db).await.unwrap() };
+        let id = |sql: &'static str| async move { sqlx::query_scalar::<_, Uuid>(sql).persistent(false).fetch_one(db).await.unwrap() };
         let rina = id("SELECT id FROM incoming_chats WHERE external_message_id = 'sim-sba-001'").await;
         let hendra = id("SELECT id FROM incoming_chats WHERE external_message_id = 'sim-sba-003'").await;
         let paid = id("SELECT id FROM bank_mutations WHERE reference_code = 'REF-SBA-001'").await;
@@ -391,7 +392,7 @@ mod tests {
             }
         }
         let queued = || async {
-            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM pending_approvals").fetch_one(db).await.unwrap()
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM pending_approvals").persistent(false).fetch_one(db).await.unwrap()
         };
         assert_eq!(queued().await, 0);
 
@@ -403,6 +404,7 @@ mod tests {
             "SELECT (SELECT SUM(quota_allocated) FROM kitchen_stocks) = 0
                 AND NOT EXISTS (SELECT 1 FROM bank_mutations WHERE claimed_by_chat_id IS NOT NULL)",
         )
+        .persistent(false)
         .fetch_one(db).await.unwrap();
         assert!(untouched);
         // Queued boxes count against the next proposal: 18 - 6 leaves 12.

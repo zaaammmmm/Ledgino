@@ -178,6 +178,7 @@ mod tests {
         reset(&state, ScenarioTag::ScenarioA).await;
         let run_id: Uuid =
             sqlx::query_scalar("INSERT INTO agent_runs (goal_prompt) VALUES ('tes') RETURNING id")
+                .persistent(false)
                 .fetch_one(&state.db)
                 .await
                 .unwrap();
@@ -196,5 +197,11 @@ mod tests {
         assert_eq!(seqs(all), (1..=8).collect::<Vec<_>>());
         let rest = events_after(&state.db, run_id, 5).await.unwrap().unwrap();
         assert_eq!(seqs(rest), [6, 7, 8]);
+        sqlx::query("UPDATE agent_runs SET run_status = 'COMPLETED' WHERE id = $1")
+            .persistent(false)
+            .bind(run_id)
+            .execute(&state.db)
+            .await
+            .unwrap();
     }
 }

@@ -20,6 +20,7 @@ pub async fn test_state() -> (MutexGuard<'static, ()>, AppState) {
     let url = std::env::var("AGENT_TEST_DATABASE_URL").expect("AGENT_TEST_DATABASE_URL required");
     let db = crate::db::connect(&url).await.unwrap();
     let ready: bool = sqlx::query_scalar("SELECT to_regclass('incoming_chats') IS NOT NULL")
+        .persistent(false)
         .fetch_one(&db)
         .await
         .unwrap();
@@ -53,6 +54,7 @@ pub fn session() -> crate::auth::AuthSession {
 /// Clears leftover runs, then seeds one demo scenario.
 pub async fn reset(state: &AppState, scenario: ScenarioTag) {
     sqlx::query("UPDATE agent_runs SET run_status = 'FAILED' WHERE run_status = 'RUNNING'")
+        .persistent(false)
         .execute(&state.db)
         .await
         .unwrap();

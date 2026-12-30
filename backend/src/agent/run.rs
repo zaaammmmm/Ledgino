@@ -733,6 +733,7 @@ mod tests {
 
     async fn count_chats(db: &PgPool, status: &str) -> i64 {
         sqlx::query_scalar("SELECT COUNT(*) FROM incoming_chats WHERE processing_status = $1")
+            .persistent(false)
             .bind(status)
             .fetch_one(db)
             .await
@@ -754,6 +755,7 @@ mod tests {
 
         // An orphaned run stops blocking once it is stale.
         sqlx::query("UPDATE agent_runs SET started_at = NOW() - INTERVAL '6 minutes'")
+            .persistent(false)
             .execute(&state.db)
             .await
             .unwrap();
@@ -783,6 +785,7 @@ mod tests {
         assert_eq!(requests.lock().unwrap().len(), 1);
         let (calls, tokens): (i32, i32) =
             sqlx::query_as("SELECT tool_calls_count, prompt_tokens FROM agent_runs WHERE id = $1")
+                .persistent(false)
                 .bind(run_id)
                 .fetch_one(&state.db)
                 .await
@@ -839,11 +842,13 @@ mod tests {
             "SELECT run_status, steps_taken, tool_calls_count, prompt_tokens, completion_tokens,
                     replan_triggered FROM agent_runs WHERE id = $1",
         )
+        .persistent(false)
         .bind(run_id)
         .fetch_one(&state.db)
         .await
         .unwrap();
         let events: Value = sqlx::query_scalar("SELECT trace_events FROM agent_runs WHERE id = $1")
+            .persistent(false)
             .bind(run_id)
             .fetch_one(&state.db)
             .await
@@ -855,6 +860,7 @@ mod tests {
             "SELECT COUNT(*) FROM pending_approvals p JOIN incoming_chats c ON c.id = p.chat_id
              WHERE p.agent_run_id = $1 AND c.processing_status = 'AWAITING_APPROVAL'",
         )
+        .persistent(false)
         .bind(run_id)
         .fetch_one(&state.db)
         .await
@@ -873,6 +879,7 @@ mod tests {
              FROM pending_approvals p JOIN incoming_chats c ON c.id = p.chat_id
              WHERE p.agent_run_id = $1",
         )
+        .persistent(false)
         .bind(run_id)
         .fetch_all(&state.db)
         .await
@@ -912,6 +919,7 @@ mod tests {
         let (_guard, state) = test_state().await;
         reset(&state, ScenarioTag::ScenarioA).await;
         sqlx::query("UPDATE bank_mutations SET amount_idr = 27000 WHERE reference_code = 'REF-SBA-001'")
+            .persistent(false)
             .execute(&state.db)
             .await
             .unwrap();
