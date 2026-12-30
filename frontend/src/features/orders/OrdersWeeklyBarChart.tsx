@@ -187,7 +187,7 @@ export function OrdersWeeklyBarChart({
                     </span>
                   </span>
                   <span className="hidden sm:block min-h-[14px] truncate text-[10px] font-semibold leading-tight text-accent">
-                    {day.timeRangeLabel || '—'}
+                    {day.timeRangeLabel || '-'}
                   </span>
                 </div>
               </button>
