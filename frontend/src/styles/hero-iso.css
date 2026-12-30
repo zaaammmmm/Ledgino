@@ -1,0 +1,307 @@
+/* Pause all Hero SVG CSS animations when Hero is scrolled out of viewport */
+.ledgino-hero-offscreen .ledgino-iso-svg,
+.ledgino-hero-offscreen .ledgino-iso-svg * {
+  animation-play-state: paused !important;
+}
+
+/* Hero ticker timer bar */
+@keyframes hero-ticker-timer {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.hero-ticker-bar {
+  animation: hero-ticker-timer 7000ms linear forwards;
+}
+
+.hero-ticker-bar[data-paused="true"] {
+  animation-play-state: paused;
+}
+
+/* Lenis smooth scroll base rules */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+/* ProblemSection stacked isometric slabs (scroll-driven via GSAP ScrollTrigger) */
+.problem-slab-move {
+  will-change: transform;
+  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.problem-slab[data-active="true"] .problem-slab-move {
+  transform: translate3d(18px, -4px, 0);
+}
+
+.problem-slab[data-mobile="true"][data-active="true"] .problem-slab-move {
+  transform: translate3d(10px, -3px, 0);
+}
+
+.problem-bit {
+  transform: translateY(4px);
+  opacity: 0.72;
+  transition:
+    transform 460ms cubic-bezier(0.34, 1.4, 0.64, 1),
+    opacity 320ms ease-out;
+}
+
+.problem-slab[data-active="true"] .problem-bit {
+  transform: translateY(-2px);
+  opacity: 1;
+}
+
+.iso-block-lift {
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.iso-block:hover .iso-block-lift,
+.iso-block:focus-visible .iso-block-lift,
+.iso-block[data-active="true"] .iso-block-lift {
+  transform: translateY(-6px);
+}
+
+@keyframes iso-token-slide {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(var(--flow-dx), var(--flow-dy), 0);
+  }
+}
+
+.iso-token-flow {
+  animation: iso-token-slide 4.8s linear infinite;
+}
+
+/* Physical treadmill rise at tail roller, solid march, full swallow inside 01 Struk portal */
+@keyframes iso-intake-march {
+  0% {
+    transform: translate3d(0, 28px, 0);
+  }
+  7% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(var(--intake-dx), var(--intake-dy), 0);
+  }
+}
+
+.iso-intake-cube {
+  will-change: transform;
+  animation: iso-intake-march 9s linear infinite;
+}
+
+@keyframes iso-cell-pulse {
+  0%,
+  100% {
+    opacity: 0.28;
+  }
+  45% {
+    opacity: 1;
+  }
+}
+
+.iso-matrix-cell {
+  animation: iso-cell-pulse 2.8s ease-in-out infinite;
+}
+
+@keyframes iso-led-chase {
+  0%,
+  100% {
+    opacity: 0.28;
+  }
+  28% {
+    opacity: 1;
+  }
+  58% {
+    opacity: 0.35;
+  }
+}
+
+.iso-led-chase {
+  animation: iso-led-chase 1.8s ease-in-out infinite;
+}
+
+@keyframes iso-risk-blink {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  35%,
+  55% {
+    opacity: 1;
+  }
+}
+
+.iso-risk-blink {
+  animation: iso-risk-blink 1.4s ease-in-out infinite;
+}
+
+@keyframes iso-scan-sweep {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(16.9px, 9.8px, 0);
+    opacity: 1;
+  }
+}
+
+.iso-scan-sweep {
+  animation: iso-scan-sweep 2.8s ease-in-out infinite;
+}
+
+@keyframes iso-belt-slat-march {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-14.4px, -8.32px, 0);
+  }
+}
+
+.iso-belt-slat-march {
+  animation: iso-belt-slat-march 0.87s linear infinite;
+}
+
+@keyframes iso-rail-march {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+
+.iso-rail-march {
+  animation: iso-rail-march 1.65s linear infinite;
+}
+
+@keyframes iso-drawer-glow {
+  0%,
+  100% {
+    opacity: 0.22;
+  }
+  50% {
+    opacity: 0.92;
+  }
+}
+
+.iso-drawer-glow {
+  animation: iso-drawer-glow 2.2s ease-in-out infinite;
+}
+
+@keyframes iso-vent-shimmer {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.iso-vent-shimmer {
+  animation: iso-vent-shimmer 2s ease-in-out infinite;
+}
+
+@keyframes iso-keycap-press {
+  0%,
+  65%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.78;
+  }
+  78% {
+    transform: translate3d(0, 2.2px, 0);
+    opacity: 1;
+  }
+}
+
+.iso-keycap-press {
+  animation: iso-keycap-press 2.6s ease-in-out infinite;
+}
+
+@keyframes iso-floor-press {
+  0%,
+  16%,
+  100% {
+    transform: none;
+  }
+  3.5%,
+  8.5% {
+    transform: translateY(9px);
+  }
+}
+
+.iso-floor-press {
+  will-change: transform;
+  animation: iso-floor-press 7.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-delay: var(--t, 0s);
+}
+
+@keyframes iso-floor-pulse {
+  0% {
+    opacity: 0;
+  }
+  2%,
+  7% {
+    opacity: 0.85;
+  }
+  15%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.iso-floor-pulse {
+  opacity: 0;
+  animation: iso-floor-pulse 7.6s linear infinite;
+  animation-delay: var(--t, 0s);
+}
+
+@media (max-width: 1023px) {
+  .ledgino-iso-svg {
+    transform: scale(1.26) translate(-12.5%, -7%);
+    transform-origin: center center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-ticker-bar {
+    animation: none;
+    transform: scaleX(1);
+  }
+
+  .iso-token-flow,
+  .iso-intake-cube,
+  .iso-matrix-cell,
+  .iso-led-chase,
+  .iso-risk-blink,
+  .iso-scan-sweep,
+  .iso-belt-slat-march,
+  .iso-rail-march,
+  .iso-drawer-glow,
+  .iso-vent-shimmer,
+  .iso-keycap-press,
+  .iso-floor-press {
+    animation: none;
+    opacity: 0.9;
+  }
+
+  .iso-floor-pulse {
+    animation: none;
+    opacity: 0;
+  }
+}

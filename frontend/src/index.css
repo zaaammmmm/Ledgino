@@ -1,0 +1,154 @@
+@import "tailwindcss";
+@import "./styles/tokens.css";
+@import "./styles/transitions.css";
+@import "./styles/nav.css";
+@import "./styles/hero-iso.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    font-family: var(--font-body);
+    font-feature-settings: "cv05" 1, "cv11" 1;
+    overflow-x: clip;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-head);
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1, "cv05" 1, "cv11" 1;
+  }
+
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  input:disabled,
+  select:disabled {
+    cursor: not-allowed;
+  }
+
+  ::selection {
+    background-color: var(--accent-soft);
+    color: var(--ink-primary);
+  }
+
+  a {
+    text-underline-offset: 4px;
+  }
+}
+
+/* Landing page single-font lock: unifies all UI, labels, and SVG text to Inter */
+.landing-font-unified {
+  --font-code: var(--font-body);
+  --font-mono: var(--font-body);
+}
+
+/* Subtle tactile press feedback on landing page buttons & CTA links */
+.landing-font-unified a[class*="min-h-11"]:active,
+.landing-font-unified button[class*="min-h-11"]:active,
+.landing-font-unified .nav-btn-wipe:active {
+  transform: scale(0.985);
+}
+
+/* Wayfarer double focus ring */
+:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--ink-primary);
+}
+
+[data-surface="dark"] :focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 2px var(--surface-night), 0 0 0 4px var(--focus-dark);
+}
+
+.onboarding-underline-input:focus,
+.onboarding-underline-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+@keyframes ledger-fade-in {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ledger-panel-swap {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ledger-modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-page-enter {
+  animation: ledger-fade-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-tab-swap {
+  animation: ledger-panel-swap 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-modal-in {
+  animation: ledger-modal-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .landing-font-unified a[class*="min-h-11"]:active,
+  .landing-font-unified button[class*="min-h-11"]:active,
+  .landing-font-unified .nav-btn-wipe:active {
+    transform: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-property: none !important;
+  }
+}
