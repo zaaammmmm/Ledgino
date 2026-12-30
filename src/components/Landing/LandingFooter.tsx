@@ -21,7 +21,7 @@ const FOOTER_COLUMNS = [
     barClass: 'bg-[#a7f3d0] text-[#064e3b]',
     links: [
       { label: 'Daftar Akun', href: '/login', type: 'route' as const },
-      { label: 'Lihat Simulasi', href: '/preview', type: 'route' as const },
+      { label: 'Prinsip Agen', href: '#prinsip-agen', type: 'anchor' as const },
       { label: 'Uji Buku Kas', href: '#coba-sekarang', type: 'anchor' as const },
     ],
   },

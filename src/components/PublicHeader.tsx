@@ -103,15 +103,6 @@ export function PublicHeader() {
                   </Link>
                 )
               })}
-
-              <Link
-                to="/preview"
-                aria-current={pathname === '/preview' ? 'page' : undefined}
-                data-active={pathname === '/preview' ? 'true' : undefined}
-                className="nav-link-box"
-              >
-                Simulasi
-              </Link>
             </div>
 
             {/* Desktop Right Actions: crisp sharp-cornered button with wipe hover */}
@@ -233,46 +224,14 @@ export function PublicHeader() {
                 </Link>
               )
             })}
-
-            <Link
-              to="/preview"
-              tabIndex={drawerTabIndex}
-              onClick={() => setMenuOpen(false)}
-              className="flex items-baseline gap-4 py-4 text-ink no-underline transition-colors hover:text-accent"
-            >
-              <span
-                className="sm-item-num font-mono text-xs text-ink-muted tabular-nums"
-                style={{ '--sm-i': 3 } as CSSProperties}
-              >
-                04
-              </span>
-              <span className="sm-item-mask">
-                <span
-                  className={`sm-item-label font-display text-xl font-normal tracking-[-0.015em] ${
-                    pathname === '/preview' ? 'bg-accent-soft px-2 font-medium' : ''
-                  }`}
-                  style={{ '--sm-i': 3 } as CSSProperties}
-                >
-                  Simulasi
-                </span>
-              </span>
-            </Link>
           </div>
 
-          <div className="sm-drawer-actions grid grid-cols-2 gap-2 pt-6">
-            <Link
-              to="/preview"
-              tabIndex={drawerTabIndex}
-              onClick={() => setMenuOpen(false)}
-              className="inline-flex h-11 items-center justify-center border border-hairline bg-subtle px-3 text-sm font-medium text-ink"
-            >
-              Lihat Simulasi
-            </Link>
+          <div className="sm-drawer-actions pt-6">
             <Link
               to="/login"
               tabIndex={drawerTabIndex}
               onClick={() => setMenuOpen(false)}
-              className="inline-flex h-11 items-center justify-between gap-2 bg-ink px-3.5 text-sm font-medium text-white"
+              className="inline-flex h-11 w-full items-center justify-between gap-2 bg-ink px-4 text-sm font-medium text-white"
             >
               <span>Daftar Akun</span>
               <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden="true" />

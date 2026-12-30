@@ -153,18 +153,18 @@ export function LedginoHero() {
       className={`bg-surface pt-6 lg:pt-8 ${heroOffscreen ? 'ledgino-hero-offscreen' : ''}`}
     >
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-        {/* 1. Full-width 2-line architectural display headline (SplitText per-word masked rise) */}
+        {/* 1. Full-width 2-line architectural display headline (GPU-only SplitText per-word rise) */}
         <div className="pb-5 lg:pb-7">
           <h1
             id="hero-title"
-            className="font-display text-[clamp(2.35rem,5.8vw,4.9rem)] font-medium leading-[1.04] tracking-[-0.035em] text-ink"
+            className="font-display text-[clamp(2.35rem,5.8vw,4.9rem)] font-medium leading-[1.06] tracking-[-0.035em] text-ink"
           >
             <SplitText
               text="Cocokkan struk bank."
               immediate
               delay={0.12}
               stagger={0.095}
-              duration={1.2}
+              duration={1.15}
               className="block"
             />
             <span
@@ -179,7 +179,7 @@ export function LedginoHero() {
                 immediate
                 delay={0.34}
                 stagger={0.095}
-                duration={1.2}
+                duration={1.15}
               />
             </span>
           </h1>
@@ -220,18 +220,18 @@ export function LedginoHero() {
                 />
               </Link>
 
-              <Link
-                to="/preview"
+              <a
+                href="#cara-kerja"
                 data-reveal
                 className="group inline-flex min-h-11 items-center justify-between gap-2 border border-hairline bg-surface px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-subtle"
               >
-                <span>Lihat Simulasi</span>
+                <span>Lihat Cara Kerja</span>
                 <ArrowRight
                   className="size-4 text-ink-muted transition-transform duration-300 group-hover:translate-x-0.5 group-hover:text-ink"
                   strokeWidth={1.75}
                   aria-hidden="true"
                 />
-              </Link>
+              </a>
             </div>
           </div>
 

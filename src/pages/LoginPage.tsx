@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Eye, EyeOff, KeyRound, ShieldCheck } from 'lucide-react'
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { BrandMark } from '../components/BrandMark'
 import { PublicHeader } from '../components/PublicHeader'
 import { isAuthenticated, setToken } from '../lib/auth'
@@ -283,15 +283,6 @@ export function LoginPage() {
               >
                 Isi Otomatis Akun Demo Juri
               </button>
-            </div>
-
-            <div className="border-t border-hairline pt-4 text-center">
-              <Link
-                to="/preview"
-                className="inline-flex min-h-11 items-center justify-center px-3 py-2 text-sm font-semibold text-accent hover:text-accent-hover underline"
-              >
-                Lihat Tinjauan Baca-Saja Tanpa Login (/preview)
-              </Link>
             </div>
           </section>
         </div>

@@ -355,18 +355,18 @@ export function ClosingCtaSection() {
                 <span className="relative z-10">Daftar Sekarang</span>
               </Link>
 
-              <Link
-                to="/preview"
+              <a
+                href="#cara-kerja"
                 data-reveal
                 className="group inline-flex min-h-11 items-center gap-2 bg-surface px-5 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-canvas"
               >
-                <span>Lihat Simulasi</span>
+                <span>Lihat Cara Kerja</span>
                 <ArrowRight
                   className="size-4 text-ink-muted transition-transform duration-300 group-hover:translate-x-0.5 group-hover:text-ink"
                   strokeWidth={1.75}
                   aria-hidden="true"
                 />
-              </Link>
+              </a>
             </div>
 
             {/* White interactive preview strip synced to the 16 isometric tiles */}
