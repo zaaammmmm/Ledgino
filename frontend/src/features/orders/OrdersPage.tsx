@@ -134,6 +134,7 @@ export function OrdersPage() {
           )}
           <button
             type="button"
+            data-simulator-trigger="true"
             aria-expanded={showForm}
             onClick={() => setShowForm((prev) => !prev)}
             className="t-press inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white hover:bg-ink-hover whitespace-nowrap"

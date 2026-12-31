@@ -1,5 +1,7 @@
 import { Printer } from 'lucide-react'
 import { formatSlotLabel } from '@/lib/formatters'
+import { ListPagination } from '@/components/ui/ListPagination'
+import { usePagination } from '@/hooks/usePagination'
 import type { KitchenTicket } from '@/types/api'
 
 interface KitchenTicketsTabProps {
@@ -7,6 +9,8 @@ interface KitchenTicketsTabProps {
 }
 
 export function KitchenTicketsTab({ tickets }: KitchenTicketsTabProps) {
+  const pagination = usePagination(tickets, 5)
+
   if (tickets.length === 0) {
     return (
       <div
@@ -38,7 +42,7 @@ export function KitchenTicketsTab({ tickets }: KitchenTicketsTabProps) {
       </div>
 
       <ul className="space-y-4">
-        {tickets.map((ticket) => (
+        {pagination.pageItems.map((ticket) => (
           <li
             key={ticket.stock_id}
             className="overflow-hidden rounded-[16px] border border-hairline bg-surface"
@@ -98,6 +102,17 @@ export function KitchenTicketsTab({ tickets }: KitchenTicketsTabProps) {
           </li>
         ))}
       </ul>
+
+      <ListPagination
+        page={pagination.page}
+        totalPages={pagination.totalPages}
+        totalItems={pagination.totalItems}
+        startIndex={pagination.startIndex}
+        endIndex={pagination.endIndex}
+        onPageChange={pagination.setPage}
+        itemLabel="tiket masak"
+        className="px-0 sm:px-0 pb-0"
+      />
     </div>
   )
 }

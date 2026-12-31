@@ -1,4 +1,7 @@
 import { formatShortTime } from '@/lib/formatters'
+import { isJurySession } from '@/lib/auth'
+import { ListPagination } from '@/components/ui/ListPagination'
+import { usePagination } from '@/hooks/usePagination'
 import type {
   DecisionType,
   ExecutedOrderAudit,
@@ -46,6 +49,9 @@ function summarizePayload(payload: Record<string, unknown>): string[] {
 }
 
 export function AuditLogTab({ auditLogs, chatsById }: AuditLogTabProps) {
+  const showTechnical = isJurySession()
+  const pagination = usePagination(auditLogs, 5)
+
   if (auditLogs.length === 0) {
     return (
       <div
@@ -63,8 +69,9 @@ export function AuditLogTab({ auditLogs, chatsById }: AuditLogTabProps) {
   }
 
   return (
-    <ul className="space-y-4">
-      {auditLogs.map((log) => {
+    <div className="space-y-4">
+      <ul className="space-y-4">
+        {pagination.pageItems.map((log) => {
         const meta = DECISION_META[log.decision_type]
         const chat = chatsById.get(log.chat_id)
         const originalLines = summarizePayload(log.agent_original_payload)
@@ -116,26 +123,40 @@ export function AuditLogTab({ auditLogs, chatsById }: AuditLogTabProps) {
               </div>
             </div>
 
-            {/* Technical JSON tucked neatly for Judges */}
-            <details className="border-t border-hairline px-5 py-3">
-              <summary className="text-xs font-semibold text-ink-muted hover:text-ink">
-                Lihat detail data teknis JSON (untuk Juri)
-              </summary>
-              <pre className="mt-2.5 overflow-x-auto rounded-[10px] bg-ink p-3 font-mono text-xs text-white">
-                {JSON.stringify(
-                  {
-                    agent_original_payload: log.agent_original_payload,
-                    human_final_payload: log.human_final_payload,
-                    human_edit_diff: log.human_edit_diff,
-                  },
-                  null,
-                  2,
-                )}
-              </pre>
-            </details>
+            {/* Technical JSON tucked neatly for Judges only */}
+            {showTechnical && (
+              <details className="border-t border-hairline px-5 py-3">
+                <summary className="text-xs font-semibold text-ink-muted hover:text-ink">
+                  Lihat detail data teknis JSON (untuk Juri)
+                </summary>
+                <pre className="mt-2.5 overflow-x-auto rounded-[10px] bg-ink p-3 font-mono text-xs text-white">
+                  {JSON.stringify(
+                    {
+                      agent_original_payload: log.agent_original_payload,
+                      human_final_payload: log.human_final_payload,
+                      human_edit_diff: log.human_edit_diff,
+                    },
+                    null,
+                    2,
+                  )}
+                </pre>
+              </details>
+            )}
           </li>
         )
       })}
-    </ul>
+      </ul>
+
+      <ListPagination
+        page={pagination.page}
+        totalPages={pagination.totalPages}
+        totalItems={pagination.totalItems}
+        startIndex={pagination.startIndex}
+        endIndex={pagination.endIndex}
+        onPageChange={pagination.setPage}
+        itemLabel="jejak putusan"
+        className="px-0 sm:px-0 pb-0"
+      />
+    </div>
   )
 }

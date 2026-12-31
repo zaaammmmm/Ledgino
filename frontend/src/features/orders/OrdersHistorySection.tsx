@@ -13,6 +13,8 @@ import {
   formatShortTime,
 } from '@/lib/formatters'
 import { OriginSelect } from '@/components/ui/OriginSelect'
+import { ListPagination } from '@/components/ui/ListPagination'
+import { usePagination } from '@/hooks/usePagination'
 import type { IncomingChatSummary } from '@/types/api'
 import type { OrderFilterKey } from '@/lib/orders/ordersAnalytics'
 import {
@@ -52,6 +54,12 @@ export function OrdersHistorySection({
   onResetFilters,
   onOpenReceipt,
 }: OrdersHistorySectionProps) {
+  const pagination = usePagination(
+    filteredChats,
+    5,
+    `${filter}|${sortBy}|${searchQuery}`,
+  )
+
   return (
     <section
       data-tour="orders-inbox"
@@ -160,8 +168,9 @@ export function OrdersHistorySection({
           </p>
         </div>
       ) : (
-        <ul className="divide-y divide-hairline overflow-hidden rounded-b-[20px] sm:rounded-b-[22px]">
-          {filteredChats.map((chat, idx) => {
+        <>
+          <ul className="divide-y divide-hairline overflow-hidden">
+            {pagination.pageItems.map((chat, idx) => {
             const status = FRIENDLY_STATUS[chat.processing_status]
             const claimed = chat.extracted_receipt_cache?.claimed_amount_idr
             const anomalyNote =
@@ -277,7 +286,17 @@ export function OrdersHistorySection({
               </li>
             )
           })}
-        </ul>
+          </ul>
+          <ListPagination
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            onPageChange={pagination.setPage}
+            itemLabel="pesanan"
+          />
+        </>
       )}
     </section>
   )

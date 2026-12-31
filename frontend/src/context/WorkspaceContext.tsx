@@ -170,15 +170,26 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
   }, [reloadTick])
 
-  // Silent polling only when Real-Time mode is ON and tab is visible (0 requests in Manual mode)
+  // Fast silent polling (3s) when Real-Time mode is ON and tab is visible; also refresh immediately on tab focus.
   useEffect(() => {
     if (!autoRunEnabled || isMockMode || isLoading) return
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         silentRefreshWorkspace()
       }
-    }, 8000)
-    return () => window.clearInterval(timer)
+    }, 3000)
+    const onVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        silentRefreshWorkspace()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityOrFocus)
+    window.addEventListener('focus', onVisibilityOrFocus)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibilityOrFocus)
+      window.removeEventListener('focus', onVisibilityOrFocus)
+    }
   }, [autoRunEnabled, isMockMode, isLoading, silentRefreshWorkspace])
 
   const setAutoRunEnabled = useCallback(

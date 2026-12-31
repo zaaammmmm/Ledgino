@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { AlertTriangle, Download, FileText } from 'lucide-react'
 import { downloadIascBundlePdf } from '@/lib/outputs'
+import { ListPagination } from '@/components/ui/ListPagination'
+import { usePagination } from '@/hooks/usePagination'
 import type { ExecutedOrderAudit, IncomingChatSummary } from '@/types/api'
 
 interface IascPdfTabProps {
@@ -13,6 +15,7 @@ export function IascPdfTab({ auditLogs, chatsById }: IascPdfTabProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const readyLogs = auditLogs.filter((log) => log.iasc_pdf_ready)
+  const pagination = usePagination(readyLogs, 5)
 
   async function handleDownload(approvalId: string) {
     if (downloadingId) return
@@ -66,7 +69,7 @@ export function IascPdfTab({ auditLogs, chatsById }: IascPdfTabProps) {
       )}
 
       <ul className="space-y-3.5">
-        {readyLogs.map((log) => {
+        {pagination.pageItems.map((log) => {
           const chat = chatsById.get(log.chat_id)
           const isDownloading = downloadingId === log.approval_id
 
@@ -109,6 +112,17 @@ export function IascPdfTab({ auditLogs, chatsById }: IascPdfTabProps) {
           )
         })}
       </ul>
+
+      <ListPagination
+        page={pagination.page}
+        totalPages={pagination.totalPages}
+        totalItems={pagination.totalItems}
+        startIndex={pagination.startIndex}
+        endIndex={pagination.endIndex}
+        onPageChange={pagination.setPage}
+        itemLabel="berkas PDF"
+        className="px-0 sm:px-0 pb-0"
+      />
     </div>
   )
 }

@@ -4,6 +4,9 @@ const JUDGE_CODE_KEY = 'ledgino_judge_code'
 const IS_DEMO_SESSION_KEY = 'ledgino_is_demo_session'
 const ACCOUNT_CREATED_KEY = 'ledgino_account_created'
 const UMKM_PROFILE_KEY = 'ledgino_umkm_profile_v1'
+const DEMO_OWNER_EMAIL =
+  (import.meta.env.VITE_DEMO_OWNER_EMAIL as string | undefined) ||
+  'demo-juri@ledgino'
 
 export type ViewerAuthState = 'authenticated' | 'returning' | 'visitor'
 
@@ -97,4 +100,36 @@ export function setJudgeCode(code: string): void {
 
 export function clearJudgeCode(): void {
   sessionStorage.removeItem(JUDGE_CODE_KEY)
+}
+
+export function getSessionEmail(): string | null {
+  const token = getToken()
+  if (!token) return null
+  if (token === 'offline-demo-session') return DEMO_OWNER_EMAIL
+  if (token === 'local-owner-session') return null
+
+  const dotIdx = token.indexOf('.')
+  if (dotIdx <= 0) return null
+
+  try {
+    const b64 = token.slice(0, dotIdx).replace(/-/g, '+').replace(/_/g, '/')
+    const padded = b64.padEnd(Math.ceil(b64.length / 4) * 4, '=')
+    const parsed = JSON.parse(atob(padded)) as { email?: unknown }
+    return typeof parsed.email === 'string' ? parsed.email : null
+  } catch {
+    return null
+  }
+}
+
+export function isJurySession(): boolean {
+  if (getJudgeCode()) return true
+  const demoFlag = sessionStorage.getItem(IS_DEMO_SESSION_KEY)
+  if (demoFlag === 'true') return true
+  if (demoFlag === 'false') return false
+  const token = getToken()
+  if (token === 'offline-demo-session') return true
+  if (token === 'local-owner-session') return false
+  const email = getSessionEmail()
+  if (!email) return false
+  return email.trim().toLowerCase() === DEMO_OWNER_EMAIL.trim().toLowerCase()
 }

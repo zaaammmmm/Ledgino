@@ -5,6 +5,7 @@ import type {
   AgentRunSummary,
   IncomingChatSummary,
   PendingApproval,
+  ScenarioTag,
 } from '@/types/api'
 import { useAgentTraceStream } from '@/hooks/useAgentTraceStream'
 import { FirstLoginCheckConsole } from './FirstLoginCheckConsole'
@@ -22,6 +23,14 @@ interface OrderFlowBoardProps {
   onToggleAutoRun: (enabled: boolean) => void
   onRunPrompt: (prompt?: string) => void
   onReloadWorkspace: () => void
+  isJury: boolean
+  selectedScenario: ScenarioTag
+  onScenarioChange: (scenario: ScenarioTag) => void
+  isResetting: boolean
+  onResetScenario: (scenario: ScenarioTag) => void
+  judgeCodeDraft: string
+  onJudgeCodeDraftChange: (value: string) => void
+  onSaveJudgeCode: () => void
 }
 
 const DEFAULT_CHECK_PROMPT =
@@ -39,34 +48,32 @@ export function OrderFlowBoard({
   onToggleAutoRun,
   onRunPrompt,
   onReloadWorkspace,
+  isJury,
+  selectedScenario,
+  onScenarioChange,
+  isResetting,
+  onResetScenario,
+  judgeCodeDraft,
+  onJudgeCodeDraftChange,
+  onSaveJudgeCode,
 }: OrderFlowBoardProps) {
-  const { events } = useAgentTraceStream({
+  const {
+    events,
+    lastEventId,
+    replanTriggered,
+    connectionState,
+    errorMessage: streamError,
+    reconnect,
+  } = useAgentTraceStream({
     runId: run?.id ?? null,
     runStatus: run?.run_status ?? null,
-    initialReplanTriggered: run?.replan_triggered,
+    initialEvents: run?.trace_events ?? [],
+    initialReplanTriggered: run?.replan_triggered ?? false,
     onRunFinished: onReloadWorkspace,
   })
 
   const sectionRef = useRef<HTMLDivElement>(null)
   const isBusy = isStarting || run?.run_status === 'RUNNING'
-
-  const latestEvent = events.at(-1) ?? null
-  const activeStep = useMemo(() => {
-    if (!isBusy && events.length === 0) return 0
-    if (
-      latestEvent?.tool_name === 'verify_bank_mutation' ||
-      latestEvent?.tool_name === 'check_kitchen_inventory'
-    ) {
-      return 2
-    }
-    if (
-      latestEvent?.event_type === 'PROPOSAL_QUEUED' ||
-      latestEvent?.event_type === 'RUN_FINISHED'
-    ) {
-      return 3
-    }
-    return 1
-  }, [isBusy, events.length, latestEvent])
 
   const priorityOrders = useMemo(
     () =>
@@ -180,11 +187,27 @@ export function OrderFlowBoard({
 
       {!autoRunEnabled ? (
         <FirstLoginCheckConsole
+          run={run}
+          events={events}
+          lastEventId={lastEventId}
+          replanTriggered={replanTriggered}
+          connectionState={connectionState}
+          streamError={streamError}
+          pendingCount={pendingCount}
           goalPrompt={goalPrompt}
           onGoalPromptChange={onGoalPromptChange}
           isBusy={isBusy}
-          activeStep={activeStep}
           onSubmitCheck={handleSubmitCheck}
+          onReconnectTrace={reconnect}
+          onReloadWorkspace={onReloadWorkspace}
+          isJury={isJury}
+          selectedScenario={selectedScenario}
+          onScenarioChange={onScenarioChange}
+          isResetting={isResetting}
+          onResetScenario={onResetScenario}
+          judgeCodeDraft={judgeCodeDraft}
+          onJudgeCodeDraftChange={onJudgeCodeDraftChange}
+          onSaveJudgeCode={onSaveJudgeCode}
         />
       ) : (
         <RealtimeOrderLists

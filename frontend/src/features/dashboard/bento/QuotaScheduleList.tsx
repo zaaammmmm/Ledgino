@@ -1,5 +1,7 @@
 import type { KitchenStock } from '@/types/api'
 import { formatSlotLabel } from '@/lib/formatters'
+import { ListPagination } from '@/components/ui/ListPagination'
+import { usePagination } from '@/hooks/usePagination'
 
 interface QuotaScheduleListProps {
   visibleStocks: KitchenStock[]
@@ -12,9 +14,11 @@ export function QuotaScheduleList({
   activeStockId,
   onSelectSlot,
 }: QuotaScheduleListProps) {
+  const pagination = usePagination(visibleStocks, 4)
+
   return (
     <div className="space-y-2.5 sm:col-span-6">
-      {visibleStocks.map((stock) => {
+      {pagination.pageItems.map((stock) => {
         const isSelected = stock.id === activeStockId
         const pct =
           stock.quota_total > 0
@@ -97,6 +101,17 @@ export function QuotaScheduleList({
           </button>
         )
       })}
+      <ListPagination
+        page={pagination.page}
+        totalPages={pagination.totalPages}
+        totalItems={pagination.totalItems}
+        startIndex={pagination.startIndex}
+        endIndex={pagination.endIndex}
+        onPageChange={pagination.setPage}
+        itemLabel="jadwal"
+        compact
+        className="px-0 sm:px-0 pb-0"
+      />
     </div>
   )
 }

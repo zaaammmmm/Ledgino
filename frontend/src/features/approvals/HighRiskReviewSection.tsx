@@ -3,6 +3,8 @@ import { AlertTriangle, Building2, ReceiptText, ShieldAlert } from 'lucide-react
 import { formatIdr } from '@/lib/formatters'
 import type { IncomingChatSummary, PendingApproval } from '@/types/api'
 import { friendlyAnomalyLabel, readNumber, readString } from '@/lib/approvalHelpers'
+import { ListPagination } from '@/components/ui/ListPagination'
+import { usePagination } from '@/hooks/usePagination'
 
 interface HighRiskReviewSectionProps {
   items: PendingApproval[]
@@ -21,6 +23,8 @@ export function HighRiskReviewSection({
   onReplyChange,
   onDecide,
 }: HighRiskReviewSectionProps) {
+  const pagination = usePagination(items, 3)
+
   if (items.length === 0) return null
 
   return (
@@ -34,7 +38,7 @@ export function HighRiskReviewSection({
       </h2>
 
       <ul className="space-y-4">
-        {items.map((item, idx) => {
+        {pagination.pageItems.map((item, idx) => {
           const chat = chatsById.get(item.chat_id)
           const payload = item.agent_proposed_payload
           const claimedAmount =
@@ -148,6 +152,19 @@ export function HighRiskReviewSection({
           )
         })}
       </ul>
+
+      <div className="overflow-hidden rounded-[18px] border border-hairline bg-surface">
+        <ListPagination
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          totalItems={pagination.totalItems}
+          startIndex={pagination.startIndex}
+          endIndex={pagination.endIndex}
+          onPageChange={pagination.setPage}
+          itemLabel="struk bermasalah"
+          className="border-t-0"
+        />
+      </div>
     </section>
   )
 }

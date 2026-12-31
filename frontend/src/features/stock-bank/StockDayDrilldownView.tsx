@@ -5,6 +5,8 @@ import {
   type ScheduleDayCell,
 } from '@/lib/stockCalendarUtils'
 import { MiniCapacityRing } from './MiniCapacityRing'
+import { ListPagination } from '@/components/ui/ListPagination'
+import { usePagination } from '@/hooks/usePagination'
 import type { KitchenTicket } from '@/types/api'
 
 interface StockDayDrilldownViewProps {
@@ -24,6 +26,8 @@ export function StockDayDrilldownView({
   onBack,
   onSelectDayKey,
 }: StockDayDrilldownViewProps) {
+  const pagination = usePagination(selectedDay.stocks, 4, selectedDay.dateKey)
+
   return (
     <>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
@@ -81,7 +85,7 @@ export function StockDayDrilldownView({
         </div>
       ) : (
         <div className="space-y-4">
-          {selectedDay.stocks.map((stock) => {
+          {pagination.pageItems.map((stock) => {
             const pct =
               stock.quota_total > 0
                 ? Math.min(
@@ -228,6 +232,17 @@ export function StockDayDrilldownView({
               </article>
             )
           })}
+          <ListPagination
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            onPageChange={pagination.setPage}
+            itemLabel="kloter"
+            compact
+            className="px-0 sm:px-0 pb-0"
+          />
         </div>
       )}
     </>

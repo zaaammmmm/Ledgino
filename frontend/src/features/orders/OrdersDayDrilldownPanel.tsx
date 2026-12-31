@@ -5,6 +5,8 @@ import {
   formatIdr,
   formatShortTime,
 } from '@/lib/formatters'
+import { ListPagination } from '@/components/ui/ListPagination'
+import { usePagination } from '@/hooks/usePagination'
 import type { DayBucket } from '@/lib/orders/ordersAnalytics'
 
 interface OrdersDayDrilldownPanelProps {
@@ -22,6 +24,8 @@ export function OrdersDayDrilldownPanel({
   onBack,
   onSelectDayKey,
 }: OrdersDayDrilldownPanelProps) {
+  const pagination = usePagination(selectedDay.chats, 4, selectedDay.dateKey)
+
   return (
     <div ref={detailRef} className="t-panel-swap flex h-full flex-col space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
@@ -104,8 +108,8 @@ export function OrdersDayDrilldownPanel({
             </div>
           </div>
 
-          <ul className="max-h-[290px] space-y-2.5 overflow-y-auto pr-1">
-            {selectedDay.chats.map((chat) => {
+          <ul className="space-y-2.5">
+            {pagination.pageItems.map((chat) => {
               const cleanName = chat.sender_display_name
                 .replace(/\[.*?\]/g, '')
                 .trim()
@@ -162,6 +166,17 @@ export function OrdersDayDrilldownPanel({
               )
             })}
           </ul>
+          <ListPagination
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            onPageChange={pagination.setPage}
+            itemLabel="pesanan"
+            compact
+            className="px-0 sm:px-0 pt-3 pb-0"
+          />
         </>
       )}
     </div>

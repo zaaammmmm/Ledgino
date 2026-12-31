@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import type { CSSProperties } from 'react'
 import { useOrderSimulator } from '@/hooks/orders/useOrderSimulator'
 import { WhatsappChatBody } from './WhatsappChatBody'
@@ -19,14 +19,26 @@ export function OrderSimulatorDrawer({
   onSuccessRefresh,
 }: OrderSimulatorDrawerProps) {
   const sim = useOrderSimulator({ isMockMode, onSuccessRefresh })
+  const panelRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     if (!isOpen) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
     }
+    const onPointerDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null
+      if (!target) return
+      if (panelRef.current?.contains(target)) return
+      if (target.closest('[data-simulator-trigger="true"]')) return
+      onClose()
+    }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    document.addEventListener('mousedown', onPointerDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('mousedown', onPointerDown)
+    }
   }, [isOpen, onClose])
 
   if (!isOpen) return null
@@ -37,6 +49,7 @@ export function OrderSimulatorDrawer({
       onClick={onClose}
     >
       <section
+        ref={panelRef}
         aria-label="Form Simulator Pesan Uji Pembeli"
         onClick={(e) => e.stopPropagation()}
         style={{ '--t-origin': 'top right' } as CSSProperties}

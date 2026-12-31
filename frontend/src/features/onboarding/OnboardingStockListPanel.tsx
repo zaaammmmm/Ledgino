@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
 import { formatIdr, formatSlotLabel } from '@/lib/formatters'
+import { ListPagination } from '@/components/ui/ListPagination'
+import { usePagination } from '@/hooks/usePagination'
 import {
   getStockCategoryTemplates,
   OTHER_STOCK_CATEGORY,
@@ -55,6 +57,8 @@ export function OnboardingStockListPanel({
     }
     return addedStocks.filter((st) => st.category === activeFilter)
   }, [activeFilter, addedStocks, templates])
+
+  const pagination = usePagination(filteredStocks, 4, activeFilter)
 
   const totalQuota = useMemo(
     () => addedStocks.reduce((sum, st) => sum + st.quota_total, 0),
@@ -144,8 +148,9 @@ export function OnboardingStockListPanel({
           </p>
         </div>
       ) : (
-        <ul className="max-h-64 divide-y divide-hairline overflow-y-auto rounded-[14px] border border-hairline bg-surface">
-          {filteredStocks.map((st) => {
+        <div className="overflow-hidden rounded-[14px] border border-hairline bg-surface">
+          <ul className="divide-y divide-hairline">
+            {pagination.pageItems.map((st) => {
             const isEditing = editingStockId === st.id
             return (
               <li
@@ -203,7 +208,18 @@ export function OnboardingStockListPanel({
               </li>
             )
           })}
-        </ul>
+          </ul>
+          <ListPagination
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            onPageChange={pagination.setPage}
+            itemLabel="menu"
+            compact
+          />
+        </div>
       )}
     </div>
   )

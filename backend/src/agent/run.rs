@@ -280,37 +280,74 @@ async fn supervise(
     db: PgPool,
     gemini: GeminiClient,
     owner_email: String,
-    run_id: Uuid,
-    goal: String,
+    mut run_id: Uuid,
+    mut goal: String,
 ) {
-    let loop_db = db.clone();
-    let loop_owner = owner_email.clone();
-    let task = tokio::spawn(async move {
-        let run = run_loop(&loop_db, &gemini, &loop_owner, run_id, &goal);
-        tokio::time::timeout(RUN_DEADLINE, run).await
-    });
-    let (status, event) = match task.await {
-        Ok(Ok(Ok(report))) => {
-            tracing::info!(%run_id, status = report.status, proposals = report.proposals.len(),
-                "agent run finished");
-            (report.status, report.finished_event())
+    loop {
+        let loop_db = db.clone();
+        let loop_owner = owner_email.clone();
+        let loop_gemini = gemini.clone();
+        let loop_goal = goal.clone();
+        let task = tokio::spawn(async move {
+            let run = run_loop(&loop_db, &loop_gemini, &loop_owner, run_id, &loop_goal);
+            tokio::time::timeout(RUN_DEADLINE, run).await
+        });
+        let (status, event) = match task.await {
+            Ok(Ok(Ok(report))) => {
+                tracing::info!(%run_id, status = report.status, proposals = report.proposals.len(),
+                    "agent run finished");
+                (report.status, report.finished_event())
+            }
+            Ok(Ok(Err(err))) => {
+                tracing::error!(%run_id, error = %err, "agent run failed");
+                ("FAILED", failed_event(err.owner_message()))
+            }
+            Ok(Err(_)) => {
+                tracing::error!(%run_id, "agent run hit its deadline");
+                ("FAILED", failed_event("Agen berhenti karena terlalu lama. Coba jalankan lagi."))
+            }
+            Err(err) => {
+                tracing::error!(%run_id, error = %err, "agent run crashed");
+                ("FAILED", failed_event("Agen berhenti karena gangguan. Coba jalankan lagi."))
+            }
+        };
+        if let Err(err) = finish_run(&db, &owner_email, run_id, status, event).await {
+            // The row stays RUNNING until the stale check in `create_run` clears it.
+            tracing::error!(%run_id, error = %err, "failed to close agent run");
+            return;
         }
-        Ok(Ok(Err(err))) => {
-            tracing::error!(%run_id, error = %err, "agent run failed");
-            ("FAILED", failed_event(err.owner_message()))
+        if status == "FAILED" {
+            return;
         }
-        Ok(Err(_)) => {
-            tracing::error!(%run_id, "agent run hit its deadline");
-            ("FAILED", failed_event("Agen berhenti karena terlalu lama. Coba jalankan lagi."))
+
+        // If new chats arrived while this run was executing and auto-run is enabled, chain the next run immediately.
+        let should_follow_up: bool = sqlx::query_scalar(
+            "SELECT COALESCE((SELECT auto_run_enabled FROM owner_accounts WHERE LOWER(email) = $1), FALSE)
+                AND EXISTS(
+                    SELECT 1 FROM incoming_chats c
+                    JOIN agent_runs r ON r.id = $2
+                    WHERE c.owner_email = $1
+                      AND c.processing_status = 'UNPROCESSED'
+                      AND c.received_at >= r.started_at
+                )",
+        )
+        .persistent(false)
+        .bind(&owner_email)
+        .bind(run_id)
+        .fetch_one(&db)
+        .await
+        .unwrap_or(false);
+
+        if !should_follow_up {
+            return;
         }
-        Err(err) => {
-            tracing::error!(%run_id, error = %err, "agent run crashed");
-            ("FAILED", failed_event("Agen berhenti karena gangguan. Coba jalankan lagi."))
+        match create_auto_run(&db, &owner_email, AUTO_RUN_GOAL).await {
+            Ok(Some(next_run_id)) => {
+                run_id = next_run_id;
+                goal = AUTO_RUN_GOAL.to_string();
+            }
+            _ => return,
         }
-    };
-    if let Err(err) = finish_run(&db, &owner_email, run_id, status, event).await {
-        // The row stays RUNNING until the stale check in `create_run` clears it.
-        tracing::error!(%run_id, error = %err, "failed to close agent run");
     }
 }
 

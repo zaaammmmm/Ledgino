@@ -8,6 +8,8 @@ import type {
   PendingApproval,
 } from '@/types/api'
 import type { MediumEditState } from '@/lib/approvalHelpers'
+import { ListPagination } from '@/components/ui/ListPagination'
+import { usePagination } from '@/hooks/usePagination'
 
 interface MediumBatchApprovalSectionProps {
   items: PendingApproval[]
@@ -34,6 +36,8 @@ export function MediumBatchApprovalSection({
   onUpdateEdit,
   onDecideBatch,
 }: MediumBatchApprovalSectionProps) {
+  const pagination = usePagination(items, 5)
+
   if (items.length === 0) return null
 
   return (
@@ -46,7 +50,7 @@ export function MediumBatchApprovalSection({
       </h2>
 
       <ul className="space-y-4">
-        {items.map((item, idx) => {
+        {pagination.pageItems.map((item, idx) => {
           const chat = chatsById.get(item.chat_id)
           const stock = item.target_stock_id
             ? stocksById.get(item.target_stock_id)
@@ -181,6 +185,19 @@ export function MediumBatchApprovalSection({
           )
         })}
       </ul>
+
+      <div className="overflow-hidden rounded-[18px] border border-hairline bg-surface">
+        <ListPagination
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          totalItems={pagination.totalItems}
+          startIndex={pagination.startIndex}
+          endIndex={pagination.endIndex}
+          onPageChange={pagination.setPage}
+          itemLabel="pesanan"
+          className="border-t-0"
+        />
+      </div>
 
       <div className="rounded-[20px] sm:rounded-[22px] border border-hairline bg-surface p-4 sm:p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm font-semibold text-ink">

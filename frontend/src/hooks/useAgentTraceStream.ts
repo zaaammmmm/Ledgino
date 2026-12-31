@@ -31,13 +31,33 @@ export function useAgentTraceStream({
   initialReplanTriggered = false,
   onRunFinished,
 }: UseAgentTraceStreamOptions) {
-  const [streamedEvents, setStreamedEvents] = useState<AgentTraceEvent[]>([])
-  const [streamedLastId, setStreamedLastId] = useState<string | null>(null)
-  const [streamStatus, setStreamStatus] = useState<StreamConnectionState>(
-    runId && runStatus === 'RUNNING' ? 'connecting' : 'idle',
-  )
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [streamState, setStreamState] = useState<{
+    runId: string | null
+    events: AgentTraceEvent[]
+    lastId: string | null
+    status: StreamConnectionState
+    error: string | null
+  }>({
+    runId,
+    events: [],
+    lastId: null,
+    status: runId && runStatus === 'RUNNING' ? 'connecting' : 'idle',
+    error: null,
+  })
   const [reconnectAttempt, setReconnectAttempt] = useState(0)
+
+  const streamedEvents = useMemo(
+    () => (streamState.runId === runId ? streamState.events : []),
+    [streamState.runId, streamState.events, runId],
+  )
+  const streamedLastId = streamState.runId === runId ? streamState.lastId : null
+  const streamStatus: StreamConnectionState =
+    streamState.runId === runId
+      ? streamState.status
+      : runId && runStatus === 'RUNNING'
+        ? 'connecting'
+        : 'idle'
+  const errorMessage = streamState.runId === runId ? streamState.error : null
 
   const events = useMemo(
     () => mergeTraceEvents(initialEvents, streamedEvents),
@@ -75,29 +95,44 @@ export function useAgentTraceStream({
     let retryCount = 0
     let retryTimer: number | null = null
     let finished = false
+    const activeRunId = runId
 
     async function openStream() {
-      if (controller.signal.aborted || finished || !runId) return
+      if (controller.signal.aborted || finished) return
 
       try {
         await streamAgentTrace({
-          runId,
+          runId: activeRunId,
           lastEventId: lastEventIdRef.current,
           signal: controller.signal,
           onOpen: () => {
             retryCount = 0
-            setErrorMessage(null)
-            setStreamStatus('live')
+            setStreamState((prev) => ({
+              runId: activeRunId,
+              events: prev.runId === activeRunId ? prev.events : [],
+              lastId: prev.runId === activeRunId ? prev.lastId : null,
+              status: 'live',
+              error: null,
+            }))
           },
           onEvent: (event, eventId) => {
             if (eventId) {
               lastEventIdRef.current = eventId
-              setStreamedLastId(eventId)
             }
-            setStreamedEvents((prev) => mergeTraceEvents(prev, [event]))
-            if (isTerminalEvent(event)) {
+            const terminal = isTerminalEvent(event)
+            setStreamState((prev) => {
+              const baseEvents = prev.runId === activeRunId ? prev.events : []
+              const baseLastId = prev.runId === activeRunId ? prev.lastId : null
+              return {
+                runId: activeRunId,
+                events: mergeTraceEvents(baseEvents, [event]),
+                lastId: eventId ?? baseLastId,
+                status: terminal ? 'closed' : 'live',
+                error: null,
+              }
+            })
+            if (terminal) {
               finished = true
-              setStreamStatus('closed')
               onRunFinishedRef.current?.()
             }
           },
@@ -106,29 +141,49 @@ export function useAgentTraceStream({
         if (!controller.signal.aborted && !finished) {
           if (retryCount < MAX_AUTO_RETRIES) {
             retryCount += 1
-            setStreamStatus('reconnecting')
+            setStreamState((prev) => ({
+              runId: activeRunId,
+              events: prev.runId === activeRunId ? prev.events : [],
+              lastId: prev.runId === activeRunId ? prev.lastId : null,
+              status: 'reconnecting',
+              error: null,
+            }))
             retryTimer = window.setTimeout(openStream, retryCount * 1000)
           } else {
-            setStreamStatus('error')
-            setErrorMessage(
-              'Koneksi streaming jejak agen terputus sebelum siklus selesai. Tekan Muat Ulang Jejak untuk mengambil riwayat terbaru dari server.',
-            )
+            setStreamState((prev) => ({
+              runId: activeRunId,
+              events: prev.runId === activeRunId ? prev.events : [],
+              lastId: prev.runId === activeRunId ? prev.lastId : null,
+              status: 'error',
+              error:
+                'Koneksi streaming jejak agen terputus sebelum siklus selesai. Tekan Muat Ulang Jejak untuk mengambil riwayat terbaru dari server.',
+            }))
           }
         }
       } catch (err) {
         if (controller.signal.aborted) return
         if (retryCount < MAX_AUTO_RETRIES) {
           retryCount += 1
-          setStreamStatus('reconnecting')
+          setStreamState((prev) => ({
+            runId: activeRunId,
+            events: prev.runId === activeRunId ? prev.events : [],
+            lastId: prev.runId === activeRunId ? prev.lastId : null,
+            status: 'reconnecting',
+            error: null,
+          }))
           retryTimer = window.setTimeout(openStream, retryCount * 1000)
           return
         }
-        setStreamStatus('error')
-        setErrorMessage(
-          err instanceof Error
-            ? `Koneksi streaming jejak agen terputus (${err.message}). Tekan Muat Ulang Jejak untuk melanjutkan dari Last-Event-ID terakhir.`
-            : 'Koneksi streaming jejak agen terputus sebelum siklus selesai. Tekan Muat Ulang Jejak untuk mengambil riwayat terbaru dari server.',
-        )
+        setStreamState((prev) => ({
+          runId: activeRunId,
+          events: prev.runId === activeRunId ? prev.events : [],
+          lastId: prev.runId === activeRunId ? prev.lastId : null,
+          status: 'error',
+          error:
+            err instanceof Error
+              ? `Koneksi streaming jejak agen terputus (${err.message}). Tekan Muat Ulang Jejak untuk melanjutkan dari Last-Event-ID terakhir.`
+              : 'Koneksi streaming jejak agen terputus sebelum siklus selesai. Tekan Muat Ulang Jejak untuk mengambil riwayat terbaru dari server.',
+        }))
       }
     }
 
@@ -141,10 +196,15 @@ export function useAgentTraceStream({
   }, [runId, shouldStream, reconnectAttempt])
 
   const reconnect = useCallback(() => {
-    setErrorMessage(null)
-    setStreamStatus('connecting')
+    setStreamState((prev) => ({
+      runId,
+      events: prev.runId === runId ? prev.events : [],
+      lastId: prev.runId === runId ? prev.lastId : null,
+      status: 'connecting',
+      error: null,
+    }))
     setReconnectAttempt((n) => n + 1)
-  }, [])
+  }, [runId])
 
   const connectionState: StreamConnectionState = shouldStream
     ? streamStatus

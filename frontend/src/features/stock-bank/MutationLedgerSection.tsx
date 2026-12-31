@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react'
 import { ArrowDownLeft, CheckCircle2, Clock3, Search } from 'lucide-react'
 import { OriginSelect } from '@/components/ui/OriginSelect'
+import { ListPagination } from '@/components/ui/ListPagination'
+import { usePagination } from '@/hooks/usePagination'
 import { formatIdr, formatShortTime } from '@/lib/formatters'
 import type { BankMutation } from '@/types/api'
 import type { MutationFilter } from '@/lib/stockCalendarUtils'
@@ -26,6 +28,12 @@ export function MutationLedgerSection({
   onFilterChange,
   onSearchChange,
 }: MutationLedgerSectionProps) {
+  const pagination = usePagination(
+    filteredMutations,
+    5,
+    `${mutationFilter}|${searchQuery}`,
+  )
+
   return (
     <section
       data-tour="ewallet-ledger"
@@ -95,8 +103,9 @@ export function MutationLedgerSection({
           Tidak ada catatan mutasi e-wallet yang cocok dengan filter ini.
         </p>
       ) : (
-        <ul className="divide-y divide-hairline overflow-hidden rounded-b-[20px] sm:rounded-b-[22px]">
-          {filteredMutations.map((m, idx) => {
+        <>
+          <ul className="divide-y divide-hairline overflow-hidden">
+            {pagination.pageItems.map((m, idx) => {
             const isUsed = m.claimed_by_chat_id !== null
             const cleanBank = m.sender_bank_name.replace(/\[.*?\]/g, '').trim()
             return (
@@ -156,7 +165,17 @@ export function MutationLedgerSection({
               </li>
             )
           })}
-        </ul>
+          </ul>
+          <ListPagination
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            onPageChange={pagination.setPage}
+            itemLabel="mutasi"
+          />
+        </>
       )}
     </section>
   )

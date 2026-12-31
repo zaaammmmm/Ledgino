@@ -8,7 +8,7 @@ import {
 } from 'lucide-react'
 import {
   OutputTabsPanel,
-  type OutputTabId,
+  type OutputFilterId,
 } from './output-tabs/OutputTabsPanel'
 import { CountUpNumber } from '@/components/ui/CountUpNumber'
 import { ReportsSkeleton } from '@/components/ui/SectionSkeletons'
@@ -17,7 +17,7 @@ import { useWorkspace } from '@/hooks/useWorkspace'
 export function ReportsPage() {
   const { workspace, isLoading, errorMessage, refreshWorkspace } =
     useWorkspace()
-  const [activeTab, setActiveTab] = useState<OutputTabId>('tickets')
+  const [activeFilter, setActiveFilter] = useState<OutputFilterId>('all')
 
   useEffect(() => {
     document.title = 'Laporan & Rekap | Ledgino'
@@ -49,7 +49,7 @@ export function ReportsPage() {
   }, [tickets, auditLogs])
 
   const summaryCards: Array<{
-    tab: OutputTabId
+    tab: Exclude<OutputFilterId, 'all'>
     title: string
     count: number
     unit: string
@@ -130,7 +130,7 @@ export function ReportsPage() {
           Rekap Dapur &amp; Berkas Bukti.
         </h1>
         <p className="max-w-[54ch] text-xs sm:text-base font-medium text-ink-muted leading-relaxed">
-          Ketuk salah satu kartu berwarna di bawah untuk membuka bon masak, pesan terkirim, atau unduh bukti PDF.
+          Saring rekap di bawah untuk melihat tiket masak, pesan terkirim, bukti PDF, atau jejak putusan.
         </p>
       </header>
 
@@ -146,12 +146,15 @@ export function ReportsPage() {
       >
         {summaryCards.map((card, idx) => {
           const Icon = card.icon
-          const isSelected = activeTab === card.tab
+          const isSelected = activeFilter === card.tab
           return (
             <button
               key={card.tab}
               type="button"
-              onClick={() => setActiveTab(card.tab)}
+              aria-pressed={isSelected}
+              onClick={() =>
+                setActiveFilter((prev) => (prev === card.tab ? 'all' : card.tab))
+              }
               style={{ '--stagger-i': idx } as CSSProperties}
               className={`t-stagger-item t-press flex flex-col justify-between gap-3 rounded-[18px] sm:rounded-[20px] border p-4 text-left ${
                 isSelected
@@ -168,7 +171,7 @@ export function ReportsPage() {
                 </span>
                 {isSelected && (
                   <span className="rounded-full bg-ink px-2 py-0.5 text-[10px] font-bold text-white">
-                    Aktif
+                    Difilter
                   </span>
                 )}
               </div>
@@ -210,13 +213,13 @@ export function ReportsPage() {
         </div>
       )}
 
-      {/* 3. Controlled Output Tabs Panel */}
+      {/* 3. Controlled Output Filter Panel */}
       <OutputTabsPanel
         tickets={tickets}
         auditLogs={auditLogs}
         chats={chats}
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
+        activeTab={activeFilter}
+        onTabChange={setActiveFilter}
         onRefreshWorkspace={refreshWorkspace}
       />
         </>

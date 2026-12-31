@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { AlertTriangle, CheckCheck, Clock3, RefreshCw } from 'lucide-react'
 import { retryOutboundMessage } from '@/lib/outputs'
+import { ListPagination } from '@/components/ui/ListPagination'
+import { usePagination } from '@/hooks/usePagination'
 import type {
   ExecutedOrderAudit,
   IncomingChatSummary,
@@ -68,6 +70,7 @@ export function OutboxLogTab({
     type: 'error' | 'success'
     message: string
   } | null>(null)
+  const pagination = usePagination(auditLogs, 5)
 
   async function handleRetry(auditId: string) {
     if (retryingId) return
@@ -137,7 +140,7 @@ export function OutboxLogTab({
       )}
 
       <ul className="space-y-3.5">
-        {auditLogs.map((log) => {
+        {pagination.pageItems.map((log) => {
           const status = statusOverrides[log.id] ?? log.outbound_delivery_status
           const badge = FRIENDLY_OUTBOX[status]
           const chat = chatsById.get(log.chat_id)
@@ -190,6 +193,17 @@ export function OutboxLogTab({
           )
         })}
       </ul>
+
+      <ListPagination
+        page={pagination.page}
+        totalPages={pagination.totalPages}
+        totalItems={pagination.totalItems}
+        startIndex={pagination.startIndex}
+        endIndex={pagination.endIndex}
+        onPageChange={pagination.setPage}
+        itemLabel="pesan terkirim"
+        className="px-0 sm:px-0 pb-0"
+      />
     </div>
   )
 }

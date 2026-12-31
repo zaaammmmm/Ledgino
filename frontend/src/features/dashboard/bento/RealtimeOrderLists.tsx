@@ -2,6 +2,8 @@ import { AlertTriangle, ArrowRight, CheckCircle2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { IncomingChatSummary } from '@/types/api'
 import { formatIdr, formatShortTime } from '@/lib/formatters'
+import { ListPagination } from '@/components/ui/ListPagination'
+import { usePagination } from '@/hooks/usePagination'
 
 interface RealtimeOrderListsProps {
   priorityOrders: IncomingChatSummary[]
@@ -22,6 +24,9 @@ export function RealtimeOrderLists({
   isBusy,
   onRunCheck,
 }: RealtimeOrderListsProps) {
+  const priorityPagination = usePagination(priorityOrders, 4)
+  const verifiedPagination = usePagination(verifiedOrders, 5)
+
   return (
     <div
       data-tour="check-console"
@@ -85,8 +90,9 @@ export function RealtimeOrderLists({
             </p>
           </div>
         ) : (
-          <ul className="space-y-3">
-            {priorityOrders.map((chat) => {
+          <>
+            <ul className="space-y-3">
+              {priorityPagination.pageItems.map((chat) => {
               const cleanName = chat.sender_display_name
                 .replace(/\[.*?\]/g, '')
                 .trim()
@@ -157,7 +163,19 @@ export function RealtimeOrderLists({
                 </li>
               )
             })}
-          </ul>
+            </ul>
+            <ListPagination
+              page={priorityPagination.page}
+              totalPages={priorityPagination.totalPages}
+              totalItems={priorityPagination.totalItems}
+              startIndex={priorityPagination.startIndex}
+              endIndex={priorityPagination.endIndex}
+              onPageChange={priorityPagination.setPage}
+              itemLabel="pesanan"
+              compact
+              className="px-0 sm:px-0 pb-0"
+            />
+          </>
         )}
       </div>
 
@@ -197,8 +215,9 @@ export function RealtimeOrderLists({
             Belum ada pesanan lunas hari ini.
           </p>
         ) : (
-          <ul className="divide-y divide-hairline">
-            {verifiedOrders.slice(0, 5).map((chat) => {
+          <>
+            <ul className="divide-y divide-hairline">
+              {verifiedPagination.pageItems.map((chat) => {
               const cleanName = chat.sender_display_name
                 .replace(/\[.*?\]/g, '')
                 .trim()
@@ -223,7 +242,19 @@ export function RealtimeOrderLists({
                 </li>
               )
             })}
-          </ul>
+            </ul>
+            <ListPagination
+              page={verifiedPagination.page}
+              totalPages={verifiedPagination.totalPages}
+              totalItems={verifiedPagination.totalItems}
+              startIndex={verifiedPagination.startIndex}
+              endIndex={verifiedPagination.endIndex}
+              onPageChange={verifiedPagination.setPage}
+              itemLabel="pesanan"
+              compact
+              className="px-0 sm:px-0 pb-0"
+            />
+          </>
         )}
       </div>
     </div>

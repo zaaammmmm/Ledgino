@@ -3,6 +3,7 @@ import { OrderFlowBoard } from '@/features/dashboard/bento/OrderFlowBoard'
 import { QuotaRadialBoard } from '@/features/dashboard/bento/QuotaRadialBoard'
 import { DashboardSkeleton } from '@/components/ui/SectionSkeletons'
 import { useWorkspace } from '@/hooks/useWorkspace'
+import { isJurySession } from '@/lib/auth'
 import { computeCashflowSummary } from '@/lib/dashboard/quotaChartGeometry'
 import {
   loadUmkmProfile,
@@ -11,7 +12,6 @@ import {
 } from '@/lib/umkmProfile'
 import { DashboardHero } from './DashboardHero'
 import { DashboardStatusBanners } from './DashboardStatusBanners'
-import { JuryTechnicalDrawer } from './JuryTechnicalDrawer'
 
 export function DashboardPage() {
   const {
@@ -39,7 +39,6 @@ export function DashboardPage() {
     resetScenario,
   } = useWorkspace()
 
-  const [juryDrawerOpen, setJuryDrawerOpen] = useState(false)
   const [judgeCodeDraft, setJudgeCodeDraft] = useState(judgeCode)
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null)
   const [businessName, setBusinessName] = useState<string>(
@@ -49,7 +48,11 @@ export function DashboardPage() {
   useEffect(() => {
     const onUpdated = (e: Event) => {
       const detail = (e as CustomEvent<UmkmSetupProfile>).detail
-      setBusinessName(detail?.businessName?.trim() ?? loadUmkmProfile()?.businessName?.trim() ?? '')
+      setBusinessName(
+        detail?.businessName?.trim() ??
+          loadUmkmProfile()?.businessName?.trim() ??
+          '',
+      )
     }
     window.addEventListener(UMKM_PROFILE_UPDATED_EVENT, onUpdated)
     return () => {
@@ -60,12 +63,21 @@ export function DashboardPage() {
   const greetingName = isDemoAccount
     ? businessName || 'Ibu Sari'
     : businessName || 'Pemilik Usaha'
+  const isJury = isDemoAccount || isJurySession() || Boolean(judgeCode)
 
   useEffect(() => {
     document.title = 'Beranda | Ledgino'
     return () => {
       document.title = 'Ledgino'
     }
+  }, [])
+
+  // Refresh immediately when returning to Dashboard so newly received orders or auto-runs appear without polling delay.
+  useEffect(() => {
+    if (!isMockMode && !isLoading) {
+      silentRefreshWorkspace()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const chats = useMemo(() => workspace?.chats ?? [], [workspace?.chats])
@@ -146,24 +158,15 @@ export function DashboardPage() {
             onToggleAutoRun={(enabled) => void setAutoRunEnabled(enabled)}
             onRunPrompt={(prompt) => void runAgent(prompt)}
             onReloadWorkspace={silentRefreshWorkspace}
+            isJury={isJury}
+            selectedScenario={selectedScenario}
+            onScenarioChange={setSelectedScenario}
+            isResetting={isResetting}
+            onResetScenario={(scenario) => void resetScenario(scenario)}
+            judgeCodeDraft={judgeCodeDraft}
+            onJudgeCodeDraftChange={setJudgeCodeDraft}
+            onSaveJudgeCode={handleSaveJudgeCode}
           />
-
-          {isDemoAccount && (
-            <JuryTechnicalDrawer
-              open={juryDrawerOpen}
-              onToggle={() => setJuryDrawerOpen((prev) => !prev)}
-              selectedScenario={selectedScenario}
-              onScenarioChange={setSelectedScenario}
-              latestRun={latestRun}
-              isResetting={isResetting}
-              isAgentBusy={isAgentBusy}
-              onResetScenario={(scenario) => void resetScenario(scenario)}
-              judgeCodeDraft={judgeCodeDraft}
-              onJudgeCodeDraftChange={setJudgeCodeDraft}
-              onSaveJudgeCode={handleSaveJudgeCode}
-              onReloadWorkspace={refreshWorkspace}
-            />
-          )}
         </>
       )}
     </div>
