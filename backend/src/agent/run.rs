@@ -521,13 +521,15 @@ impl RunState {
         owner_email: &str,
         run_id: Uuid,
         call: &FunctionCall,
+        reserved: &mut HashMap<Uuid, i32>,
     ) -> Result<Value, sqlx::Error> {
         let known = call_chat_id(call).filter(|id| self.seen_chats.contains(id));
         let Some(chat_id) = known else {
             return Ok(json!({ "error": "chat_id ini tidak ada di antrean. Pakai chat_id dari get_pending_chats." }));
         };
         let result =
-            gated_tools::propose(db, owner_email, run_id, call, self.payments.get(&chat_id)).await;
+            gated_tools::propose(db, owner_email, run_id, call, self.payments.get(&chat_id), reserved)
+                .await;
         let (event_type, summary, response) = match result {
             Ok(approval_id) => {
                 self.proposals.push(call.clone());
@@ -539,7 +541,12 @@ impl RunState {
             }
             Err(ProposeError::Rejected(message)) => (
                 "TOOL_RESULT",
-                format!("{}: usulan belum lolos pemeriksaan. {message}", self.name_of(call)),
+                // The rest of the message is advice for the model, with IDs and tool names.
+                format!(
+                    "{}: usulan belum lolos pemeriksaan. {}",
+                    self.name_of(call),
+                    message.split_inclusive(". ").next().unwrap_or_default().trim_end()
+                ),
                 json!({ "error": message }),
             ),
             Err(ProposeError::Database(err)) => return Err(err),
@@ -676,7 +683,7 @@ fn replan_reason(tool: &str, results: &[(&FunctionCall, &Value)], state: &RunSta
             ))
         }
         "find_fallback_slot_or_menu" => Some(
-            "Rencana berubah: stok slot yang diminta tidak cukup, jadi dicarikan pengganti."
+            "Rencana berubah: stok slot yang diminta mungkin tidak cukup, jadi dicarikan pengganti."
                 .to_string(),
         ),
         _ => None,
@@ -754,7 +761,8 @@ fn user_content(parts: Vec<Value>) -> Value {
     json!({ "role": "user", "parts": parts })
 }
 
-/// Runs the calls of one turn: read tools concurrently, then proposals in order.
+/// Runs the calls of one turn: read tools concurrently, then proposals in order,
+/// with replacement offers last.
 /// Returns one `functionResponse` part per call, in the order Gemini asked.
 async fn run_tools(
     db: &PgPool,
@@ -818,17 +826,23 @@ async fn run_tools(
     }
 
     let gated_tools = tools::gated_tools();
-    let mut parts = Vec::with_capacity(calls.len());
-    for (i, call) in calls.iter().enumerate() {
+    // Replacement offers go last: they are refused while the requested slot has room, so the
+    // allocations of the same turn must be counted first.
+    let mut order: Vec<usize> = (0..calls.len()).collect();
+    order.sort_by_key(|&i| calls[i].name == "propose_reschedule_offer");
+    let mut reserved = HashMap::new();
+    let mut parts = vec![Value::Null; calls.len()];
+    for i in order {
+        let call = &calls[i];
         let response = match responses.get_mut(i).map(Option::take) {
             None => json!({ "error": "Batas pemakaian tool sudah tercapai." }),
             Some(Some(read)) => read,
             Some(None) if gated_tools.iter().any(|tool| tool["name"] == call.name.as_str()) => {
-                state.propose(db, owner_email, run_id, call).await?
+                state.propose(db, owner_email, run_id, call, &mut reserved).await?
             }
             Some(None) => json!({ "error": "Tool tidak dikenal." }),
         };
-        parts.push(call.response_part(response));
+        parts[i] = call.response_part(response);
     }
     Ok(parts)
 }

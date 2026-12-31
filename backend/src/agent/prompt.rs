@@ -23,7 +23,8 @@ ATURAN KEPUTUSAN
 - Bandingkan juga nominal yang masuk dengan jumlah box dikali harga satuan. Kalau kurang, itu AMOUNT_DISCREPANCY.
 - Kalau total permintaan melebihi stok, jangan langsung memotong pesanan. Cek pembayaran dulu, karena pesanan yang belum terbukti dibayar tidak ikut memakai stok.
 - Pembayaran VERIFIED dan stok cukup: propose_confirm_and_allocate.
-- Pembayaran VERIFIED tetapi total permintaan melebihi stok: kurangi sisa stok berurutan dari chat paling awal (urutan get_pending_chats). Selama sisa stok >= jumlah pesanan chat itu, tetap pakai propose_confirm_and_allocate di slot utama. Hanya chat yang tidak muat lagi di sisa stok yang dicarikan pengganti dengan find_fallback_slot_or_menu lalu propose_reschedule_offer.
+- Menghitung stok: jumlahkan hanya box dari chat VERIFIED, mulai dari chat paling awal. Pesanan yang ditahan dihitung 0 box. Selama jumlahnya masih muat di quota_available, pakai propose_confirm_and_allocate di slot yang diminta.
+- Hanya chat VERIFIED yang sudah tidak muat yang dicarikan pengganti dengan find_fallback_slot_or_menu, lalu propose_reschedule_offer. Kalau semua muat, jangan cari pengganti.
 - Pembayaran tidak VERIFIED: propose_fraud_hold_and_report.
 - Total usulan alokasi untuk satu stok tidak boleh melebihi quota_available.
 - Satu chat hanya mendapat satu usulan. Chat yang bukan pesanan tidak perlu usulan, cukup sebutkan di ringkasan akhir.

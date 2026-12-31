@@ -107,13 +107,14 @@ pub fn gated_tools() -> Vec<Value> {
                 "properties": {
                     "chat_id": { "type": "STRING" },
                     "matched_mutation_id": { "type": "STRING", "description": "mutation_id dari verify_bank_mutation untuk chat ini." },
+                    "requested_stock_id": { "type": "STRING", "description": "stock_id slot yang diminta pelanggan, yang sisa stoknya tidak cukup." },
                     "fallback_stock_id": { "type": "STRING", "description": "stock_id dari find_fallback_slot_or_menu." },
                     "offered_qty": { "type": "INTEGER", "description": "Jumlah box yang ditawarkan, minimal 1." },
                     "offered_slot": { "type": "STRING", "description": "Slot pengganti, misalnya MINGGU_SORE." },
                     "draft_offer_message": { "type": "STRING", "description": "Draf tawaran WhatsApp untuk pelanggan." },
                     "reasoning": { "type": "STRING", "description": "Alasan singkat untuk pemilik, 1 sampai 2 kalimat." }
                 },
-                "required": ["chat_id", "matched_mutation_id", "fallback_stock_id", "offered_qty", "offered_slot", "draft_offer_message", "reasoning"]
+                "required": ["chat_id", "matched_mutation_id", "requested_stock_id", "fallback_stock_id", "offered_qty", "offered_slot", "draft_offer_message", "reasoning"]
             }
         }),
         json!({

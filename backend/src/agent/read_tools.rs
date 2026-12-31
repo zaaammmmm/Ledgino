@@ -607,18 +607,20 @@ async fn find_fallback_slot_or_menu(db: &PgPool, owner_email: &str, args: &Value
     let sku = args.requested_sku_code.trim().to_uppercase();
     let slot = normalize_slot(&args.exclude_slot);
 
-    let requested: Option<(i64, String)> = sqlx::query_as(
-        "SELECT unit_price_idr, menu_name FROM kitchen_stocks
+    let requested: Option<(i64, String, String, i32)> = sqlx::query_as(&format!(
+        "SELECT unit_price_idr, menu_name, po_slot,
+                quota_total - quota_allocated - {PENDING_QTY_SQL}
+         FROM kitchen_stocks s
          WHERE owner_email = $3 AND upper(sku_code) = $1
-         ORDER BY (upper(po_slot) = $2) DESC LIMIT 1",
-    )
+         ORDER BY (upper(po_slot) = $2) DESC LIMIT 1"
+    ))
     .persistent(false)
     .bind(&sku)
     .bind(&slot)
     .bind(owner_email)
     .fetch_optional(db)
     .await?;
-    let (requested_price, requested_menu) =
+    let (requested_price, requested_menu, requested_slot, requested_available) =
         requested.ok_or_else(|| ToolError("requested_sku_code tidak ditemukan.".to_string()))?;
 
     let mut rows: Vec<StockRow> = sqlx::query_as(
@@ -668,6 +670,15 @@ async fn find_fallback_slot_or_menu(db: &PgPool, owner_email: &str, args: &Value
     let mut response = json!({ "requested_unit_price_idr": requested_price, "options": options });
     if rows.is_empty() {
         response["note"] = json!("Tidak ada slot atau menu pengganti dengan sisa kuota yang cukup.");
+    }
+    // Models tend to count held orders as demand, so give them the number to recheck.
+    if normalize_slot(&requested_slot) == slot && requested_available >= args.minimum_needed_qty {
+        response["requested_slot_check"] = json!(format!(
+            "Slot {slot} masih punya {requested_available} box. Jumlahkan ulang box dari chat \
+             VERIFIED saja, tanpa chat yang ditahan. Kalau jumlahnya paling banyak \
+             {requested_available}, semua chat VERIFIED muat: konfirmasi semuanya di {slot} dan \
+             jangan tawarkan pengganti."
+        ));
     }
     outcome(response)
 }
