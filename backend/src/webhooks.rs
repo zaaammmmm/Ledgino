@@ -11,7 +11,7 @@ use image::imageops::FilterType;
 use image::ImageFormat;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
 use crate::auth::AuthSession;
@@ -80,10 +80,16 @@ struct MetaChange {
 
 #[derive(Deserialize)]
 struct MetaValue {
+    metadata: Option<MetaMetadata>,
     #[serde(default)]
     contacts: Vec<MetaContact>,
     #[serde(default)]
     messages: Vec<MetaMessage>,
+}
+
+#[derive(Deserialize)]
+struct MetaMetadata {
+    display_phone_number: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -291,10 +297,11 @@ async fn fetch_meta_media(
 
 /// POST /api/webhooks/incoming (Simulator Inbox Web)
 pub async fn incoming(
-    _session: AuthSession,
+    session: AuthSession,
     State(state): State<AppState>,
     Json(req): Json<NormalizedIncomingMessage>,
 ) -> Result<(StatusCode, Json<IncomingWebhookResponse>), AppError> {
+    let owner_email = session.owner_email();
     if !matches!(req.source_channel.as_str(), "WEB_SIMULATOR" | "META_WA") {
         return Err(AppError::validation(
             "source_channel wajib WEB_SIMULATOR atau META_WA.",
@@ -347,12 +354,13 @@ pub async fn incoming(
 
     let insert_res: Result<(Uuid, String), sqlx::Error> = sqlx::query_as(
         "INSERT INTO incoming_chats (
-            source_channel, external_message_id, sender_phone, sender_display_name,
+            owner_email, source_channel, external_message_id, sender_phone, sender_display_name,
             message_text, receipt_image_data, receipt_sha256, processing_status, received_at
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'UNPROCESSED', $8)
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'UNPROCESSED', $9)
          RETURNING id, processing_status",
     )
     .persistent(false)
+    .bind(&owner_email)
     .bind(&req.source_channel)
     .bind(external_message_id)
     .bind(sender_phone)
@@ -365,14 +373,21 @@ pub async fn incoming(
     .await;
 
     match insert_res {
-        Ok((chat_id, processing_status)) => Ok((
-            StatusCode::CREATED,
-            Json(IncomingWebhookResponse {
-                chat_id,
-                processing_status,
-                receipt_sha256,
-            }),
-        )),
+        Ok((chat_id, processing_status)) => {
+            let state_bg = state.clone();
+            let owner_bg = owner_email.clone();
+            tokio::spawn(async move {
+                crate::agent::trigger_if_auto_run_enabled(&state_bg, &owner_bg).await;
+            });
+            Ok((
+                StatusCode::CREATED,
+                Json(IncomingWebhookResponse {
+                    chat_id,
+                    processing_status,
+                    receipt_sha256,
+                }),
+            ))
+        }
         Err(sqlx::Error::Database(db_err)) if db_err.code().as_deref() == Some("23505") => {
             Err(AppError::conflict(
                 "Pesan dengan external_message_id tersebut sudah terdaftar.",
@@ -427,11 +442,37 @@ pub async fn meta_receive(
         .map_err(|_| AppError::validation("Payload JSON webhook Meta tidak valid."))?;
 
     let mut received = 0usize;
+    let mut triggered_owners = HashSet::new();
 
     for entry in payload.entry {
         for change in entry.changes {
             let Some(value) = change.value else {
                 continue;
+            };
+
+            let display_phone = value
+                .metadata
+                .as_ref()
+                .and_then(|m| m.display_phone_number.as_deref())
+                .map(|s| s.chars().filter(|c| c.is_ascii_digit()).collect::<String>())
+                .filter(|s| !s.is_empty());
+
+            let owner_email = if let Some(ref digits) = display_phone {
+                sqlx::query_scalar::<_, String>(
+                    "SELECT LOWER(email) FROM owner_accounts
+                     WHERE regexp_replace(whatsapp_number, '[^0-9]', '', 'g') = $1
+                        OR ('62' || ltrim(regexp_replace(whatsapp_number, '[^0-9]', '', 'g'), '0')) = $1
+                     LIMIT 1",
+                )
+                .persistent(false)
+                .bind(digits)
+                .fetch_optional(&state.db)
+                .await
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| state.config.demo_owner_email.trim().to_ascii_lowercase())
+            } else {
+                state.config.demo_owner_email.trim().to_ascii_lowercase()
             };
 
             let contact_names: HashMap<&str, &str> = value
@@ -504,12 +545,13 @@ pub async fn meta_receive(
 
                 let rows = sqlx::query(
                     "INSERT INTO incoming_chats (
-                        source_channel, external_message_id, sender_phone, sender_display_name,
+                        owner_email, source_channel, external_message_id, sender_phone, sender_display_name,
                         message_text, receipt_image_data, receipt_sha256, processing_status, received_at
-                     ) VALUES ('META_WA', $1, $2, $3, $4, $5, $6, 'UNPROCESSED', $7)
-                     ON CONFLICT (external_message_id) DO NOTHING",
+                     ) VALUES ($1, 'META_WA', $2, $3, $4, $5, $6, $7, 'UNPROCESSED', $8)
+                     ON CONFLICT (owner_email, external_message_id) DO NOTHING",
                 )
                 .persistent(false)
+                .bind(&owner_email)
                 .bind(&ext_id_trunc)
                 .bind(&sender_phone_trunc)
                 .bind(&sender_name_trunc)
@@ -526,9 +568,17 @@ pub async fn meta_receive(
 
                 if rows.rows_affected() > 0 {
                     received += 1;
+                    triggered_owners.insert(owner_email.clone());
                 }
             }
         }
+    }
+
+    for owner in triggered_owners {
+        let state_bg = state.clone();
+        tokio::spawn(async move {
+            crate::agent::trigger_if_auto_run_enabled(&state_bg, &owner).await;
+        });
     }
 
     Ok(Json(MetaReceiveResponse { received }))

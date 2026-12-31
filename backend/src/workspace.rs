@@ -1,7 +1,8 @@
 use axum::extract::{Path, State};
+use axum::http::StatusCode;
 use axum::Json;
 use chrono::{DateTime, Utc};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sqlx::FromRow;
 use std::collections::HashMap;
@@ -16,6 +17,7 @@ pub struct KitchenStockDto {
     pub id: Uuid,
     pub sku_code: String,
     pub menu_name: String,
+    pub category: String,
     pub po_slot: String,
     pub unit_price_idr: i64,
     pub quota_total: i32,
@@ -24,11 +26,22 @@ pub struct KitchenStockDto {
     pub updated_at: DateTime<Utc>,
 }
 
+#[derive(Deserialize)]
+pub struct CreateStockRequest {
+    pub sku_code: String,
+    pub menu_name: String,
+    pub category: Option<String>,
+    pub po_slot: String,
+    pub unit_price_idr: i64,
+    pub quota_total: i32,
+}
+
 #[derive(FromRow)]
 struct StockRow {
     id: Uuid,
     sku_code: String,
     menu_name: String,
+    category: String,
     po_slot: String,
     unit_price_idr: i64,
     quota_total: i32,
@@ -167,6 +180,8 @@ pub struct KitchenTicketDto {
 
 #[derive(Serialize)]
 pub struct WorkspaceStateResponse {
+    pub is_demo: bool,
+    pub auto_run_enabled: bool,
     pub active_scenario: Option<String>,
     pub latest_run: Option<AgentRunSummaryDto>,
     pub chats: Vec<IncomingChatSummaryDto>,
@@ -175,6 +190,16 @@ pub struct WorkspaceStateResponse {
     pub pending_approvals: Vec<PendingApprovalDto>,
     pub kitchen_tickets: Vec<KitchenTicketDto>,
     pub audit_logs: Vec<ExecutedOrderAuditDto>,
+}
+
+#[derive(Deserialize)]
+pub struct UpdateAutoRunRequest {
+    pub enabled: bool,
+}
+
+#[derive(Serialize)]
+pub struct AutoRunResponse {
+    pub auto_run_enabled: bool,
 }
 
 #[derive(Serialize)]
@@ -194,18 +219,23 @@ struct ChatReceiptRow {
 }
 
 pub async fn get_state(
-    _session: AuthSession,
+    session: AuthSession,
     State(state): State<AppState>,
 ) -> Result<Json<WorkspaceStateResponse>, AppError> {
+    let owner_email = session.owner_email();
+    let is_demo = session.is_demo(&state.config);
+
     // Explicitly exclude receipt_image_data (base64) to keep workspace payload lightweight.
     let chat_rows: Vec<ChatSummaryRow> = sqlx::query_as(
         "SELECT id, source_channel, external_message_id, sender_phone, sender_display_name,
                 message_text, (receipt_image_data IS NOT NULL) AS has_receipt_image,
                 receipt_sha256, extracted_receipt_cache, processing_status, received_at
          FROM incoming_chats
+         WHERE owner_email = $1
          ORDER BY received_at ASC",
     )
     .persistent(false)
+    .bind(&owner_email)
     .fetch_all(&state.db)
     .await
     .map_err(|err| {
@@ -234,9 +264,11 @@ pub async fn get_state(
         "SELECT id, reference_code, sender_bank_name, sender_account_masked,
                 amount_idr, mutation_time, raw_description, claimed_by_chat_id
          FROM bank_mutations
+         WHERE owner_email = $1
          ORDER BY mutation_time DESC",
     )
     .persistent(false)
+    .bind(&owner_email)
     .fetch_all(&state.db)
     .await
     .map_err(|err| {
@@ -245,11 +277,13 @@ pub async fn get_state(
     })?;
 
     let stock_rows: Vec<StockRow> = sqlx::query_as(
-        "SELECT id, sku_code, menu_name, po_slot, unit_price_idr, quota_total, quota_allocated, updated_at
+        "SELECT id, sku_code, menu_name, category, po_slot, unit_price_idr, quota_total, quota_allocated, updated_at
          FROM kitchen_stocks
+         WHERE owner_email = $1
          ORDER BY po_slot ASC, sku_code ASC",
     )
     .persistent(false)
+    .bind(&owner_email)
     .fetch_all(&state.db)
     .await
     .map_err(|err| {
@@ -263,6 +297,7 @@ pub async fn get_state(
             id: s.id,
             sku_code: s.sku_code,
             menu_name: s.menu_name,
+            category: s.category,
             po_slot: s.po_slot,
             unit_price_idr: s.unit_price_idr,
             quota_total: s.quota_total,
@@ -276,10 +311,12 @@ pub async fn get_state(
         "SELECT id, goal_prompt, scenario_tag, run_status, steps_taken, tool_calls_count,
                 prompt_tokens, completion_tokens, replan_triggered, trace_events, started_at, finished_at
          FROM agent_runs
+         WHERE owner_email = $1
          ORDER BY started_at DESC
          LIMIT 1",
     )
     .persistent(false)
+    .bind(&owner_email)
     .fetch_optional(&state.db)
     .await
     .map_err(|err| {
@@ -308,9 +345,11 @@ pub async fn get_state(
                 risk_level, tool_name, agent_proposed_payload, agent_reasoning,
                 approval_status, created_at, decided_at
          FROM pending_approvals
+         WHERE owner_email = $1
          ORDER BY created_at ASC",
     )
     .persistent(false)
+    .bind(&owner_email)
     .fetch_all(&state.db)
     .await
     .map_err(|err| {
@@ -324,9 +363,11 @@ pub async fn get_state(
                 outbound_channel, outbound_delivery_status, outbound_payload_log,
                 iasc_pdf_ready, executed_at
          FROM executed_orders_audit
+         WHERE owner_email = $1
          ORDER BY executed_at DESC",
     )
     .persistent(false)
+    .bind(&owner_email)
     .fetch_all(&state.db)
     .await
     .map_err(|err| {
@@ -335,12 +376,29 @@ pub async fn get_state(
     })?;
 
     let kitchen_tickets = build_kitchen_tickets(&stocks, &chats, &pending_approvals, &audit_logs);
-    let active_scenario = latest_run
-        .as_ref()
-        .and_then(|r| r.scenario_tag.clone())
-        .or_else(|| infer_scenario(&chats));
+    let active_scenario = if is_demo {
+        latest_run
+            .as_ref()
+            .and_then(|r| r.scenario_tag.clone())
+            .or_else(|| infer_scenario(&chats))
+    } else {
+        None
+    };
+
+    let auto_run_enabled: bool = sqlx::query_scalar(
+        "SELECT auto_run_enabled FROM owner_accounts WHERE LOWER(email) = $1",
+    )
+    .persistent(false)
+    .bind(&owner_email)
+    .fetch_optional(&state.db)
+    .await
+    .ok()
+    .flatten()
+    .unwrap_or(false);
 
     Ok(Json(WorkspaceStateResponse {
+        is_demo,
+        auto_run_enabled,
         active_scenario,
         latest_run,
         chats,
@@ -352,14 +410,52 @@ pub async fn get_state(
     }))
 }
 
+/// PUT /api/workspace/auto-run
+pub async fn update_auto_run(
+    session: AuthSession,
+    State(state): State<AppState>,
+    Json(req): Json<UpdateAutoRunRequest>,
+) -> Result<Json<AutoRunResponse>, AppError> {
+    let owner_email = session.owner_email();
+    let display = if session.is_demo(&state.config) {
+        "Dapur Kebuli Ibu Sari"
+    } else {
+        owner_email.as_str()
+    };
+
+    let enabled: bool = sqlx::query_scalar(
+        "INSERT INTO owner_accounts (email, full_name, password_hash, auto_run_enabled, updated_at)
+         VALUES ($1, $2, 'demo-env-managed', $3, NOW())
+         ON CONFLICT (email) DO UPDATE SET
+            auto_run_enabled = EXCLUDED.auto_run_enabled,
+            updated_at = NOW()
+         RETURNING auto_run_enabled",
+    )
+    .persistent(false)
+    .bind(&owner_email)
+    .bind(display)
+    .bind(req.enabled)
+    .fetch_one(&state.db)
+    .await
+    .map_err(|err| {
+        tracing::error!(error = %err, "failed to update auto_run_enabled");
+        AppError::internal("gagal menyimpan pengaturan mode otomatis")
+    })?;
+
+    Ok(Json(AutoRunResponse {
+        auto_run_enabled: enabled,
+    }))
+}
+
 fn infer_scenario(chats: &[IncomingChatSummaryDto]) -> Option<String> {
+    if chats.iter().any(|c| c.external_message_id == "wamid.demo.c1") {
+        return Some("SCENARIO_C".to_string());
+    }
     let first_id = chats.first()?.external_message_id.as_str();
-    if first_id.starts_with("sim-sba-") {
+    if first_id.starts_with("wamid.demo.a") || first_id.starts_with("sim.demo.a") {
         Some("SCENARIO_A".to_string())
-    } else if first_id.starts_with("sim-mgp-") {
+    } else if first_id.starts_with("wamid.demo.b") || first_id.starts_with("sim.demo.b") {
         Some("SCENARIO_B".to_string())
-    } else if first_id.starts_with("sim-rpl-") {
-        Some("SCENARIO_C".to_string())
     } else {
         None
     }
@@ -451,18 +547,105 @@ fn build_kitchen_tickets(
         .collect()
 }
 
+/// POST /api/stocks
+pub async fn create_stock(
+    session: AuthSession,
+    State(state): State<AppState>,
+    Json(req): Json<CreateStockRequest>,
+) -> Result<(StatusCode, Json<KitchenStockDto>), AppError> {
+    let owner_email = session.owner_email();
+    let sku_code = req.sku_code.trim();
+    if sku_code.is_empty() || sku_code.len() > 40 {
+        return Err(AppError::validation(
+            "sku_code wajib diisi (maks 40 karakter).",
+        ));
+    }
+    let menu_name = req.menu_name.trim();
+    if menu_name.is_empty() || menu_name.len() > 120 {
+        return Err(AppError::validation(
+            "menu_name wajib diisi (maks 120 karakter).",
+        ));
+    }
+    let po_slot = req.po_slot.trim();
+    if po_slot.is_empty() || po_slot.len() > 60 {
+        return Err(AppError::validation(
+            "po_slot wajib diisi (maks 60 karakter).",
+        ));
+    }
+    let category = req
+        .category
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("Produk Utama");
+    if category.len() > 80 {
+        return Err(AppError::validation("category maksimal 80 karakter."));
+    }
+    if req.unit_price_idr <= 0 {
+        return Err(AppError::validation("unit_price_idr wajib lebih dari 0."));
+    }
+    if req.quota_total <= 0 {
+        return Err(AppError::validation("quota_total wajib lebih dari 0."));
+    }
+
+    let insert_res: Result<StockRow, sqlx::Error> = sqlx::query_as(
+        "INSERT INTO kitchen_stocks (owner_email, sku_code, menu_name, category, po_slot, unit_price_idr, quota_total, quota_allocated)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 0)
+         RETURNING id, sku_code, menu_name, category, po_slot, unit_price_idr, quota_total, quota_allocated, updated_at",
+    )
+    .persistent(false)
+    .bind(&owner_email)
+    .bind(sku_code)
+    .bind(menu_name)
+    .bind(category)
+    .bind(po_slot)
+    .bind(req.unit_price_idr)
+    .bind(req.quota_total)
+    .fetch_one(&state.db)
+    .await;
+
+    match insert_res {
+        Ok(s) => Ok((
+            StatusCode::CREATED,
+            Json(KitchenStockDto {
+                id: s.id,
+                sku_code: s.sku_code,
+                menu_name: s.menu_name,
+                category: s.category,
+                po_slot: s.po_slot,
+                unit_price_idr: s.unit_price_idr,
+                quota_total: s.quota_total,
+                quota_allocated: s.quota_allocated,
+                quota_remaining: (s.quota_total - s.quota_allocated).max(0),
+                updated_at: s.updated_at,
+            }),
+        )),
+        Err(sqlx::Error::Database(db_err)) if db_err.code().as_deref() == Some("23505") => {
+            Err(AppError::conflict(
+                "Stok dengan sku_code dan po_slot tersebut sudah terdaftar.",
+            ))
+        }
+        Err(err) => {
+            tracing::error!(error = %err, "failed to insert kitchen_stocks");
+            Err(AppError::internal("gagal menambahkan stok baru"))
+        }
+    }
+}
+
 pub async fn get_chat_receipt(
-    _session: AuthSession,
+    session: AuthSession,
     State(state): State<AppState>,
     Path(chat_id): Path<Uuid>,
 ) -> Result<Json<ChatReceiptResponse>, AppError> {
+    let owner_email = session.owner_email();
     let row: Option<ChatReceiptRow> = sqlx::query_as(
         "SELECT id, receipt_image_data, receipt_sha256, extracted_receipt_cache
          FROM incoming_chats
-         WHERE id = $1",
+         WHERE id = $1 AND owner_email = $2",
     )
     .persistent(false)
     .bind(chat_id)
+    .bind(&owner_email)
     .fetch_optional(&state.db)
     .await
     .map_err(|err| {
@@ -520,32 +703,30 @@ pub async fn preview_showcase() -> Json<Value> {
                 "event_type": "PROPOSAL_QUEUED",
                 "step": 3,
                 "tool_name": "propose_fraud_hold_and_report",
-                "summary": "1 pesanan 8 box (62812****0103, REF-FAKE-999) masuk High-Risk Gate; 3 pesanan valid (17 box) masuk Medium-Risk Batch Gate."
+                "summary": "1 pesanan 8 box (62812****0101, GPY-2027-FAKE01) masuk High-Risk Gate; 3 pesanan valid (17 box) masuk Medium-Risk Batch Gate."
             }
         ],
         "sample_fraud_comparison": {
-            "sender_display_name": "Hendra Wijaya [DATA SINTETIS DEMO]",
-            "sender_phone_masked": "62812****0103",
-            "claimed_amount_idr": 360000,
-            "claimed_reference_code": "REF-FAKE-999",
+            "sender_display_name": "Budi Santoso [SINTETIS]",
+            "sender_phone_masked": "62812****0101",
+            "claimed_amount_idr": 350000,
+            "claimed_reference_code": "GPY-2027-FAKE01",
             "mutation_match_status": "UNVERIFIED_MUTATION",
-            "discrepancy_evidence": "Nominal Rp360.000 dan referensi REF-FAKE-999 tidak ditemukan pada tabel mutasi kredit 48 jam terakhir."
+            "discrepancy_evidence": "Nominal Rp 350.000 dan referensi GPY-2027-FAKE01 tidak ditemukan pada mutasi masuk e-wallet 48 jam terakhir."
         },
         "sample_audit_diff": {
             "decision_type": "APPROVED_WITH_EDIT",
             "agent_original_payload": {
-                "allocated_qty": 5,
-                "kitchen_note": "Tanpa acar"
+                "allocated_qty": 7,
+                "kitchen_note": "Kloter Sabtu Pagi standar"
             },
             "human_final_payload": {
-                "allocated_qty": 5,
-                "kitchen_note": "Tanpa acar, sambal pisah"
+                "allocated_qty": 6,
+                "kitchen_note": "Kloter Sabtu Pagi, sambal dipisah"
             },
             "human_edit_diff": {
-                "kitchen_note": {
-                    "before": "Tanpa acar",
-                    "after": "Tanpa acar, sambal pisah"
-                }
+                "allocated_qty": "7 -> 6",
+                "kitchen_note": "ditambahkan catatan sambal dipisah"
             }
         }
     }))

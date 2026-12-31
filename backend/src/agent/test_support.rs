@@ -20,11 +20,24 @@ pub async fn test_state() -> (MutexGuard<'static, ()>, AppState) {
     let url = std::env::var("AGENT_TEST_DATABASE_URL").expect("AGENT_TEST_DATABASE_URL required");
     let db = crate::db::connect(&url).await.unwrap();
     let ready: bool = sqlx::query_scalar("SELECT to_regclass('incoming_chats') IS NOT NULL")
+        .persistent(false)
         .fetch_one(&db)
         .await
         .unwrap();
     if !ready {
         sqlx::raw_sql(include_str!("../../migrations/0001_init.sql"))
+            .execute(&db)
+            .await
+            .unwrap();
+        sqlx::raw_sql(include_str!("../../migrations/0002_fe_extensions.sql"))
+            .execute(&db)
+            .await
+            .unwrap();
+        sqlx::raw_sql(include_str!("../../migrations/0003_owner_scoping.sql"))
+            .execute(&db)
+            .await
+            .unwrap();
+        sqlx::raw_sql(include_str!("../../migrations/0004_auto_run_toggle.sql"))
             .execute(&db)
             .await
             .unwrap();
@@ -45,7 +58,7 @@ pub async fn test_state() -> (MutexGuard<'static, ()>, AppState) {
 
 pub fn session() -> crate::auth::AuthSession {
     crate::auth::AuthSession {
-        email: "demo-juri@ledgino.local".to_string(),
+        email: "demo-juri@ledgino".to_string(),
         expires_at: chrono::Utc::now() + chrono::Duration::hours(1),
     }
 }
@@ -53,6 +66,7 @@ pub fn session() -> crate::auth::AuthSession {
 /// Clears leftover runs, then seeds one demo scenario.
 pub async fn reset(state: &AppState, scenario: ScenarioTag) {
     sqlx::query("UPDATE agent_runs SET run_status = 'FAILED' WHERE run_status = 'RUNNING'")
+        .persistent(false)
         .execute(&state.db)
         .await
         .unwrap();

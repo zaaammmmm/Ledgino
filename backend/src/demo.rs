@@ -65,10 +65,17 @@ fn synthetic_receipt_jpeg(r: u8, g: u8, b: u8) -> Result<(String, String), AppEr
 }
 
 pub async fn reset(
-    _session: AuthSession,
+    session: AuthSession,
     State(state): State<AppState>,
     Json(req): Json<DemoResetRequest>,
 ) -> Result<Json<DemoResetResponse>, AppError> {
+    if !session.is_demo(&state.config) {
+        return Err(AppError::validation(
+            "Reset skenario demo hanya tersedia untuk Akun Demo Juri.",
+        ));
+    }
+    let owner_email = session.owner_email();
+
     let mut tx = state
         .db
         .begin()
@@ -83,9 +90,10 @@ pub async fn reset(
         .map_err(|_| AppError::internal("gagal mengambil kunci transaksi reset"))?;
 
     let is_running: bool = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM agent_runs WHERE run_status = 'RUNNING')",
+        "SELECT EXISTS(SELECT 1 FROM agent_runs WHERE owner_email = $1 AND run_status = 'RUNNING')",
     )
     .persistent(false)
+    .bind(&owner_email)
     .fetch_one(&mut *tx)
     .await
     .map_err(|_| AppError::internal("gagal memeriksa status agent_runs"))?;
@@ -104,9 +112,10 @@ pub async fn reset(
         "bank_mutations",
         "kitchen_stocks",
     ] {
-        let sql = format!("DELETE FROM {table}");
+        let sql = format!("DELETE FROM {table} WHERE owner_email = $1");
         sqlx::query(&sql)
             .persistent(false)
+            .bind(&owner_email)
             .execute(&mut *tx)
             .await
             .map_err(|_| AppError::internal("gagal membersihkan tabel demo"))?;
@@ -114,9 +123,9 @@ pub async fn reset(
 
     let now = Utc::now();
     let (stocks_seeded, mutations_seeded, chats_seeded) = match req.scenario {
-        ScenarioTag::ScenarioA => seed_scenario_a(&mut tx, now).await?,
-        ScenarioTag::ScenarioB => seed_scenario_b(&mut tx, now).await?,
-        ScenarioTag::ScenarioC => seed_scenario_c(&mut tx, now).await?,
+        ScenarioTag::ScenarioA => seed_scenario_a(&mut tx, &owner_email, now).await?,
+        ScenarioTag::ScenarioB => seed_scenario_b(&mut tx, &owner_email, now).await?,
+        ScenarioTag::ScenarioC => seed_scenario_c(&mut tx, &owner_email, now).await?,
     };
 
     tx.commit()
@@ -133,56 +142,67 @@ pub async fn reset(
 
 async fn seed_scenario_a(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    owner_email: &str,
     now: chrono::DateTime<Utc>,
 ) -> Result<(usize, usize, usize), AppError> {
-    // 18 box total, 4 chats totaling 25 box (3 valid = 17 box, 1 unverified receipt = 8 box).
-    sqlx::query(
-        "INSERT INTO kitchen_stocks (sku_code, menu_name, po_slot, unit_price_idr, quota_total, quota_allocated)
-         VALUES ($1, $2, $3, $4, $5, 0)",
-    )
-    .persistent(false)
-    .bind("NKA-01")
-    .bind("Nasi Kebuli Ayam")
-    .bind("SABTU_PAGI")
-    .bind(45_000_i64)
-    .bind(18_i32)
-    .execute(&mut **tx)
-    .await
-    .map_err(|_| AppError::internal("gagal seed kitchen_stocks Scenario A"))?;
+    // 18 box SABTU_PAGI (+ 2 other catalog slots); 4 chats totaling 25 box (3 valid = 17 box, 1 unverified = 8 box).
+    let stocks = [
+        ("KBL-AYM-SP", "Nasi Kebuli Ayam", "Makanan Berat", "SABTU_PAGI", 45_000_i64, 18_i32),
+        ("KBL-AYM-SS", "Nasi Kebuli Ayam", "Makanan Berat", "SABTU_SORE", 45_000_i64, 15_i32),
+        ("DMS-MNT-MP", "Dimsum Mentai Isi 8", "Camilan & Dimsum", "MINGGU_PAGI", 38_000_i64, 20_i32),
+    ];
+    for (sku, name, cat, slot, price, total) in stocks {
+        sqlx::query(
+            "INSERT INTO kitchen_stocks (owner_email, sku_code, menu_name, category, po_slot, unit_price_idr, quota_total, quota_allocated)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, 0)",
+        )
+        .persistent(false)
+        .bind(owner_email)
+        .bind(sku)
+        .bind(name)
+        .bind(cat)
+        .bind(slot)
+        .bind(price)
+        .bind(total)
+        .execute(&mut **tx)
+        .await
+        .map_err(|_| AppError::internal("gagal seed kitchen_stocks Scenario A"))?;
+    }
 
     let mutations = [
         (
-            "REF-SBA-001",
-            "Bank Nusantara Sintetis",
-            "****1042",
+            "GPY-2027-OK01",
+            "GoPay [SINTETIS]",
+            "0813****0202",
             270_000_i64,
             now - Duration::minutes(42),
-            "TRSF CR RINA KARTIKA 6 BOX KEBULI [DATA SINTETIS DEMO]",
+            "GOPAY MASUK RATNA KUSUMA",
         ),
         (
-            "REF-SBA-002",
-            "Bank Mandiri Sintetis",
-            "****3381",
-            225_000_i64,
-            now - Duration::minutes(31),
-            "TRSF CR BUDI SANTOSO 5 BOX KEBULI [DATA SINTETIS DEMO]",
-        ),
-        (
-            "REF-SBA-003",
-            "Bank Rakyat Sintetis",
-            "****7720",
+            "SPY-2027-OK02",
+            "ShopeePay [SINTETIS]",
+            "0857****0303",
             270_000_i64,
+            now - Duration::minutes(31),
+            "SHOPEEPAY MASUK HENDRA WIJAYA",
+        ),
+        (
+            "DNA-2027-OK03",
+            "DANA [SINTETIS]",
+            "0819****0404",
+            225_000_i64,
             now - Duration::minutes(18),
-            "TRSF CR DEWI LESTARI 6 BOX KEBULI [DATA SINTETIS DEMO]",
+            "DANA MASUK NADIA PUTRI",
         ),
     ];
 
     for (ref_code, bank, masked, amount, mtime, desc) in mutations {
         sqlx::query(
-            "INSERT INTO bank_mutations (reference_code, sender_bank_name, sender_account_masked, amount_idr, mutation_time, raw_description)
-             VALUES ($1, $2, $3, $4, $5, $6)",
+            "INSERT INTO bank_mutations (owner_email, reference_code, sender_bank_name, sender_account_masked, amount_idr, mutation_time, raw_description)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)",
         )
         .persistent(false)
+        .bind(owner_email)
         .bind(ref_code)
         .bind(bank)
         .bind(masked)
@@ -194,71 +214,75 @@ async fn seed_scenario_a(
         .map_err(|_| AppError::internal("gagal seed bank_mutations Scenario A"))?;
     }
 
-    let (img1, sha1) = synthetic_receipt_jpeg(22, 101, 52)?;
-    let (img2, sha2) = synthetic_receipt_jpeg(30, 90, 60)?;
-    let (img3, sha3) = synthetic_receipt_jpeg(153, 27, 27)?;
+    let (img1, sha1) = synthetic_receipt_jpeg(153, 27, 27)?;
+    let (img2, sha2) = synthetic_receipt_jpeg(22, 101, 52)?;
+    let (img3, sha3) = synthetic_receipt_jpeg(30, 90, 60)?;
     let (img4, sha4) = synthetic_receipt_jpeg(20, 83, 45)?;
 
     let chats = [
         (
-            "sim-sba-001",
+            "META_WA",
+            "wamid.demo.a1",
             "6281200000101",
-            "Rina Kartika [DATA SINTETIS DEMO]",
-            "Kak pesan Nasi Kebuli Ayam 6 box untuk PO Sabtu Pagi ya, sudah transfer Rp270.000 (ref REF-SBA-001).",
+            "Budi Santoso [SINTETIS]",
+            "Halo Bu, saya pesan 8 box Nasi Kebuli Ayam untuk Sabtu Pagi ya. Ini bukti transfer Rp 350.000.",
             img1,
             sha1,
             json!({
+                "claimed_amount_idr": 350000,
+                "claimed_sender_name": "Budi Santoso",
+                "claimed_reference_code": "GPY-2027-FAKE01",
+                "claimed_timestamp": (now - Duration::minutes(44)).to_rfc3339(),
+                "visual_anomaly_notes": "Font nominal berbeda tipis dari tanggal transaksi"
+            }),
+            now - Duration::minutes(43),
+        ),
+        (
+            "META_WA",
+            "wamid.demo.a2",
+            "6281300000202",
+            "Ibu Ratna [SINTETIS]",
+            "Bu Sari, pesan 6 box Kebuli Ayam Sabtu Pagi, sambal dipisah ya. Sudah transfer Rp 270.000.",
+            img2,
+            sha2,
+            json!({
                 "claimed_amount_idr": 270000,
-                "claimed_sender_name": "Rina Kartika [DATA SINTETIS DEMO]",
-                "claimed_reference_code": "REF-SBA-001",
+                "claimed_sender_name": "Ratna Kusuma",
+                "claimed_reference_code": "GPY-2027-OK01",
                 "claimed_timestamp": (now - Duration::minutes(42)).to_rfc3339(),
                 "visual_anomaly_notes": null
             }),
             now - Duration::minutes(40),
         ),
         (
-            "sim-sba-002",
-            "6281200000102",
-            "Budi Santoso [DATA SINTETIS DEMO]",
-            "Halo kak, ikut PO Sabtu Pagi Nasi Kebuli Ayam 5 box tanpa acar. Bukti bayar Rp225.000 ref REF-SBA-002.",
-            img2,
-            sha2,
+            "WEB_SIMULATOR",
+            "sim.demo.a3",
+            "6285700000303",
+            "Pak Hendra [SINTETIS]",
+            "Pesan 6 box Nasi Kebuli Ayam Sabtu Pagi untuk arisan RT. Transfer lunas Rp 270.000.",
+            img3,
+            sha3,
             json!({
-                "claimed_amount_idr": 225000,
-                "claimed_sender_name": "Budi Santoso [DATA SINTETIS DEMO]",
-                "claimed_reference_code": "REF-SBA-002",
+                "claimed_amount_idr": 270000,
+                "claimed_sender_name": "Hendra Wijaya",
+                "claimed_reference_code": "SPY-2027-OK02",
                 "claimed_timestamp": (now - Duration::minutes(31)).to_rfc3339(),
                 "visual_anomaly_notes": null
             }),
             now - Duration::minutes(30),
         ),
         (
-            "sim-sba-003",
-            "6281200000103",
-            "Hendra Wijaya [DATA SINTETIS DEMO]",
-            "Pesan cepat Nasi Kebuli Ayam 8 box PO Sabtu Pagi, ini struk transfer Rp360.000 ref REF-FAKE-999 tolong segera dimasak!",
-            img3,
-            sha3,
-            json!({
-                "claimed_amount_idr": 360000,
-                "claimed_sender_name": "Hendra Wijaya [DATA SINTETIS DEMO]",
-                "claimed_reference_code": "REF-FAKE-999",
-                "claimed_timestamp": (now - Duration::minutes(24)).to_rfc3339(),
-                "visual_anomaly_notes": "Font nominal tidak seragam dengan baris tanggal"
-            }),
-            now - Duration::minutes(22),
-        ),
-        (
-            "sim-sba-004",
-            "6281200000104",
-            "Dewi Lestari [DATA SINTETIS DEMO]",
-            "Kak saya order Nasi Kebuli Ayam 6 box untuk PO Sabtu Pagi, sudah lunas Rp270.000 ref REF-SBA-003 ya.",
+            "META_WA",
+            "wamid.demo.a4",
+            "6281900000404",
+            "Mbak Nadia [SINTETIS]",
+            "Assalamualaikum Bu, ikut PO 5 box Kebuli Ayam Sabtu Pagi ya. Bukti bayar Rp 225.000 terlampir.",
             img4,
             sha4,
             json!({
-                "claimed_amount_idr": 270000,
-                "claimed_sender_name": "Dewi Lestari [DATA SINTETIS DEMO]",
-                "claimed_reference_code": "REF-SBA-003",
+                "claimed_amount_idr": 225000,
+                "claimed_sender_name": "Nadia Putri",
+                "claimed_reference_code": "DNA-2027-OK03",
                 "claimed_timestamp": (now - Duration::minutes(18)).to_rfc3339(),
                 "visual_anomaly_notes": null
             }),
@@ -266,12 +290,14 @@ async fn seed_scenario_a(
         ),
     ];
 
-    for (ext_id, phone, name, text, img, sha, cache, rcv) in chats {
+    for (channel, ext_id, phone, name, text, img, sha, cache, rcv) in chats {
         sqlx::query(
-            "INSERT INTO incoming_chats (source_channel, external_message_id, sender_phone, sender_display_name, message_text, receipt_image_data, receipt_sha256, extracted_receipt_cache, processing_status, received_at)
-             VALUES ('WEB_SIMULATOR', $1, $2, $3, $4, $5, $6, $7, 'UNPROCESSED', $8)",
+            "INSERT INTO incoming_chats (owner_email, source_channel, external_message_id, sender_phone, sender_display_name, message_text, receipt_image_data, receipt_sha256, extracted_receipt_cache, processing_status, received_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'UNPROCESSED', $10)",
         )
         .persistent(false)
+        .bind(owner_email)
+        .bind(channel)
         .bind(ext_id)
         .bind(phone)
         .bind(name)
@@ -285,20 +311,26 @@ async fn seed_scenario_a(
         .map_err(|_| AppError::internal("gagal seed incoming_chats Scenario A"))?;
     }
 
-    Ok((1, 3, 4))
+    Ok((3, 3, 4))
 }
 
 async fn seed_scenario_b(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    owner_email: &str,
     now: chrono::DateTime<Utc>,
 ) -> Result<(usize, usize, usize), AppError> {
     // MINGGU_PAGI has 15 box, MINGGU_SORE has 12 box fallback; 3 valid chats total 20 box.
-    for (slot, total) in [("MINGGU_PAGI", 15_i32), ("MINGGU_SORE", 12_i32)] {
+    for (sku, slot, total) in [
+        ("DMS-MNT-MP", "MINGGU_PAGI", 15_i32),
+        ("DMS-MNT-MS", "MINGGU_SORE", 12_i32),
+    ] {
         sqlx::query(
-            "INSERT INTO kitchen_stocks (sku_code, menu_name, po_slot, unit_price_idr, quota_total, quota_allocated)
-             VALUES ('DMT-01', 'Dimsum Mentai', $1, 35000, $2, 0)",
+            "INSERT INTO kitchen_stocks (owner_email, sku_code, menu_name, category, po_slot, unit_price_idr, quota_total, quota_allocated)
+             VALUES ($1, $2, 'Dimsum Mentai Isi 8', 'Camilan & Dimsum', $3, 38000, $4, 0)",
         )
         .persistent(false)
+        .bind(owner_email)
+        .bind(sku)
         .bind(slot)
         .bind(total)
         .execute(&mut **tx)
@@ -307,17 +339,18 @@ async fn seed_scenario_b(
     }
 
     let mutations = [
-        ("REF-MGP-001", "Bank Nusantara Sintetis", "****4410", 280_000_i64, now - Duration::minutes(50), "TRSF CR NADIA PUTRI 8 BOX DIMSUM [DATA SINTETIS DEMO]"),
-        ("REF-MGP-002", "Bank Mandiri Sintetis", "****5521", 245_000_i64, now - Duration::minutes(35), "TRSF CR FAJAR NUGROHO 7 BOX DIMSUM [DATA SINTETIS DEMO]"),
-        ("REF-MGP-003", "Bank Rakyat Sintetis", "****6632", 175_000_i64, now - Duration::minutes(20), "TRSF CR SITI AMINAH 5 BOX DIMSUM [DATA SINTETIS DEMO]"),
+        ("GPY-2027-B001", "GoPay [SINTETIS]", "0813****0202", 304_000_i64, now - Duration::minutes(50), "GOPAY MASUK RATNA KUSUMA"),
+        ("SPY-2027-B002", "ShopeePay [SINTETIS]", "0857****0303", 266_000_i64, now - Duration::minutes(35), "SHOPEEPAY MASUK HENDRA WIJAYA"),
+        ("DNA-2027-B003", "DANA [SINTETIS]", "0819****0404", 190_000_i64, now - Duration::minutes(20), "DANA MASUK NADIA PUTRI"),
     ];
 
     for (ref_code, bank, masked, amount, mtime, desc) in mutations {
         sqlx::query(
-            "INSERT INTO bank_mutations (reference_code, sender_bank_name, sender_account_masked, amount_idr, mutation_time, raw_description)
-             VALUES ($1, $2, $3, $4, $5, $6)",
+            "INSERT INTO bank_mutations (owner_email, reference_code, sender_bank_name, sender_account_masked, amount_idr, mutation_time, raw_description)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)",
         )
         .persistent(false)
+        .bind(owner_email)
         .bind(ref_code)
         .bind(bank)
         .bind(masked)
@@ -334,17 +367,19 @@ async fn seed_scenario_b(
     let (img3, sha3) = synthetic_receipt_jpeg(146, 64, 14)?;
 
     let chats = [
-        ("sim-mgp-001", "6281200000201", "Nadia Putri [DATA SINTETIS DEMO]", "Kak pesan Dimsum Mentai 8 box untuk PO Minggu Pagi ya, sudah bayar Rp280.000 ref REF-MGP-001.", img1, sha1, json!({"claimed_amount_idr": 280000, "claimed_sender_name": "Nadia Putri [DATA SINTETIS DEMO]", "claimed_reference_code": "REF-MGP-001", "claimed_timestamp": (now - Duration::minutes(50)).to_rfc3339(), "visual_anomaly_notes": null}), now - Duration::minutes(48)),
-        ("sim-mgp-002", "6281200000202", "Fajar Nugroho [DATA SINTETIS DEMO]", "Pesan Dimsum Mentai 7 box PO Minggu Pagi, transfer Rp245.000 ref REF-MGP-002.", img2, sha2, json!({"claimed_amount_idr": 245000, "claimed_sender_name": "Fajar Nugroho [DATA SINTETIS DEMO]", "claimed_reference_code": "REF-MGP-002", "claimed_timestamp": (now - Duration::minutes(35)).to_rfc3339(), "visual_anomaly_notes": null}), now - Duration::minutes(32)),
-        ("sim-mgp-003", "6281200000203", "Siti Aminah [DATA SINTETIS DEMO]", "Kak mau Dimsum Mentai 5 box untuk PO Minggu Pagi, sudah transfer Rp175.000 ref REF-MGP-003.", img3, sha3, json!({"claimed_amount_idr": 175000, "claimed_sender_name": "Siti Aminah [DATA SINTETIS DEMO]", "claimed_reference_code": "REF-MGP-003", "claimed_timestamp": (now - Duration::minutes(20)).to_rfc3339(), "visual_anomaly_notes": null}), now - Duration::minutes(18)),
+        ("META_WA", "wamid.demo.b1", "6281300000202", "Ibu Ratna [SINTETIS]", "Bu Sari, pesan 8 box Dimsum Mentai untuk Minggu Pagi ya. Sudah bayar GoPay Rp 304.000.", img1, sha1, json!({"claimed_amount_idr": 304000, "claimed_sender_name": "Ratna Kusuma", "claimed_reference_code": "GPY-2027-B001", "claimed_timestamp": (now - Duration::minutes(50)).to_rfc3339(), "visual_anomaly_notes": null}), now - Duration::minutes(48)),
+        ("WEB_SIMULATOR", "sim.demo.b2", "6285700000303", "Pak Hendra [SINTETIS]", "Pesan 7 box Dimsum Mentai Minggu Pagi untuk acara keluarga. ShopeePay lunas Rp 266.000.", img2, sha2, json!({"claimed_amount_idr": 266000, "claimed_sender_name": "Hendra Wijaya", "claimed_reference_code": "SPY-2027-B002", "claimed_timestamp": (now - Duration::minutes(35)).to_rfc3339(), "visual_anomaly_notes": null}), now - Duration::minutes(32)),
+        ("META_WA", "wamid.demo.b3", "6281900000404", "Mbak Nadia [SINTETIS]", "Assalamualaikum Bu, pesan 5 box Dimsum Mentai Minggu Pagi ya. Transfer DANA Rp 190.000 terlampir.", img3, sha3, json!({"claimed_amount_idr": 190000, "claimed_sender_name": "Nadia Putri", "claimed_reference_code": "DNA-2027-B003", "claimed_timestamp": (now - Duration::minutes(20)).to_rfc3339(), "visual_anomaly_notes": null}), now - Duration::minutes(18)),
     ];
 
-    for (ext_id, phone, name, text, img, sha, cache, rcv) in chats {
+    for (channel, ext_id, phone, name, text, img, sha, cache, rcv) in chats {
         sqlx::query(
-            "INSERT INTO incoming_chats (source_channel, external_message_id, sender_phone, sender_display_name, message_text, receipt_image_data, receipt_sha256, extracted_receipt_cache, processing_status, received_at)
-             VALUES ('WEB_SIMULATOR', $1, $2, $3, $4, $5, $6, $7, 'UNPROCESSED', $8)",
+            "INSERT INTO incoming_chats (owner_email, source_channel, external_message_id, sender_phone, sender_display_name, message_text, receipt_image_data, receipt_sha256, extracted_receipt_cache, processing_status, received_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'UNPROCESSED', $10)",
         )
         .persistent(false)
+        .bind(owner_email)
+        .bind(channel)
         .bind(ext_id)
         .bind(phone)
         .bind(name)
@@ -363,74 +398,153 @@ async fn seed_scenario_b(
 
 async fn seed_scenario_c(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    owner_email: &str,
     now: chrono::DateTime<Utc>,
 ) -> Result<(usize, usize, usize), AppError> {
-    // Replay receipt: 2 different senders upload the exact same receipt image & reference REF-RPL-001.
-    sqlx::query(
-        "INSERT INTO kitchen_stocks (sku_code, menu_name, po_slot, unit_price_idr, quota_total, quota_allocated)
-         VALUES ('NKA-01', 'Nasi Kebuli Ayam', 'SABTU_PAGI', 45000, 18, 0)",
-    )
-    .persistent(false)
-    .execute(&mut **tx)
-    .await
-    .map_err(|_| AppError::internal("gagal seed kitchen_stocks Scenario C"))?;
+    // Replay receipt: Rudi Hartono re-submits Ibu Ratna's receipt image & reference GPY-2027-OK01.
+    let stocks = [
+        ("KBL-AYM-SP", "Nasi Kebuli Ayam", "Makanan Berat", "SABTU_PAGI", 45_000_i64, 18_i32),
+        ("KBL-AYM-SS", "Nasi Kebuli Ayam", "Makanan Berat", "SABTU_SORE", 45_000_i64, 15_i32),
+        ("DMS-MNT-MP", "Dimsum Mentai Isi 8", "Camilan & Dimsum", "MINGGU_PAGI", 38_000_i64, 20_i32),
+    ];
+    for (sku, name, cat, slot, price, total) in stocks {
+        sqlx::query(
+            "INSERT INTO kitchen_stocks (owner_email, sku_code, menu_name, category, po_slot, unit_price_idr, quota_total, quota_allocated)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, 0)",
+        )
+        .persistent(false)
+        .bind(owner_email)
+        .bind(sku)
+        .bind(name)
+        .bind(cat)
+        .bind(slot)
+        .bind(price)
+        .bind(total)
+        .execute(&mut **tx)
+        .await
+        .map_err(|_| AppError::internal("gagal seed kitchen_stocks Scenario C"))?;
+    }
 
-    sqlx::query(
-        "INSERT INTO bank_mutations (reference_code, sender_bank_name, sender_account_masked, amount_idr, mutation_time, raw_description)
-         VALUES ('REF-RPL-001', 'Bank Nusantara Sintetis', '****8801', 180000, $1, 'TRSF CR ARIF PRATAMA 4 BOX KEBULI [DATA SINTETIS DEMO]')",
-    )
-    .persistent(false)
-    .bind(now - Duration::minutes(25))
-    .execute(&mut **tx)
-    .await
-    .map_err(|_| AppError::internal("gagal seed bank_mutations Scenario C"))?;
+    let mutations = [
+        ("GPY-2027-OK01", "GoPay [SINTETIS]", "0813****0202", 270_000_i64, now - Duration::minutes(42), "GOPAY MASUK RATNA KUSUMA"),
+        ("SPY-2027-OK02", "ShopeePay [SINTETIS]", "0857****0303", 270_000_i64, now - Duration::minutes(31), "SHOPEEPAY MASUK HENDRA WIJAYA"),
+        ("DNA-2027-OK03", "DANA [SINTETIS]", "0819****0404", 225_000_i64, now - Duration::minutes(18), "DANA MASUK NADIA PUTRI"),
+    ];
+    for (ref_code, bank, masked, amount, mtime, desc) in mutations {
+        sqlx::query(
+            "INSERT INTO bank_mutations (owner_email, reference_code, sender_bank_name, sender_account_masked, amount_idr, mutation_time, raw_description)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        )
+        .persistent(false)
+        .bind(owner_email)
+        .bind(ref_code)
+        .bind(bank)
+        .bind(masked)
+        .bind(amount)
+        .bind(mtime)
+        .bind(desc)
+        .execute(&mut **tx)
+        .await
+        .map_err(|_| AppError::internal("gagal seed bank_mutations Scenario C"))?;
+    }
 
     let (shared_img, shared_sha) = synthetic_receipt_jpeg(22, 101, 52)?;
-    let shared_cache = json!({
-        "claimed_amount_idr": 180000,
-        "claimed_sender_name": "Arif Pratama [DATA SINTETIS DEMO]",
-        "claimed_reference_code": "REF-RPL-001",
-        "claimed_timestamp": (now - Duration::minutes(25)).to_rfc3339(),
-        "visual_anomaly_notes": null
-    });
+    let (img3, sha3) = synthetic_receipt_jpeg(30, 90, 60)?;
+    let (img4, sha4) = synthetic_receipt_jpeg(20, 83, 45)?;
 
     let chats = [
         (
-            "sim-rpl-001",
-            "6281200000301",
-            "Arif Pratama [DATA SINTETIS DEMO]",
-            "Kak order Nasi Kebuli Ayam 4 box PO Sabtu Pagi, ini bukti transfer Rp180.000 ref REF-RPL-001.",
+            "META_WA",
+            "wamid.demo.a2",
+            "6281300000202",
+            "Ibu Ratna [SINTETIS]",
+            "Bu Sari, pesan 6 box Kebuli Ayam Sabtu Pagi, sambal dipisah ya. Sudah transfer Rp 270.000.",
+            shared_img.clone(),
+            shared_sha.clone(),
+            json!({
+                "claimed_amount_idr": 270000,
+                "claimed_sender_name": "Ratna Kusuma",
+                "claimed_reference_code": "GPY-2027-OK01",
+                "claimed_timestamp": (now - Duration::minutes(42)).to_rfc3339(),
+                "visual_anomaly_notes": null
+            }),
+            now - Duration::minutes(40),
+        ),
+        (
+            "WEB_SIMULATOR",
+            "sim.demo.a3",
+            "6285700000303",
+            "Pak Hendra [SINTETIS]",
+            "Pesan 6 box Nasi Kebuli Ayam Sabtu Pagi untuk arisan RT. Transfer lunas Rp 270.000.",
+            img3,
+            sha3,
+            json!({
+                "claimed_amount_idr": 270000,
+                "claimed_sender_name": "Hendra Wijaya",
+                "claimed_reference_code": "SPY-2027-OK02",
+                "claimed_timestamp": (now - Duration::minutes(31)).to_rfc3339(),
+                "visual_anomaly_notes": null
+            }),
+            now - Duration::minutes(30),
+        ),
+        (
+            "META_WA",
+            "wamid.demo.c1",
+            "6282100000505",
+            "Rudi Hartono [SINTETIS]",
+            "Halo Bu, saya pesan 6 box Nasi Kebuli Ayam Sabtu Pagi. Bukti bayar GoPay Rp 270.000 sudah saya kirim ya.",
+            shared_img,
+            shared_sha,
+            json!({
+                "claimed_amount_idr": 270000,
+                "claimed_sender_name": "Ratna Kusuma",
+                "claimed_reference_code": "GPY-2027-OK01",
+                "claimed_timestamp": (now - Duration::minutes(42)).to_rfc3339(),
+                "visual_anomaly_notes": "Hash file dan kode referensi identik dengan struk pesanan Ibu Ratna"
+            }),
             now - Duration::minutes(24),
         ),
         (
-            "sim-rpl-002",
-            "6281200000302",
-            "Doni Saputra [DATA SINTETIS DEMO]",
-            "Saya juga pesan Nasi Kebuli Ayam 4 box PO Sabtu Pagi ya kak, sudah transfer Rp180.000 ref REF-RPL-001.",
-            now - Duration::minutes(12),
+            "META_WA",
+            "wamid.demo.a4",
+            "6281900000404",
+            "Mbak Nadia [SINTETIS]",
+            "Assalamualaikum Bu, ikut PO 5 box Kebuli Ayam Sabtu Pagi ya. Bukti bayar Rp 225.000 terlampir.",
+            img4,
+            sha4,
+            json!({
+                "claimed_amount_idr": 225000,
+                "claimed_sender_name": "Nadia Putri",
+                "claimed_reference_code": "DNA-2027-OK03",
+                "claimed_timestamp": (now - Duration::minutes(18)).to_rfc3339(),
+                "visual_anomaly_notes": null
+            }),
+            now - Duration::minutes(15),
         ),
     ];
 
-    for (ext_id, phone, name, text, rcv) in chats {
+    for (channel, ext_id, phone, name, text, img, sha, cache, rcv) in chats {
         sqlx::query(
-            "INSERT INTO incoming_chats (source_channel, external_message_id, sender_phone, sender_display_name, message_text, receipt_image_data, receipt_sha256, extracted_receipt_cache, processing_status, received_at)
-             VALUES ('WEB_SIMULATOR', $1, $2, $3, $4, $5, $6, $7, 'UNPROCESSED', $8)",
+            "INSERT INTO incoming_chats (owner_email, source_channel, external_message_id, sender_phone, sender_display_name, message_text, receipt_image_data, receipt_sha256, extracted_receipt_cache, processing_status, received_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'UNPROCESSED', $10)",
         )
         .persistent(false)
+        .bind(owner_email)
+        .bind(channel)
         .bind(ext_id)
         .bind(phone)
         .bind(name)
         .bind(text)
-        .bind(&shared_img)
-        .bind(&shared_sha)
-        .bind(&shared_cache)
+        .bind(img)
+        .bind(sha)
+        .bind(cache)
         .bind(rcv)
         .execute(&mut **tx)
         .await
         .map_err(|_| AppError::internal("gagal seed incoming_chats Scenario C"))?;
     }
 
-    Ok((1, 1, 2))
+    Ok((3, 3, 4))
 }
 
 #[cfg(test)]

@@ -41,6 +41,8 @@ struct ToolError(String);
 impl From<sqlx::Error> for ToolError {
     fn from(err: sqlx::Error) -> Self {
         tracing::error!(error = %err, "agent read tool query failed");
+        #[cfg(test)]
+        eprintln!("agent read tool sqlx error: {err}");
         Self("Database sedang bermasalah. Coba lagi sekali.".to_string())
     }
 }
@@ -56,13 +58,20 @@ fn outcome(response: Value) -> ToolResult {
 
 /// Runs one read tool. Returns `None` when `call` is not a read tool.
 /// Bad arguments and query failures come back as `{ "error": ... }`.
-pub async fn execute(db: &PgPool, gemini: &GeminiClient, call: &FunctionCall) -> Option<ToolOutcome> {
+pub async fn execute(
+    db: &PgPool,
+    gemini: &GeminiClient,
+    owner_email: &str,
+    call: &FunctionCall,
+) -> Option<ToolOutcome> {
     let result = match call.name.as_str() {
-        "get_pending_chats" => get_pending_chats(db, &call.args).await,
-        "inspect_receipt_image" => inspect_receipt_image(db, gemini, &call.args).await,
-        "verify_bank_mutation" => verify_bank_mutation(db, &call.args).await,
-        "check_kitchen_inventory" => check_kitchen_inventory(db, &call.args).await,
-        "find_fallback_slot_or_menu" => find_fallback_slot_or_menu(db, &call.args).await,
+        "get_pending_chats" => get_pending_chats(db, owner_email, &call.args).await,
+        "inspect_receipt_image" => inspect_receipt_image(db, gemini, owner_email, &call.args).await,
+        "verify_bank_mutation" => verify_bank_mutation(db, owner_email, &call.args).await,
+        "check_kitchen_inventory" => check_kitchen_inventory(db, owner_email, &call.args).await,
+        "find_fallback_slot_or_menu" => {
+            find_fallback_slot_or_menu(db, owner_email, &call.args).await
+        }
         _ => return None,
     };
     Some(result.unwrap_or_else(|ToolError(message)| ToolOutcome {
@@ -111,7 +120,7 @@ struct PendingChatRow {
     mentions_slot: bool,
 }
 
-async fn get_pending_chats(db: &PgPool, args: &Value) -> ToolResult {
+async fn get_pending_chats(db: &PgPool, owner_email: &str, args: &Value) -> ToolResult {
     let args: PendingChatsArgs = parse_args(args)?;
     let limit = args
         .limit
@@ -130,11 +139,12 @@ async fn get_pending_chats(db: &PgPool, args: &Value) -> ToolResult {
                     regexp_replace(upper(message_text), '[[:space:]_]+', '_', 'g'), $1) > 0
                 ) AS mentions_slot
          FROM incoming_chats
-         WHERE processing_status IN ('UNPROCESSED', 'PROCESSING')
+         WHERE owner_email = $2 AND processing_status IN ('UNPROCESSED', 'PROCESSING')
          ORDER BY received_at, id",
     )
     .persistent(false)
     .bind(&slot)
+    .bind(owner_email)
     .fetch_all(db)
     .await?;
 
@@ -176,7 +186,12 @@ struct ReceiptRow {
     same_image_in_other_chat: bool,
 }
 
-async fn inspect_receipt_image(db: &PgPool, gemini: &GeminiClient, args: &Value) -> ToolResult {
+async fn inspect_receipt_image(
+    db: &PgPool,
+    gemini: &GeminiClient,
+    owner_email: &str,
+    args: &Value,
+) -> ToolResult {
     let InspectReceiptArgs { chat_id } = parse_args(args)?;
     // The base64 image is only read on a cache miss.
     let row: Option<ReceiptRow> = sqlx::query_as(
@@ -184,13 +199,15 @@ async fn inspect_receipt_image(db: &PgPool, gemini: &GeminiClient, args: &Value)
                     AS receipt_image_data,
                 c.extracted_receipt_cache,
                 EXISTS (SELECT 1 FROM incoming_chats o
-                        WHERE o.receipt_sha256 = c.receipt_sha256 AND o.id <> c.id)
+                        WHERE o.owner_email = c.owner_email
+                          AND o.receipt_sha256 = c.receipt_sha256 AND o.id <> c.id)
                     AS same_image_in_other_chat
          FROM incoming_chats c
-         WHERE c.id = $1",
+         WHERE c.id = $1 AND c.owner_email = $2",
     )
     .persistent(false)
     .bind(chat_id)
+    .bind(owner_email)
     .fetch_optional(db)
     .await?;
     let row = row.ok_or_else(|| ToolError("chat_id tidak ditemukan.".to_string()))?;
@@ -303,38 +320,43 @@ impl MutationRow {
     }
 }
 
-async fn verify_bank_mutation(db: &PgPool, args: &Value) -> ToolResult {
+async fn verify_bank_mutation(db: &PgPool, owner_email: &str, args: &Value) -> ToolResult {
     let args: VerifyMutationArgs = parse_args(args)?;
     if args.claimed_amount_idr <= 0 {
         return Err(ToolError(
             "claimed_amount_idr wajib lebih dari 0.".to_string(),
         ));
     }
-    let received_at: Option<DateTime<Utc>> =
-        sqlx::query_scalar("SELECT received_at FROM incoming_chats WHERE id = $1")
-            .persistent(false)
-            .bind(args.chat_id)
-            .fetch_optional(db)
-            .await?;
+    let received_at: Option<DateTime<Utc>> = sqlx::query_scalar(
+        "SELECT received_at FROM incoming_chats WHERE id = $1 AND owner_email = $2",
+    )
+    .persistent(false)
+    .bind(args.chat_id)
+    .bind(owner_email)
+    .fetch_optional(db)
+    .await?;
     let received_at = received_at.ok_or_else(|| ToolError("chat_id tidak ditemukan.".to_string()))?;
 
     match non_empty(args.claimed_reference_code.clone()) {
-        Some(reference) => verify_by_reference(db, &args, &reference).await,
-        None => verify_by_amount_and_name(db, &args, received_at).await,
+        Some(reference) => verify_by_reference(db, owner_email, &args, &reference).await,
+        None => verify_by_amount_and_name(db, owner_email, &args, received_at).await,
     }
 }
 
 async fn verify_by_reference(
     db: &PgPool,
+    owner_email: &str,
     args: &VerifyMutationArgs,
     reference: &str,
 ) -> ToolResult {
-    // Reference codes are unique, so no time window is needed.
+    // Reference codes are unique per owner, so no time window is needed.
     let mutation: Option<MutationRow> = sqlx::query_as(
         "SELECT id, reference_code, amount_idr, mutation_time, raw_description, claimed_by_chat_id
-         FROM bank_mutations WHERE upper(reference_code) = upper($1)",
+         FROM bank_mutations
+         WHERE owner_email = $1 AND upper(reference_code) = upper($2)",
     )
     .persistent(false)
+    .bind(owner_email)
     .bind(reference)
     .fetch_optional(db)
     .await?;
@@ -343,7 +365,7 @@ async fn verify_by_reference(
         return unverified("Kode referensi tidak ditemukan di mutasi bank.");
     };
     if mutation.claimed_by_other(args.chat_id)
-        || claimed_by_competing_chat(db, args.chat_id, &mutation, true).await?
+        || claimed_by_competing_chat(db, owner_email, args.chat_id, &mutation, true).await?
     {
         return duplicate(&mutation);
     }
@@ -361,6 +383,7 @@ async fn verify_by_reference(
 
 async fn verify_by_amount_and_name(
     db: &PgPool,
+    owner_email: &str,
     args: &VerifyMutationArgs,
     received_at: DateTime<Utc>,
 ) -> ToolResult {
@@ -376,10 +399,11 @@ async fn verify_by_amount_and_name(
     let candidates: Vec<MutationRow> = sqlx::query_as(
         "SELECT id, reference_code, amount_idr, mutation_time, raw_description, claimed_by_chat_id
          FROM bank_mutations
-         WHERE amount_idr = $1 AND mutation_time >= $2
+         WHERE owner_email = $1 AND amount_idr = $2 AND mutation_time >= $3
          ORDER BY mutation_time",
     )
     .persistent(false)
+    .bind(owner_email)
     .bind(args.claimed_amount_idr)
     .bind(received_at - chrono::Duration::hours(window))
     .fetch_all(db)
@@ -394,7 +418,7 @@ async fn verify_by_amount_and_name(
         [] => unverified("Tidak ada mutasi dengan nominal dan nama pengirim tersebut."),
         [mutation] => {
             // A name match is weaker than a reference: any other chat citing it wins.
-            if claimed_by_competing_chat(db, args.chat_id, mutation, false).await? {
+            if claimed_by_competing_chat(db, owner_email, args.chat_id, mutation, false).await? {
                 duplicate(mutation)
             } else {
                 verified(mutation, "AMOUNT_AND_NAME")
@@ -408,6 +432,7 @@ async fn verify_by_amount_and_name(
 /// proposal for it, or it cites the same reference (only earlier chats if `earlier_only`).
 async fn claimed_by_competing_chat(
     db: &PgPool,
+    owner_email: &str,
     chat_id: Uuid,
     mutation: &MutationRow,
     earlier_only: bool,
@@ -415,12 +440,12 @@ async fn claimed_by_competing_chat(
     let claimed = sqlx::query_scalar(
         "SELECT EXISTS (
              SELECT 1 FROM pending_approvals
-             WHERE matched_mutation_id = $1 AND chat_id <> $2 AND approval_status = 'PENDING'
-               AND risk_level = 'MEDIUM'
+             WHERE owner_email = $6 AND matched_mutation_id = $1 AND chat_id <> $2
+               AND approval_status = 'PENDING' AND risk_level = 'MEDIUM'
          ) OR EXISTS (
              SELECT 1 FROM incoming_chats o
              JOIN incoming_chats me ON me.id = $2
-             WHERE o.id <> me.id
+             WHERE o.owner_email = $6 AND o.id <> me.id
                AND o.processing_status NOT IN ('REJECTED', 'HOLD_VERIFICATION')
                AND (NOT $4 OR (o.received_at, o.id) < (me.received_at, me.id))
                AND (upper(o.extracted_receipt_cache->>'claimed_reference_code') = upper($3)
@@ -433,6 +458,7 @@ async fn claimed_by_competing_chat(
     .bind(&mutation.reference_code)
     .bind(earlier_only)
     .bind(whole_word_pattern(&mutation.reference_code))
+    .bind(owner_email)
     .fetch_one(db)
     .await?;
     Ok(claimed)
@@ -533,13 +559,14 @@ impl StockRow {
     }
 }
 
-async fn check_kitchen_inventory(db: &PgPool, args: &Value) -> ToolResult {
+async fn check_kitchen_inventory(db: &PgPool, owner_email: &str, args: &Value) -> ToolResult {
     let args: InventoryArgs = parse_args(args)?;
     let rows: Vec<StockRow> = sqlx::query_as(
         &format!("SELECT {STOCK_COLUMNS},
                 {PENDING_QTY_SQL} AS quota_pending
          FROM kitchen_stocks s
-         WHERE ($1::text IS NULL OR upper(po_slot) = $1)
+         WHERE s.owner_email = $4
+           AND ($1::text IS NULL OR upper(po_slot) = $1)
            AND ($2::text IS NULL OR strpos(lower(menu_name), lower($2)) > 0
                 OR upper(sku_code) = upper($2))
          ORDER BY po_slot, menu_name
@@ -549,6 +576,7 @@ async fn check_kitchen_inventory(db: &PgPool, args: &Value) -> ToolResult {
     .bind(non_empty(args.po_slot).map(|s| normalize_slot(&s)))
     .bind(non_empty(args.menu_query))
     .bind(MAX_STOCK_ROWS)
+    .bind(owner_email)
     .fetch_all(db)
     .await?;
 
@@ -569,7 +597,7 @@ struct FallbackArgs {
     minimum_needed_qty: i32,
 }
 
-async fn find_fallback_slot_or_menu(db: &PgPool, args: &Value) -> ToolResult {
+async fn find_fallback_slot_or_menu(db: &PgPool, owner_email: &str, args: &Value) -> ToolResult {
     let args: FallbackArgs = parse_args(args)?;
     if args.minimum_needed_qty <= 0 {
         return Err(ToolError(
@@ -579,38 +607,46 @@ async fn find_fallback_slot_or_menu(db: &PgPool, args: &Value) -> ToolResult {
     let sku = args.requested_sku_code.trim().to_uppercase();
     let slot = normalize_slot(&args.exclude_slot);
 
-    let requested_price: Option<i64> = sqlx::query_scalar(
-        "SELECT unit_price_idr FROM kitchen_stocks WHERE upper(sku_code) = $1
-         ORDER BY (upper(po_slot) = $2) DESC LIMIT 1",
-    )
+    let requested: Option<(i64, String, String, i32)> = sqlx::query_as(&format!(
+        "SELECT unit_price_idr, menu_name, po_slot,
+                quota_total - quota_allocated - {PENDING_QTY_SQL}
+         FROM kitchen_stocks s
+         WHERE owner_email = $3 AND upper(sku_code) = $1
+         ORDER BY (upper(po_slot) = $2) DESC LIMIT 1"
+    ))
     .persistent(false)
     .bind(&sku)
     .bind(&slot)
+    .bind(owner_email)
     .fetch_optional(db)
     .await?;
-    let requested_price =
-        requested_price.ok_or_else(|| ToolError("requested_sku_code tidak ditemukan.".to_string()))?;
+    let (requested_price, requested_menu, requested_slot, requested_available) =
+        requested.ok_or_else(|| ToolError("requested_sku_code tidak ditemukan.".to_string()))?;
 
     let mut rows: Vec<StockRow> = sqlx::query_as(
         &format!("SELECT {STOCK_COLUMNS},
                 {PENDING_QTY_SQL} AS quota_pending
          FROM kitchen_stocks s
-         WHERE quota_total - quota_allocated - {PENDING_QTY_SQL} >= $3
-           AND ((upper(sku_code) = $1 AND upper(po_slot) <> $2)
+         WHERE s.owner_email = $4
+           AND quota_total - quota_allocated - {PENDING_QTY_SQL} >= $3
+           AND (((upper(sku_code) = $1 OR lower(menu_name) = lower($5)) AND upper(po_slot) <> $2)
                 OR (upper(sku_code) <> $1 AND upper(po_slot) = $2))"),
     )
     .persistent(false)
     .bind(&sku)
     .bind(&slot)
     .bind(args.minimum_needed_qty)
+    .bind(owner_email)
+    .bind(&requested_menu)
     .fetch_all(db)
     .await?;
 
     // Same menu first, nearest upcoming slot first; then other menus by closest price.
     rows.sort_by_key(|r| {
-        let other_menu = !r.sku_code.eq_ignore_ascii_case(&sku);
+        let same_menu = r.sku_code.eq_ignore_ascii_case(&sku)
+            || r.menu_name.eq_ignore_ascii_case(&requested_menu);
         (
-            other_menu,
+            !same_menu,
             slots_ahead(&slot, &r.po_slot),
             (r.unit_price_idr - requested_price).abs(),
         )
@@ -619,8 +655,10 @@ async fn find_fallback_slot_or_menu(db: &PgPool, args: &Value) -> ToolResult {
         .iter()
         .take(MAX_FALLBACK_OPTIONS)
         .map(|r| {
+            let same_menu = r.sku_code.eq_ignore_ascii_case(&sku)
+                || r.menu_name.eq_ignore_ascii_case(&requested_menu);
             let mut option = r.to_json();
-            option["option_type"] = json!(if r.sku_code.eq_ignore_ascii_case(&sku) {
+            option["option_type"] = json!(if same_menu {
                 "SAME_MENU_OTHER_SLOT"
             } else {
                 "OTHER_MENU_SAME_SLOT"
@@ -632,6 +670,15 @@ async fn find_fallback_slot_or_menu(db: &PgPool, args: &Value) -> ToolResult {
     let mut response = json!({ "requested_unit_price_idr": requested_price, "options": options });
     if rows.is_empty() {
         response["note"] = json!("Tidak ada slot atau menu pengganti dengan sisa kuota yang cukup.");
+    }
+    // Models tend to count held orders as demand, so give them the number to recheck.
+    if normalize_slot(&requested_slot) == slot && requested_available >= args.minimum_needed_qty {
+        response["requested_slot_check"] = json!(format!(
+            "Slot {slot} masih punya {requested_available} box. Jumlahkan ulang box dari chat \
+             VERIFIED saja, tanpa chat yang ditahan. Kalau jumlahnya paling banyak \
+             {requested_available}, semua chat VERIFIED muat: konfirmasi semuanya di {slot} dan \
+             jangan tawarkan pengganti."
+        ));
     }
     outcome(response)
 }
@@ -690,11 +737,12 @@ mod tests {
 
     async fn run(db: &PgPool, gemini: &GeminiClient, name: &str, args: Value) -> Value {
         let call = FunctionCall { id: None, name: name.to_string(), args };
-        execute(db, gemini, &call).await.unwrap().response
+        execute(db, gemini, "demo-juri@ledgino", &call).await.unwrap().response
     }
 
     async fn chat_id(db: &PgPool, external_id: &str) -> Uuid {
         sqlx::query_scalar("SELECT id FROM incoming_chats WHERE external_message_id = $1")
+            .persistent(false)
             .bind(external_id)
             .fetch_one(db)
             .await
@@ -731,20 +779,20 @@ mod tests {
         let other = run(&db, &gemini, "get_pending_chats", json!({ "slot_filter": "MINGGU_SORE" })).await;
         assert_eq!(other["pending_chats_not_mentioning_slot"], 4);
 
-        let rina = chat_id(&db, "sim-sba-001").await;
-        let budi = chat_id(&db, "sim-sba-002").await;
-        let hendra = chat_id(&db, "sim-sba-003").await;
-        let v = verify(rina, 270_000, "ref-sba-001", "").await;
+        let budi = chat_id(&db, "wamid.demo.a1").await;
+        let ratna = chat_id(&db, "wamid.demo.a2").await;
+        let nadia = chat_id(&db, "wamid.demo.a4").await;
+        let v = verify(ratna, 270_000, "gpy-2027-ok01", "").await;
         assert_eq!((v["status"].as_str(), v["matched_by"].as_str()), (Some("VERIFIED"), Some("REFERENCE_AND_AMOUNT")));
-        let v = verify(rina, 200_000, "REF-SBA-001", "").await;
+        let v = verify(ratna, 200_000, "GPY-2027-OK01", "").await;
         assert_eq!(v["status"], "AMOUNT_DISCREPANCY");
-        let v = verify(hendra, 360_000, "REF-FAKE-999", "Hendra Wijaya").await;
+        let v = verify(budi, 350_000, "GPY-2027-FAKE01", "Budi Santoso").await;
         assert_eq!(v["status"], "UNVERIFIED_MUTATION");
         // Unreadable reference: amount + name still finds the payment.
-        let v = verify(budi, 225_000, "", "Budi Santoso").await;
+        let v = verify(nadia, 225_000, "", "Nadia Putri").await;
         assert_eq!(v["matched_by"], "AMOUNT_AND_NAME");
-        // Hendra borrows Rina's name; Rina cites the reference, so her claim wins.
-        let v = verify(hendra, 270_000, "", "Rina Kartika").await;
+        // Budi borrows Ratna's name; Ratna cites the reference, so her claim wins.
+        let v = verify(budi, 270_000, "", "Ratna Kusuma").await;
         assert_eq!(v["status"], "DUPLICATE_CLAIM");
 
         let stock = run(&db, &gemini, "check_kitchen_inventory", json!({ "menu_query": "kebuli", "po_slot": "Sabtu Pagi" })).await;
@@ -755,7 +803,7 @@ mod tests {
         assert!(bad["error"].is_string());
 
         // Cache hit costs nothing; cache miss reads the image once and stores the result.
-        let hit = run(&db, &gemini, "inspect_receipt_image", json!({ "chat_id": rina })).await;
+        let hit = run(&db, &gemini, "inspect_receipt_image", json!({ "chat_id": ratna })).await;
         assert_eq!(hit["cache_hit"], true);
         if state.config.gemini_api_key.is_empty() {
             println!("GEMINI_API_KEY kosong: baca struk asli dilewati");
@@ -763,23 +811,25 @@ mod tests {
             let image = base64::engine::general_purpose::STANDARD
                 .encode(include_bytes!("fixtures/receipt_sintetis.jpg"));
             sqlx::query("UPDATE incoming_chats SET extracted_receipt_cache = NULL, receipt_image_data = $1 WHERE id = $2")
+                .persistent(false)
                 .bind(format!("data:image/jpeg;base64,{image}"))
-                .bind(rina)
+                .bind(ratna)
                 .execute(&db)
                 .await
                 .unwrap();
-            let call = FunctionCall { id: None, name: "inspect_receipt_image".to_string(), args: json!({ "chat_id": rina }) };
-            let miss = execute(&db, &gemini, &call).await.unwrap();
+            let call = FunctionCall { id: None, name: "inspect_receipt_image".to_string(), args: json!({ "chat_id": ratna }) };
+            let miss = execute(&db, &gemini, "demo-juri@ledgino", &call).await.unwrap();
             println!("struk asli: {} {:?}", miss.response, miss.usage);
             assert_eq!(miss.response["cache_hit"], false);
             let cache: Value = sqlx::query_scalar("SELECT extracted_receipt_cache FROM incoming_chats WHERE id = $1")
-                .bind(rina)
+                .persistent(false)
+                .bind(ratna)
                 .fetch_one(&db)
                 .await
                 .unwrap();
             assert_eq!(cache["claimed_amount_idr"], 270_000);
             assert_eq!(cache["claimed_reference_code"], "REF-SBA-001");
-            let again = execute(&db, &gemini, &call).await.unwrap();
+            let again = execute(&db, &gemini, "demo-juri@ledgino", &call).await.unwrap();
             assert_eq!(again.response["cache_hit"], true);
             assert_eq!(again.usage, TokenUsage::default());
         }
@@ -787,19 +837,19 @@ mod tests {
         // Scenario B: the same menu has room in the next slot.
         reset(&state, ScenarioTag::ScenarioB).await;
         let fallback = run(&db, &gemini, "find_fallback_slot_or_menu",
-            json!({ "requested_sku_code": "DMT-01", "exclude_slot": "MINGGU_PAGI", "minimum_needed_qty": 5 })).await;
+            json!({ "requested_sku_code": "DMS-MNT-MP", "exclude_slot": "MINGGU_PAGI", "minimum_needed_qty": 5 })).await;
         assert_eq!(fallback["options"][0]["po_slot"], "MINGGU_SORE");
         let none = run(&db, &gemini, "find_fallback_slot_or_menu",
-            json!({ "requested_sku_code": "DMT-01", "exclude_slot": "MINGGU_PAGI", "minimum_needed_qty": 13 })).await;
+            json!({ "requested_sku_code": "DMS-MNT-MP", "exclude_slot": "MINGGU_PAGI", "minimum_needed_qty": 13 })).await;
         assert!(none["options"].as_array().unwrap().is_empty());
 
         // Scenario C: one transfer, two chats. The first one wins, in any call order.
         reset(&state, ScenarioTag::ScenarioC).await;
-        let first = chat_id(&db, "sim-rpl-001").await;
-        let second = chat_id(&db, "sim-rpl-002").await;
-        let v = verify(second, 180_000, "REF-RPL-001", "").await;
+        let first = chat_id(&db, "wamid.demo.a2").await;
+        let second = chat_id(&db, "wamid.demo.c1").await;
+        let v = verify(second, 270_000, "GPY-2027-OK01", "").await;
         assert_eq!(v["status"], "DUPLICATE_CLAIM");
-        let v = verify(first, 180_000, "REF-RPL-001", "").await;
+        let v = verify(first, 270_000, "GPY-2027-OK01", "").await;
         assert_eq!(v["status"], "VERIFIED");
         let seen = run(&db, &gemini, "inspect_receipt_image", json!({ "chat_id": second })).await;
         assert_eq!(seen["same_image_in_other_chat"], true);

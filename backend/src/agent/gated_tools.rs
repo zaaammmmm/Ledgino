@@ -3,6 +3,8 @@
 //! Nothing here changes stock, claims a payment, or sends a message: the owner decides.
 //! Arguments come from the model, so every ID and quantity is checked against PostgreSQL.
 
+use std::collections::HashMap;
+
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -55,6 +57,9 @@ struct AllocateArgs {
 struct OfferArgs {
     chat_id: Uuid,
     matched_mutation_id: Uuid,
+    /// Only used to check that the requested slot is really full; not part of the payload.
+    #[serde(skip_serializing)]
+    requested_stock_id: Uuid,
     fallback_stock_id: Uuid,
     offered_qty: i32,
     #[serde(default)]
@@ -95,11 +100,16 @@ struct Proposal {
 }
 
 /// Validates one gated call and queues it. Returns the new approval id.
+///
+/// `reserved` holds, per stock, the boxes of offers refused earlier in the same turn because the
+/// requested slot had room. Those boxes are spoken for, so a later chat may still need its offer.
 pub async fn propose(
     db: &PgPool,
+    owner_email: &str,
     run_id: Uuid,
     call: &FunctionCall,
     check: Option<&PaymentCheck>,
+    reserved: &mut HashMap<Uuid, i32>,
 ) -> Result<Uuid, ProposeError> {
     let mut tx = db.begin().await?;
     let proposal = match call.name.as_str() {
@@ -109,6 +119,7 @@ pub async fn propose(
             args.draft_reply_message = required("draft_reply_message", &args.draft_reply_message)?;
             check_medium(
                 &mut tx,
+                owner_email,
                 args.chat_id,
                 args.matched_mutation_id,
                 args.target_stock_id,
@@ -131,11 +142,21 @@ pub async fn propose(
             // The slot shown to the owner comes from the stock row, not from the model.
             args.offered_slot = check_medium(
                 &mut tx,
+                owner_email,
                 args.chat_id,
                 args.matched_mutation_id,
                 args.fallback_stock_id,
                 args.offered_qty,
                 check,
+            )
+            .await?;
+            check_requested_slot_is_full(
+                &mut tx,
+                owner_email,
+                args.requested_stock_id,
+                args.fallback_stock_id,
+                args.offered_qty,
+                reserved,
             )
             .await?;
             Proposal {
@@ -168,7 +189,7 @@ pub async fn propose(
         }
         other => return reject(format!("Tool {other} tidak dikenal.")),
     };
-    let approval_id = insert(&mut tx, run_id, &call.name, proposal).await?;
+    let approval_id = insert(&mut tx, owner_email, run_id, &call.name, proposal).await?;
     tx.commit().await?;
     Ok(approval_id)
 }
@@ -222,6 +243,7 @@ struct StockCheck {
 /// Rules shared by both stock-using proposals. Returns the slot of the chosen stock.
 async fn check_medium(
     tx: &mut Transaction<'_, Postgres>,
+    owner_email: &str,
     chat_id: Uuid,
     mutation_id: Uuid,
     stock_id: Uuid,
@@ -248,15 +270,17 @@ async fn check_medium(
     // Still free: not claimed, and not already proposed for another chat.
     let amount: Option<i64> = sqlx::query_scalar(
         "SELECT amount_idr FROM bank_mutations m
-         WHERE m.id = $1
+         WHERE m.id = $1 AND m.owner_email = $3
            AND (m.claimed_by_chat_id IS NULL OR m.claimed_by_chat_id = $2)
            AND NOT EXISTS (SELECT 1 FROM pending_approvals p
-                           WHERE p.matched_mutation_id = m.id AND p.chat_id <> $2
+                           WHERE p.owner_email = $3
+                             AND p.matched_mutation_id = m.id AND p.chat_id <> $2
                              AND p.approval_status = 'PENDING' AND p.risk_level = 'MEDIUM')",
     )
     .persistent(false)
     .bind(mutation_id)
     .bind(chat_id)
+    .bind(owner_email)
     .fetch_optional(&mut **tx)
     .await?;
     let Some(amount) = amount else {
@@ -267,10 +291,11 @@ async fn check_medium(
 &format!(
         "SELECT s.po_slot, s.unit_price_idr,
                 s.quota_total - s.quota_allocated - {PENDING_QTY_SQL} AS available
-         FROM kitchen_stocks s WHERE s.id = $1"
+         FROM kitchen_stocks s WHERE s.id = $1 AND s.owner_email = $2"
     ))
     .persistent(false)
     .bind(stock_id)
+    .bind(owner_email)
     .fetch_optional(&mut **tx)
     .await?;
     let Some(stock) = stock else {
@@ -291,8 +316,47 @@ async fn check_medium(
     Ok(stock.po_slot)
 }
 
+/// A replacement is only offered when the order no longer fits where the customer asked.
+async fn check_requested_slot_is_full(
+    tx: &mut Transaction<'_, Postgres>,
+    owner_email: &str,
+    requested_stock_id: Uuid,
+    fallback_stock_id: Uuid,
+    qty: i32,
+    reserved: &mut HashMap<Uuid, i32>,
+) -> Result<(), ProposeError> {
+    if requested_stock_id == fallback_stock_id {
+        return reject("fallback_stock_id harus berbeda dari requested_stock_id.");
+    }
+    let requested: Option<(String, i32)> = sqlx::query_as(&format!(
+        "SELECT s.po_slot, s.quota_total - s.quota_allocated - {PENDING_QTY_SQL}
+         FROM kitchen_stocks s WHERE s.id = $1 AND s.owner_email = $2"
+    ))
+    .persistent(false)
+    .bind(requested_stock_id)
+    .bind(owner_email)
+    .fetch_optional(&mut **tx)
+    .await?;
+    let Some((slot, available)) = requested else {
+        return reject("requested_stock_id tidak ditemukan. Pakai stock_id dari check_kitchen_inventory.");
+    };
+    let taken = reserved.entry(requested_stock_id).or_default();
+    let available = available - *taken;
+    if qty <= available {
+        *taken += qty;
+        return reject(format!(
+            "Belum perlu pengganti: slot {slot} masih tersisa {available} box, cukup untuk {qty} box. \
+             Kalau chat VERIFIED yang lebih awal sudah punya usulan, pakai \
+             propose_confirm_and_allocate dengan target_stock_id {requested_stock_id}. \
+             Kalau belum, ajukan usulan chat yang lebih awal dulu."
+        ));
+    }
+    Ok(())
+}
+
 async fn insert(
     tx: &mut Transaction<'_, Postgres>,
+    owner_email: &str,
     run_id: Uuid,
     tool_name: &str,
     proposal: Proposal,
@@ -300,10 +364,11 @@ async fn insert(
     // Also locks the chat row and refuses chats that already have a proposal or a decision.
     let updated = sqlx::query(
         "UPDATE incoming_chats SET processing_status = 'AWAITING_APPROVAL'
-         WHERE id = $1 AND processing_status IN ('UNPROCESSED', 'PROCESSING')",
+         WHERE id = $1 AND owner_email = $2 AND processing_status IN ('UNPROCESSED', 'PROCESSING')",
     )
     .persistent(false)
     .bind(proposal.chat_id)
+    .bind(owner_email)
     .execute(&mut **tx)
     .await?;
     if updated.rows_affected() == 0 {
@@ -311,11 +376,12 @@ async fn insert(
     }
 
     let approval_id = sqlx::query_scalar(
-        "INSERT INTO pending_approvals (agent_run_id, chat_id, matched_mutation_id,
+        "INSERT INTO pending_approvals (owner_email, agent_run_id, chat_id, matched_mutation_id,
              target_stock_id, risk_level, tool_name, agent_proposed_payload, agent_reasoning)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
     )
     .persistent(false)
+    .bind(owner_email)
     .bind(run_id)
     .bind(proposal.chat_id)
     .bind(proposal.mutation_id)
@@ -358,13 +424,14 @@ mod tests {
         reset(&state, ScenarioTag::ScenarioA).await;
         let db = &state.db;
         let run_id: Uuid = sqlx::query_scalar("INSERT INTO agent_runs (goal_prompt) VALUES ('tes') RETURNING id")
+            .persistent(false)
             .fetch_one(db).await.unwrap();
-        let id = |sql: &'static str| async move { sqlx::query_scalar::<_, Uuid>(sql).fetch_one(db).await.unwrap() };
-        let rina = id("SELECT id FROM incoming_chats WHERE external_message_id = 'sim-sba-001'").await;
-        let hendra = id("SELECT id FROM incoming_chats WHERE external_message_id = 'sim-sba-003'").await;
-        let paid = id("SELECT id FROM bank_mutations WHERE reference_code = 'REF-SBA-001'").await;
-        let other = id("SELECT id FROM bank_mutations WHERE reference_code = 'REF-SBA-002'").await;
-        let stock = id("SELECT id FROM kitchen_stocks").await;
+        let id = |sql: &'static str| async move { sqlx::query_scalar::<_, Uuid>(sql).persistent(false).fetch_one(db).await.unwrap() };
+        let rina = id("SELECT id FROM incoming_chats WHERE external_message_id = 'wamid.demo.a2'").await;
+        let hendra = id("SELECT id FROM incoming_chats WHERE external_message_id = 'wamid.demo.a1'").await;
+        let paid = id("SELECT id FROM bank_mutations WHERE reference_code = 'GPY-2027-OK01'").await;
+        let other = id("SELECT id FROM bank_mutations WHERE reference_code = 'SPY-2027-OK02'").await;
+        let stock = id("SELECT id FROM kitchen_stocks WHERE po_slot = 'SABTU_PAGI'").await;
         let allocate = |chat: Uuid, mutation: Uuid, stock: Uuid, qty: i64| FunctionCall {
             id: None,
             name: "propose_confirm_and_allocate".to_string(),
@@ -385,29 +452,57 @@ mod tests {
             (allocate(rina, paid, stock, 7), Some(verified.clone()), "kurang dari harga"),
             (wrong_id, Some(verified.clone()), "tidak valid"),
         ] {
-            match propose(db, run_id, &call, payment.as_ref()).await {
+            match propose(db, "demo-juri@ledgino", run_id, &call, payment.as_ref(), &mut HashMap::new()).await {
                 Err(ProposeError::Rejected(message)) => assert!(message.contains(expected), "{message}"),
                 other => panic!("expected rejection with {expected:?}, got {other:?}"),
             }
         }
         let queued = || async {
-            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM pending_approvals").fetch_one(db).await.unwrap()
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM pending_approvals").persistent(false).fetch_one(db).await.unwrap()
         };
         assert_eq!(queued().await, 0);
 
         // The valid one is queued once, and neither stock nor the payment is touched.
-        propose(db, run_id, &allocate(rina, paid, stock, 6), Some(&verified)).await.unwrap();
-        assert!(propose(db, run_id, &allocate(rina, paid, stock, 6), Some(&verified)).await.is_err());
+        propose(db, "demo-juri@ledgino", run_id, &allocate(rina, paid, stock, 6), Some(&verified), &mut HashMap::new()).await.unwrap();
+        assert!(propose(db, "demo-juri@ledgino", run_id, &allocate(rina, paid, stock, 6), Some(&verified), &mut HashMap::new()).await.is_err());
         assert_eq!(queued().await, 1);
         let untouched: bool = sqlx::query_scalar(
             "SELECT (SELECT SUM(quota_allocated) FROM kitchen_stocks) = 0
                 AND NOT EXISTS (SELECT 1 FROM bank_mutations WHERE claimed_by_chat_id IS NOT NULL)",
         )
+        .persistent(false)
         .fetch_one(db).await.unwrap();
         assert!(untouched);
         // Queued boxes count against the next proposal: 18 - 6 leaves 12.
         let call = allocate(hendra, other, stock, 13);
-        let result = propose(db, run_id, &call, Some(&check("VERIFIED", Some(other)))).await;
+        let result = propose(db, "demo-juri@ledgino", run_id, &call, Some(&check("VERIFIED", Some(other))), &mut HashMap::new()).await;
         assert!(matches!(result, Err(ProposeError::Rejected(m)) if m.contains("tersisa 12")));
+
+        // A replacement is refused while the requested slot has room, and allowed once it is full.
+        let evening = id("SELECT id FROM kitchen_stocks WHERE po_slot = 'SABTU_SORE'").await;
+        let offer = |requested: Uuid| FunctionCall {
+            id: None,
+            name: "propose_reschedule_offer".to_string(),
+            args: json!({ "chat_id": hendra, "matched_mutation_id": other, "requested_stock_id": requested,
+                "fallback_stock_id": evening, "offered_qty": 6, "offered_slot": "SABTU_SORE",
+                "draft_offer_message": "Oke", "reasoning": "tes" }),
+        };
+        let paid_hendra = check("VERIFIED", Some(other));
+        for (requested, expected) in [(stock, "masih tersisa 12"), (evening, "berbeda"), (Uuid::nil(), "tidak ditemukan")] {
+            match propose(db, "demo-juri@ledgino", run_id, &offer(requested), Some(&paid_hendra), &mut HashMap::new()).await {
+                Err(ProposeError::Rejected(message)) => assert!(message.contains(expected), "{message}"),
+                other => panic!("expected rejection with {expected:?}, got {other:?}"),
+            }
+        }
+        // 12 boxes left: two refused offers of 6 use them up, so the third one is allowed.
+        let mut reserved = HashMap::new();
+        for _ in 0..2 {
+            let result = propose(db, "demo-juri@ledgino", run_id, &offer(stock), Some(&paid_hendra), &mut reserved).await;
+            assert!(matches!(result, Err(ProposeError::Rejected(_))));
+        }
+        propose(db, "demo-juri@ledgino", run_id, &offer(stock), Some(&paid_hendra), &mut reserved).await.unwrap();
+        let payload: Value = sqlx::query_scalar("SELECT agent_proposed_payload FROM pending_approvals WHERE chat_id = $1")
+            .persistent(false).bind(hendra).fetch_one(db).await.unwrap();
+        assert!(payload.get("requested_stock_id").is_none(), "payload contract is unchanged");
     }
 }

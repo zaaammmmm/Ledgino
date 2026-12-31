@@ -1,0 +1,186 @@
+/* Ledgino Architectural Navbar & Tactile CTA Fill Wipes */
+.nav-link-box {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  text-decoration: none;
+  transition:
+    transform 220ms var(--t-ease-spring),
+    color 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-link-box > * {
+  position: relative;
+  z-index: 1;
+}
+
+.nav-link-box::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: 9999px;
+  background-color: var(--accent-soft);
+  transform-origin: right center;
+  transform: scaleX(0);
+  transition:
+    transform 540ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-link-box[data-active="true"]::before,
+.nav-link-box:active::before {
+  background-color: #bae6fd;
+  transform-origin: left center;
+  transform: scaleX(1);
+}
+
+@media (hover: hover) {
+  .nav-link-box:hover::before,
+  .nav-link-box:focus-visible::before {
+    transform-origin: left center;
+    transform: scaleX(1);
+  }
+
+  .nav-links-group:has(.nav-link-box:hover)
+    .nav-link-box:not(:hover):not([data-active="true"]) {
+    color: var(--ink-secondary);
+    opacity: 0.55;
+  }
+}
+
+.nav-btn-wipe {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  transition:
+    color 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-btn-wipe > * {
+  position: relative;
+  z-index: 1;
+}
+
+.nav-btn-wipe::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-color: var(--accent);
+  transform-origin: right center;
+  transform: scaleX(0);
+  transition: transform 760ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-btn-wipe-soft::before {
+  background-color: #e4eaf1;
+}
+
+.nav-btn-wipe-soft:hover,
+.nav-btn-wipe-soft:focus-visible {
+  color: var(--ink-primary);
+  border-color: rgba(15, 23, 42, 0.34);
+}
+
+.nav-btn-wipe-soft:hover .nav-btn-arrow,
+.nav-btn-wipe-soft:focus-visible .nav-btn-arrow {
+  color: var(--ink-primary);
+}
+
+.nav-btn-wipe:hover::before,
+.nav-btn-wipe:focus-visible::before {
+  transform-origin: left center;
+  transform: scaleX(1);
+}
+
+.nav-btn-arrow {
+  transition:
+    transform 740ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-btn-wipe:hover .nav-btn-arrow,
+.nav-btn-wipe:focus-visible .nav-btn-arrow {
+  transform: translateX(4px);
+}
+
+/* Mobile Staggered Menu choreography (pure CSS) */
+.sm-prelayer,
+.sm-panel {
+  transform: translate3d(100%, 0, 0);
+  will-change: transform;
+  transition: transform 320ms cubic-bezier(0.55, 0.055, 0.675, 0.19) 0ms;
+}
+
+.sm-mobile-root[data-open="true"] .sm-prelayer-1 {
+  transform: translate3d(0, 0, 0);
+  transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1) 0ms;
+}
+
+.sm-mobile-root[data-open="true"] .sm-prelayer-2 {
+  transform: translate3d(0, 0, 0);
+  transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1) 70ms;
+}
+
+.sm-mobile-root[data-open="true"] .sm-panel {
+  transform: translate3d(0, 0, 0);
+  transition: transform 620ms cubic-bezier(0.16, 1, 0.3, 1) 145ms;
+}
+
+.sm-item-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: baseline;
+}
+
+.sm-item-label {
+  display: inline-block;
+  transform-origin: 50% 100%;
+  transform: translate3d(0, 140%, 0) rotate(8deg);
+  transition: transform 220ms ease-in 0ms;
+}
+
+.sm-mobile-root[data-open="true"] .sm-item-label {
+  transform: translate3d(0, 0, 0) rotate(0deg);
+  transition: transform 740ms cubic-bezier(0.16, 1, 0.3, 1)
+    calc(230ms + var(--sm-i, 0) * 75ms);
+}
+
+.sm-item-num {
+  opacity: 0;
+  transition: opacity 180ms ease-in 0ms;
+}
+
+.sm-mobile-root[data-open="true"] .sm-item-num {
+  opacity: 1;
+  transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1)
+    calc(310ms + var(--sm-i, 0) * 75ms);
+}
+
+.sm-drawer-actions {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+  transition: opacity 180ms ease-in 0ms, transform 180ms ease-in 0ms;
+}
+
+.sm-mobile-root[data-open="true"] .sm-drawer-actions {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity 480ms cubic-bezier(0.22, 1, 0.36, 1) 460ms,
+    transform 520ms cubic-bezier(0.16, 1, 0.3, 1) 460ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-link-box::before,
+  .nav-btn-wipe::before,
+  .nav-btn-arrow {
+    transition-duration: 0ms;
+  }
+}

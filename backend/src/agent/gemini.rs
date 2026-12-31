@@ -11,6 +11,7 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 const RETRY_DELAY: Duration = Duration::from_secs(1);
 
 /// Holds the API key, so it deliberately does not implement `Debug`.
+#[derive(Clone)]
 pub struct GeminiClient {
     http: reqwest::Client,
     api_key: String,

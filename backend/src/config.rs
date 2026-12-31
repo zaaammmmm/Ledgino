@@ -37,7 +37,7 @@ impl Config {
             port,
             cors_allowed_origins,
             demo_owner_email: env::var("DEMO_OWNER_EMAIL")
-                .unwrap_or_else(|_| "demo-juri@ledgino.local".to_string()),
+                .unwrap_or_else(|_| "demo-juri@ledgino".to_string()),
             demo_owner_password: env::var("DEMO_OWNER_PASSWORD").unwrap_or_default(),
             auth_token_secret: env::var("AUTH_TOKEN_SECRET").unwrap_or_default(),
             judge_access_code: env::var("JUDGE_ACCESS_CODE").unwrap_or_default(),
