@@ -70,7 +70,7 @@ export function ProblemSection() {
             >
               <p className="text-sm leading-relaxed text-ink-muted sm:text-base">
                 Mencatat pesanan dari urutan chat tanpa mencocokkan mutasi bank
-                membuat bukti transfer editan menghabiskan kapasitas dapur.
+                membuat bukti transfer editan menghabiskan kuota pesanan.
               </p>
             </div>
           </header>

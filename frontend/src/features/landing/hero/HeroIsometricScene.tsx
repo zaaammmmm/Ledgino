@@ -50,7 +50,7 @@ export function HeroIsometricScene({
         <svg
           viewBox="0 0 1400 580"
           role="img"
-          aria-label="Diagram isometrik 5 tahap rekonsiliasi Ledgino: Struk, Mutasi, Risiko, Kuota Dapur, dan Keputusan."
+          aria-label="Diagram isometrik 5 tahap rekonsiliasi Ledgino: Struk, Mutasi, Risiko, Kuota Pesanan, dan Keputusan."
           className="ledgino-iso-svg block h-auto w-full select-none lg:h-full lg:min-h-[540px] lg:object-cover"
         >
           <defs>

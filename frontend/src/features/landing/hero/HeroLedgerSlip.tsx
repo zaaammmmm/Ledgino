@@ -43,13 +43,6 @@ export function HeroLedgerSlip({
         {/* Minimal top bar: step + status on left, subtle progress segments + pause on right */}
         <div className="flex items-center justify-between gap-3 border-b border-hairline px-4 py-2.5 tabular-nums">
           <p className="flex items-center gap-2 text-xs font-medium">
-            <span className="text-ink-muted">
-              {String(briefIndex + 1).padStart(2, '0')}/
-              {String(HERO_BRIEFS.length).padStart(2, '0')}
-            </span>
-            <span aria-hidden="true" className="text-ink/25">
-              ·
-            </span>
             <span className={`font-semibold ${TONE_TEXT[activeBrief.tone]}`}>
               {activeBrief.tag.charAt(0) +
                 activeBrief.tag.slice(1).toLowerCase()}

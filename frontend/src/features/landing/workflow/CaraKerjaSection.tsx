@@ -119,9 +119,8 @@ export function CaraKerjaSection() {
                 >
                   <p
                     data-wf-copy
-                    className="text-xs font-semibold text-ink-muted tabular-nums"
+                    className="text-xs font-semibold text-accent"
                   >
-                    <span className="text-accent">{scenario.num}</span> ·{' '}
                     {scenario.kicker}
                   </p>
 

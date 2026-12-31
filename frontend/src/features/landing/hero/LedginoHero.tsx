@@ -185,7 +185,7 @@ export function LedginoHero() {
                 }}
               >
                 <SplitText
-                  text="Sebelum kuota dapur terpotong."
+                  text="Sebelum kuota pesanan terpotong."
                   immediate
                   delay={0.34}
                   stagger={0.095}

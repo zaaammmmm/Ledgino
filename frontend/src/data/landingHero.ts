@@ -132,7 +132,7 @@ export const STAGE_NODES: StageNode[] = [
   {
     id: 'kuota',
     num: '04',
-    title: 'Kuota Dapur',
+    title: 'Kuota Pesanan',
     subLines: ['STOK 18 BOX', 'KUNCI PORSI'],
     targetHash: '#cara-kerja',
     briefIndex: 3,
@@ -211,7 +211,7 @@ export const HERO_BRIEFS: HeroBrief[] = [
     claimDetail: '6 box · Kebuli Ayam',
     bankResult: 'Rp 270.000',
     bankDetail: 'Kredit masuk cocok',
-    verdict: 'Mutasi cocok · Lanjut ke kuota dapur',
+    verdict: 'Mutasi cocok · Lanjut ke kuota pesanan',
     stageIndex: 1,
   },
   {

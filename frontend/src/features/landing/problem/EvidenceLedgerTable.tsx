@@ -21,7 +21,7 @@ export function EvidenceLedgerTable({ evidenceRef }: EvidenceLedgerTableProps) {
           <span>Data Rujukan Lapangan</span>
         </p>
         <p className="text-xs font-medium text-ink-muted tabular-nums">
-          03 Sumber · 2024-2026
+          3 sumber
         </p>
       </div>
 

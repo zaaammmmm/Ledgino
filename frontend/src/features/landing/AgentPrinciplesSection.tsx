@@ -5,7 +5,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 gsap.registerPlugin(ScrollTrigger)
 
 const PRINCIPLE_TEXT =
-  'Setiap bukti transfer dicocokkan ke mutasi bank sebelum menyentuh kuota dapur. Tiap langkah agen tercatat di jejak audit untuk persetujuan pemilik. Tanpa mutasi masuk yang cocok, pesanan ditahan dan stok tidak terpotong.'
+  'Setiap bukti transfer dicocokkan ke mutasi bank sebelum menyentuh kuota pesanan. Tiap langkah agen tercatat di jejak audit untuk persetujuan pemilik. Tanpa mutasi masuk yang cocok, pesanan ditahan dan stok tidak terpotong.'
 
 const PRINCIPLE_WORDS = PRINCIPLE_TEXT.split(' ')
 

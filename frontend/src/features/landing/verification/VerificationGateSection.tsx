@@ -213,7 +213,7 @@ export function VerificationGateSection() {
             className="space-y-2 rounded-[20px] border border-white/10 bg-night p-6 text-on-night shadow-[0_18px_40px_rgba(15,23,42,0.14)] sm:rounded-[22px] sm:p-7"
           >
             <p className="text-xs font-semibold text-rose-300">
-              01 · Pesanan rawan
+              Pesanan rawan
             </p>
             <h3 className="font-display text-lg font-bold tracking-[-0.02em] text-white">
               Tinjau 1-per-1, tanpa setuju massal
@@ -229,7 +229,7 @@ export function VerificationGateSection() {
             className="space-y-2 rounded-[20px] border border-hairline bg-surface p-6 text-ink sm:rounded-[22px] sm:p-7"
           >
             <p className="text-xs font-semibold text-safe">
-              02 · Pesanan sah
+              Pesanan sah
             </p>
             <h3 className="font-display text-lg font-bold tracking-[-0.02em] text-ink">
               Setujui sekaligus dan kunci kuota

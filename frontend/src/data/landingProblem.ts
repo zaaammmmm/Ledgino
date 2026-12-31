@@ -73,7 +73,7 @@ export const PROBLEM_LAYERS: ProblemLayer[] = [
     },
     chips: [
       { label: 'Klaim tanpa mutasi', value: 'Rp 350rb' },
-      { label: 'Jatah dapur terpotong', value: '08 box' },
+      { label: 'Kuota pesanan terpotong', value: '08 box' },
     ],
     measureText: 'Stok dapur berkurang sebelum uang benar-benar masuk rekening.',
   },

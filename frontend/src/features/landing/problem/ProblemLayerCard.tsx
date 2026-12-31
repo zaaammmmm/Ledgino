@@ -22,15 +22,8 @@ export function ProblemLayerCard({
         key={stacked ? undefined : `panel-${layer.id}`}
         className={`${stacked ? '' : 'animate-tab-swap '}flex flex-1 flex-col justify-between gap-6 p-5 sm:p-8`}
       >
-        {/* 1. Quiet index + title + concise summary */}
+        {/* 1. Title + concise summary */}
         <div className="space-y-2.5">
-          <p
-            className="text-xs font-semibold tabular-nums"
-            style={{ color: layer.panelMuted }}
-          >
-            {layer.num} / 03
-          </p>
-
           <h3 className="font-display text-2xl font-bold leading-[1.15] tracking-[-0.025em] sm:text-[2.1rem]">
             {layer.title}
           </h3>

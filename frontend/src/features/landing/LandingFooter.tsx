@@ -139,7 +139,7 @@ export function LandingFooter() {
             </button>
 
             <p className="max-w-[34ch] text-sm leading-relaxed text-white/65">
-              Buku kas rekonsiliasi bukti transfer dan penjaga kuota dapur untuk
+              Buku kas rekonsiliasi bukti transfer dan penjaga kuota pesanan untuk
               usaha pre-order kuliner.
             </p>
           </div>

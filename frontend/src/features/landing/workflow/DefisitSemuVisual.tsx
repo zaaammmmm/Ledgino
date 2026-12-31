@@ -139,7 +139,7 @@ export function DefisitSemuVisual() {
             strokeWidth="1"
           />
           <text x="16" y="26" fill="#15803d" fontFamily="var(--font-body)" fontSize="8.5" fontWeight="700" letterSpacing="0.05em">
-            TIKET KUOTA DAPUR
+            TIKET KUOTA PESANAN
           </text>
           <text x="16" y="58" fill="#0f172a" fontFamily="var(--font-head)" fontSize="26" fontWeight="700">
             17

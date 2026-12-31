@@ -190,7 +190,7 @@ export const CLOSING_DEMO_TILES: readonly ClosingDemoTile[] = [
     category: 'Struk editan',
     meta: 'WAJIB 1-PER-1 · 8 BOX',
     summary:
-      'Struk editan Rp 350.000 tanpa mutasi masuk langsung ditahan sebelum memotong kuota dapur.',
+      'Struk editan Rp 350.000 tanpa mutasi masuk langsung ditahan sebelum memotong kuota pesanan.',
     tone: 'risk',
     ...CORAL,
   },
