@@ -13,12 +13,8 @@ export function EvidenceLedgerTable({ evidenceRef }: EvidenceLedgerTableProps) {
   return (
     <div ref={evidenceRef} className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-        <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.04em] text-ink">
-          <span
-            aria-hidden="true"
-            className="inline-block size-2 shrink-0 rounded-full bg-risk"
-          />
-          <span>Data Rujukan Lapangan</span>
+        <p className="text-xs font-semibold tracking-[0.04em] text-ink">
+          Data Rujukan Lapangan
         </p>
         <p className="text-xs font-medium text-ink-muted tabular-nums">
           3 sumber

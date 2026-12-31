@@ -21,6 +21,7 @@ export interface UmkmSetupProfile {
   whatsappNumber: string
   ewalletProvider: EwalletProvider
   ewalletNumber: string
+  avatarUrl?: string
 }
 
 export const UMKM_CATEGORIES: UmkmCategory[] = [
@@ -108,6 +109,7 @@ export function loadUmkmProfile(): UmkmSetupProfile | null {
         ? (parsed.ewalletProvider as EwalletProvider)
         : DEFAULT_UMKM_PROFILE.ewalletProvider,
       ewalletNumber: parsed.ewalletNumber ?? DEFAULT_UMKM_PROFILE.ewalletNumber,
+      avatarUrl: parsed.avatarUrl?.trim() || undefined,
     }
   } catch {
     return null

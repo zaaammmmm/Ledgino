@@ -1,7 +1,12 @@
 import type { CSSProperties } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, LayoutGrid, LogOut, UserRound } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { ViewerAuthState } from '../lib/auth'
+import {
+  DEFAULT_UMKM_PROFILE,
+  getBusinessInitials,
+  loadUmkmProfile,
+} from '../lib/umkmProfile'
 
 export interface PublicHeaderSectionLink {
   readonly num: string
@@ -17,6 +22,7 @@ interface PublicHeaderMobileDrawerProps {
   primaryNavCta: { to: string; label: string }
   sectionLinks: readonly PublicHeaderSectionLink[]
   onSectionClick: (sectionId: string) => void
+  onLogout: () => void
   onClose: () => void
 }
 
@@ -28,9 +34,12 @@ export function PublicHeaderMobileDrawer({
   primaryNavCta,
   sectionLinks,
   onSectionClick,
+  onLogout,
   onClose,
 }: PublicHeaderMobileDrawerProps) {
   const drawerTabIndex = menuOpen ? 0 : -1
+  const profile = loadUmkmProfile() ?? DEFAULT_UMKM_PROFILE
+  const initials = getBusinessInitials(profile.businessName)
 
   return (
     <div
@@ -88,7 +97,58 @@ export function PublicHeaderMobileDrawer({
         </div>
 
         <div className="sm-drawer-actions pt-6">
-          {viewerState === 'visitor' ? (
+          {viewerState === 'authenticated' ? (
+            <div className="space-y-2 rounded-[20px] border border-hairline bg-surface p-3">
+              <div className="flex items-center gap-3 border-b border-hairline px-1 pb-3">
+                <span className="inline-flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink text-xs font-bold text-white">
+                  {profile.avatarUrl ? (
+                    <img
+                      src={profile.avatarUrl}
+                      alt={profile.businessName}
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    initials
+                  )}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-ink">
+                    {profile.businessName}
+                  </p>
+                  <p className="truncate text-[11px] font-medium text-ink-muted">
+                    {profile.category}
+                  </p>
+                </div>
+              </div>
+              <Link
+                to="/dashboard"
+                tabIndex={drawerTabIndex}
+                onClick={onClose}
+                className="flex min-h-11 items-center gap-2.5 rounded-[12px] px-2.5 text-sm font-medium text-ink no-underline hover:bg-canvas"
+              >
+                <LayoutGrid className="size-4 text-ink-muted" aria-hidden="true" />
+                <span>Buka Dashboard</span>
+              </Link>
+              <Link
+                to="/profil"
+                tabIndex={drawerTabIndex}
+                onClick={onClose}
+                className="flex min-h-11 items-center gap-2.5 rounded-[12px] px-2.5 text-sm font-medium text-ink no-underline hover:bg-canvas"
+              >
+                <UserRound className="size-4 text-ink-muted" aria-hidden="true" />
+                <span>Profil Usaha</span>
+              </Link>
+              <button
+                type="button"
+                tabIndex={drawerTabIndex}
+                onClick={onLogout}
+                className="flex min-h-11 w-full items-center gap-2.5 rounded-[12px] px-2.5 text-left text-sm font-medium text-risk hover:bg-risk-bg"
+              >
+                <LogOut className="size-4" aria-hidden="true" />
+                <span>Keluar</span>
+              </button>
+            </div>
+          ) : viewerState === 'visitor' ? (
             <div className="grid grid-cols-2 gap-2.5">
               <Link
                 to="/login"

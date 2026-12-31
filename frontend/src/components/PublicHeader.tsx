@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { scrollToSection, scrollToTop } from '../hooks/useLenisScroll'
-import { getViewerAuthState } from '../lib/auth'
+import { clearJudgeCode, clearToken, getViewerAuthState } from '../lib/auth'
 import { BrandMark } from './BrandMark'
+import { PublicHeaderAvatarMenu } from './PublicHeaderAvatarMenu'
 import {
   PublicHeaderMobileDrawer,
   type PublicHeaderSectionLink,
@@ -22,6 +23,7 @@ export function PublicHeader() {
   const [activeSection, setActiveSection] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
   const [hidden, setHidden] = useState(false)
+  const [, setAuthTick] = useState(0)
   const scrollLockedRef = useRef(false)
   const scrollLockTimerRef = useRef<number | null>(null)
 
@@ -116,14 +118,19 @@ export function PublicHeader() {
     }
   }
 
+  function handleLogout() {
+    clearToken()
+    clearJudgeCode()
+    setMenuOpen(false)
+    setAuthTick((n) => n + 1)
+  }
+
   const isHeaderHidden = hidden && !menuOpen
   const viewerState = getViewerAuthState()
   const primaryNavCta =
-    viewerState === 'authenticated'
-      ? { to: '/dashboard', label: 'Buka Dashboard' }
-      : viewerState === 'returning'
-        ? { to: '/login', label: 'Masuk' }
-        : { to: '/login?mode=daftar', label: 'Daftar' }
+    viewerState === 'returning'
+      ? { to: '/login', label: 'Masuk' }
+      : { to: '/login?mode=daftar', label: 'Daftar' }
 
   return (
     <>
@@ -168,27 +175,33 @@ export function PublicHeader() {
             </div>
 
             <div className="hidden lg:col-span-3 lg:flex lg:items-center lg:justify-end lg:gap-2">
-              {viewerState === 'visitor' && (
-                <Link
-                  to="/login"
-                  aria-current={pathname === '/login' ? 'page' : undefined}
-                  className="nav-link-box t-press inline-flex min-h-10 items-center px-4 text-sm font-medium text-ink-muted no-underline hover:text-ink"
-                >
-                  <span>Masuk</span>
-                </Link>
+              {viewerState === 'authenticated' ? (
+                <PublicHeaderAvatarMenu onLogout={handleLogout} />
+              ) : (
+                <>
+                  {viewerState === 'visitor' && (
+                    <Link
+                      to="/login"
+                      aria-current={pathname === '/login' ? 'page' : undefined}
+                      className="nav-link-box t-press inline-flex min-h-10 items-center px-4 text-sm font-medium text-ink-muted no-underline hover:text-ink"
+                    >
+                      <span>Masuk</span>
+                    </Link>
+                  )}
+                  <Link
+                    to={primaryNavCta.to}
+                    aria-current={pathname === primaryNavCta.to ? 'page' : undefined}
+                    className="nav-btn-wipe t-press inline-flex min-h-11 items-center justify-between gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white no-underline"
+                  >
+                    <span className="whitespace-nowrap">{primaryNavCta.label}</span>
+                    <ArrowRight
+                      className="nav-btn-arrow size-4 shrink-0"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </>
               )}
-              <Link
-                to={primaryNavCta.to}
-                aria-current={pathname === primaryNavCta.to ? 'page' : undefined}
-                className="nav-btn-wipe t-press inline-flex min-h-11 items-center justify-between gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white no-underline"
-              >
-                <span className="whitespace-nowrap">{primaryNavCta.label}</span>
-                <ArrowRight
-                  className="nav-btn-arrow size-4 shrink-0"
-                  strokeWidth={2}
-                  aria-hidden="true"
-                />
-              </Link>
             </div>
 
             <div className="col-span-2 flex justify-end lg:hidden">
@@ -232,6 +245,7 @@ export function PublicHeader() {
         primaryNavCta={primaryNavCta}
         sectionLinks={SECTION_LINKS}
         onSectionClick={handleSectionClick}
+        onLogout={handleLogout}
         onClose={() => setMenuOpen(false)}
       />
     </>
