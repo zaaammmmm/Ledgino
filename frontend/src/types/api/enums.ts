@@ -94,6 +94,7 @@ export interface DemoOwnerProfile {
   email: string
   display_name: string
   role: 'UMKM_OWNER'
+  is_demo?: boolean
 }
 
 export interface LoginResponse {

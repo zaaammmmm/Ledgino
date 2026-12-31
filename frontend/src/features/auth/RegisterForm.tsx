@@ -3,9 +3,14 @@ import type { FormEvent, RefObject } from 'react'
 import { ArrowRight, Mail, User } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { resetTourSeen } from '@/data/dashboard/onboardingTourSteps'
-import { isAuthGuardBypassed, markAccountCreated, setToken } from '@/lib/auth'
+import {
+  isAuthGuardBypassed,
+  markAccountCreated,
+  setSessionAccountMode,
+  setToken,
+} from '@/lib/auth'
 import { ApiError, apiFetch } from '@/lib/http'
-import { markOnboardingPending } from '@/lib/umkmProfile'
+import { clearUmkmProfile, markOnboardingPending } from '@/lib/umkmProfile'
 import type { LoginResponse, RegisterRequest } from '@/types/api'
 import { BrandMark } from '@/components/BrandMark'
 import { PasswordInputField } from './PasswordInputField'
@@ -75,6 +80,8 @@ export function RegisterForm({
         method: 'POST',
         body: JSON.stringify(payload),
       })
+      clearUmkmProfile()
+      setSessionAccountMode(false)
       markAccountCreated()
       markOnboardingPending()
       resetTourSeen()
@@ -84,6 +91,8 @@ export function RegisterForm({
       if (err instanceof ApiError && (err.status === 400 || err.status === 409 || err.status === 429)) {
         onError(err.message)
       } else if (isAuthGuardBypassed()) {
+        clearUmkmProfile()
+        setSessionAccountMode(false)
         markAccountCreated()
         markOnboardingPending()
         resetTourSeen()

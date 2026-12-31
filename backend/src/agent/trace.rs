@@ -69,6 +69,7 @@ struct NewEvents {
 /// Status and events come from one statement, so "not running" means nothing is missing.
 async fn events_after(
     db: &PgPool,
+    owner_email: &str,
     run_id: Uuid,
     last_seq: i64,
 ) -> Result<Option<NewEvents>, sqlx::Error> {
@@ -77,11 +78,12 @@ async fn events_after(
                 COALESCE((SELECT jsonb_agg(e ORDER BY (e->>'seq')::bigint)
                           FROM jsonb_array_elements(trace_events) e
                           WHERE (e->>'seq')::bigint > $2), '[]'::jsonb) AS events
-         FROM agent_runs WHERE id = $1",
+         FROM agent_runs WHERE id = $1 AND owner_email = $3",
     )
     .persistent(false)
     .bind(run_id)
     .bind(last_seq)
+    .bind(owner_email)
     .fetch_optional(db)
     .await
 }
@@ -99,13 +101,14 @@ pub async fn stream(
     Query(query): Query<StreamQuery>,
     headers: HeaderMap,
 ) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, AppError> {
-    verify_bearer_or_query(&state.config, &headers, query.token.as_deref())?;
+    let session = verify_bearer_or_query(&state.config, &headers, query.token.as_deref())?;
+    let owner_email = session.owner_email();
     let last_seq = headers
         .get("last-event-id")
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.trim().parse::<i64>().ok())
         .unwrap_or(0);
-    events_after(&state.db, run_id, last_seq)
+    events_after(&state.db, &owner_email, run_id, last_seq)
         .await
         .map_err(|err| {
             tracing::error!(error = %err, "failed to open agent stream");
@@ -113,12 +116,13 @@ pub async fn stream(
         })?
         .ok_or_else(|| AppError::not_found("Sesi agen tidak ditemukan."))?;
 
-    let events = follow(state.db.clone(), run_id, last_seq);
+    let events = follow(state.db.clone(), owner_email, run_id, last_seq);
     Ok(Sse::new(events).keep_alive(KeepAlive::new().interval(KEEP_ALIVE)))
 }
 
 struct Follower {
     db: PgPool,
+    owner_email: String,
     run_id: Uuid,
     last_seq: i64,
     queue: VecDeque<Value>,
@@ -127,10 +131,18 @@ struct Follower {
 
 fn follow(
     db: PgPool,
+    owner_email: String,
     run_id: Uuid,
     last_seq: i64,
 ) -> impl Stream<Item = Result<Event, Infallible>> {
-    let follower = Follower { db, run_id, last_seq, queue: VecDeque::new(), ended: false };
+    let follower = Follower {
+        db,
+        owner_email,
+        run_id,
+        last_seq,
+        queue: VecDeque::new(),
+        ended: false,
+    };
     stream::unfold(follower, |mut f| async move {
         loop {
             if let Some(event) = f.queue.pop_front() {
@@ -144,7 +156,7 @@ fn follow(
             if f.ended {
                 return None;
             }
-            match events_after(&f.db, f.run_id, f.last_seq).await {
+            match events_after(&f.db, &f.owner_email, f.run_id, f.last_seq).await {
                 Ok(Some(new)) => {
                     f.ended = !new.is_running;
                     if let Value::Array(events) = new.events {
@@ -192,10 +204,10 @@ mod tests {
         let seqs = |new: NewEvents| -> Vec<i64> {
             new.events.as_array().unwrap().iter().map(|e| e["seq"].as_i64().unwrap()).collect()
         };
-        let all = events_after(&state.db, run_id, 0).await.unwrap().unwrap();
+        let all = events_after(&state.db, "demo-juri@ledgino", run_id, 0).await.unwrap().unwrap();
         assert!(all.is_running);
         assert_eq!(seqs(all), (1..=8).collect::<Vec<_>>());
-        let rest = events_after(&state.db, run_id, 5).await.unwrap().unwrap();
+        let rest = events_after(&state.db, "demo-juri@ledgino", run_id, 5).await.unwrap().unwrap();
         assert_eq!(seqs(rest), [6, 7, 8]);
         sqlx::query("UPDATE agent_runs SET run_status = 'COMPLETED' WHERE id = $1")
             .persistent(false)

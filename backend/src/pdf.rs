@@ -363,10 +363,11 @@ pub fn render_iasc_pdf(data: &IascPdfData) -> Result<Vec<u8>, AppError> {
 
 /// GET /api/approvals/{id}/iasc-bundle.pdf
 pub async fn download_iasc_bundle(
-    _session: AuthSession,
+    session: AuthSession,
     State(state): State<AppState>,
     Path(approval_id): Path<Uuid>,
 ) -> Result<Response, AppError> {
+    let owner_email = session.owner_email();
     let row: Option<ApprovalPdfRow> = sqlx::query_as(
         "SELECT p.id, p.chat_id, p.risk_level, p.approval_status,
                 p.agent_proposed_payload, p.agent_reasoning, p.created_at, p.decided_at,
@@ -377,10 +378,11 @@ pub async fn download_iasc_bundle(
          FROM pending_approvals p
          JOIN incoming_chats c ON c.id = p.chat_id
          LEFT JOIN bank_mutations m ON m.id = p.matched_mutation_id
-         WHERE p.id = $1",
+         WHERE p.id = $1 AND p.owner_email = $2",
     )
     .persistent(false)
     .bind(approval_id)
+    .bind(&owner_email)
     .fetch_optional(&state.db)
     .await
     .map_err(|err| {
@@ -540,7 +542,7 @@ mod tests {
             )),
         };
         let session = AuthSession {
-            email: "demo-juri@ledgino.local".to_string(),
+            email: state.config.demo_owner_email.clone(),
             expires_at: chrono::Utc::now() + chrono::Duration::hours(1),
         };
 

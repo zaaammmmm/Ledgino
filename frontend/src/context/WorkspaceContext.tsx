@@ -4,7 +4,9 @@ import {
   clearJudgeCode,
   getJudgeCode,
   isAuthGuardBypassed,
+  isDemoSession,
   setJudgeCode,
+  setSessionAccountMode,
 } from '../lib/auth'
 import { ApiError, apiFetch } from '../lib/http'
 import { getMockWorkspace } from '../data/workspaceMock'
@@ -25,6 +27,18 @@ import {
   loadCustomStocks,
   saveCustomStocks,
 } from '@/lib/stockTemplates'
+
+const EMPTY_REAL_WORKSPACE: WorkspaceStateResponse = {
+  is_demo: false,
+  active_scenario: null,
+  latest_run: null,
+  chats: [],
+  mutations: [],
+  stocks: [],
+  pending_approvals: [],
+  kitchen_tickets: [],
+  audit_logs: [],
+}
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [rawWorkspace, setWorkspace] = useState<WorkspaceStateResponse | null>(
@@ -67,6 +81,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const enableMockMode = useCallback((scenario: ScenarioTag = 'SCENARIO_A') => {
+    if (!isDemoSession()) return
     setIsMockMode(true)
     setIsLoading(false)
     setErrorMessage(null)
@@ -105,6 +120,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     apiFetch<WorkspaceStateResponse>('/api/workspace/state')
       .then((data) => {
         if (cancelled) return
+        if (typeof data.is_demo === 'boolean') {
+          setSessionAccountMode(data.is_demo)
+        }
         setWorkspace(data)
         setIsMockMode(false)
         setErrorMessage(null)
@@ -116,11 +134,18 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         if (cancelled) return
         const isUnauthorized = err instanceof ApiError && err.status === 401
         if (!isUnauthorized && (import.meta.env.DEV || isAuthGuardBypassed())) {
-          // Brief 280ms settle in mock fallback so section skeletons never flash abruptly
+          // Brief 280ms settle in fallback so section skeletons never flash abruptly
           await new Promise((resolve) => window.setTimeout(resolve, 280))
           if (cancelled) return
-          setIsMockMode(true)
-          setWorkspace(getMockWorkspace(selectedScenarioRef.current))
+          if (isDemoSession()) {
+            setIsMockMode(true)
+            setWorkspace(getMockWorkspace(selectedScenarioRef.current))
+            setErrorMessage(null)
+            return
+          }
+          // Real/new user accounts never fall back to synthetic mock or seed data
+          setIsMockMode(false)
+          setWorkspace(structuredClone(EMPTY_REAL_WORKSPACE))
           setErrorMessage(null)
           return
         }
@@ -307,11 +332,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     return { ...rawWorkspace, stocks: merged }
   }, [rawWorkspace, isMockMode, customStocks])
 
+  const isDemoAccount = rawWorkspace?.is_demo ?? isDemoSession()
+
   const value = useMemo<WorkspaceContextValue>(
     () => ({
       workspace,
       isLoading,
       isMockMode,
+      isDemoAccount,
       errorMessage,
       actionMessage,
       selectedScenario,
@@ -333,6 +361,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       workspace,
       isLoading,
       isMockMode,
+      isDemoAccount,
       errorMessage,
       actionMessage,
       selectedScenario,

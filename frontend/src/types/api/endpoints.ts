@@ -50,6 +50,7 @@ export interface PreviewShowcaseResponse {
 }
 
 export interface WorkspaceStateResponse {
+  is_demo?: boolean
   active_scenario: ScenarioTag | null
   latest_run: AgentRunSummary | null
   chats: IncomingChatSummary[]

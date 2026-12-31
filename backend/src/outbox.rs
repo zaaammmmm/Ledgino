@@ -164,17 +164,19 @@ pub async fn dispatch_audit_outbox(state: &AppState, audit_id: Uuid) -> String {
 /// POST /api/audit-logs/{id}/retry-outbound
 /// Idempotently retries Meta WA outbound delivery for `PENDING` or `FAILED` audit rows.
 pub async fn retry_outbound(
-    _session: AuthSession,
+    session: AuthSession,
     State(state): State<AppState>,
     Path(audit_id): Path<Uuid>,
 ) -> Result<Json<RetryOutboundResponse>, AppError> {
+    let owner_email = session.owner_email();
     let row: Option<(String, String)> = sqlx::query_as(
         "SELECT outbound_channel, outbound_delivery_status
          FROM executed_orders_audit
-         WHERE id = $1",
+         WHERE id = $1 AND owner_email = $2",
     )
     .persistent(false)
     .bind(audit_id)
+    .bind(&owner_email)
     .fetch_optional(&state.db)
     .await
     .map_err(|err| {

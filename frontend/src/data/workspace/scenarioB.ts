@@ -2,6 +2,7 @@ import type { WorkspaceStateResponse } from '@/types/api'
 import { MOCK_IDS, MOCK_SHA256 } from './ids'
 
 export const SCENARIO_B_MOCK: WorkspaceStateResponse = {
+  is_demo: true,
   active_scenario: 'SCENARIO_B',
   stocks: [
     {

@@ -3,6 +3,7 @@ import { MOCK_IDS, MOCK_SHA256 } from './ids'
 import { SCENARIO_A_MOCK } from './scenarioA'
 
 export const SCENARIO_C_MOCK: WorkspaceStateResponse = {
+  is_demo: true,
   active_scenario: 'SCENARIO_C',
   stocks: structuredClone(SCENARIO_A_MOCK.stocks),
   chats: [

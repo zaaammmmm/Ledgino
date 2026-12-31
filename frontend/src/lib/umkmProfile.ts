@@ -75,6 +75,14 @@ export const DEFAULT_UMKM_PROFILE: UmkmSetupProfile = {
   ewalletNumber: '081234567890',
 }
 
+export function clearUmkmProfile(): void {
+  try {
+    localStorage.removeItem(PROFILE_STORAGE_KEY)
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export function hasSavedUmkmProfile(): boolean {
   try {
     return localStorage.getItem(PROFILE_STORAGE_KEY) !== null
@@ -143,7 +151,7 @@ export function toApiProfile(profile: UmkmSetupProfile): UpdateProfileRequest {
 
 export function fromApiProfile(dto: UmkmProfile): UmkmSetupProfile {
   return {
-    businessName: dto.business_name?.trim() || DEFAULT_UMKM_PROFILE.businessName,
+    businessName: dto.business_name?.trim() ?? '',
     category: UMKM_CATEGORIES.includes(dto.category as UmkmCategory)
       ? (dto.category as UmkmCategory)
       : DEFAULT_UMKM_PROFILE.category,

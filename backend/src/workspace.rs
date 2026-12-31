@@ -180,6 +180,7 @@ pub struct KitchenTicketDto {
 
 #[derive(Serialize)]
 pub struct WorkspaceStateResponse {
+    pub is_demo: bool,
     pub active_scenario: Option<String>,
     pub latest_run: Option<AgentRunSummaryDto>,
     pub chats: Vec<IncomingChatSummaryDto>,
@@ -207,18 +208,23 @@ struct ChatReceiptRow {
 }
 
 pub async fn get_state(
-    _session: AuthSession,
+    session: AuthSession,
     State(state): State<AppState>,
 ) -> Result<Json<WorkspaceStateResponse>, AppError> {
+    let owner_email = session.owner_email();
+    let is_demo = session.is_demo(&state.config);
+
     // Explicitly exclude receipt_image_data (base64) to keep workspace payload lightweight.
     let chat_rows: Vec<ChatSummaryRow> = sqlx::query_as(
         "SELECT id, source_channel, external_message_id, sender_phone, sender_display_name,
                 message_text, (receipt_image_data IS NOT NULL) AS has_receipt_image,
                 receipt_sha256, extracted_receipt_cache, processing_status, received_at
          FROM incoming_chats
+         WHERE owner_email = $1
          ORDER BY received_at ASC",
     )
     .persistent(false)
+    .bind(&owner_email)
     .fetch_all(&state.db)
     .await
     .map_err(|err| {
@@ -247,9 +253,11 @@ pub async fn get_state(
         "SELECT id, reference_code, sender_bank_name, sender_account_masked,
                 amount_idr, mutation_time, raw_description, claimed_by_chat_id
          FROM bank_mutations
+         WHERE owner_email = $1
          ORDER BY mutation_time DESC",
     )
     .persistent(false)
+    .bind(&owner_email)
     .fetch_all(&state.db)
     .await
     .map_err(|err| {
@@ -260,9 +268,11 @@ pub async fn get_state(
     let stock_rows: Vec<StockRow> = sqlx::query_as(
         "SELECT id, sku_code, menu_name, category, po_slot, unit_price_idr, quota_total, quota_allocated, updated_at
          FROM kitchen_stocks
+         WHERE owner_email = $1
          ORDER BY po_slot ASC, sku_code ASC",
     )
     .persistent(false)
+    .bind(&owner_email)
     .fetch_all(&state.db)
     .await
     .map_err(|err| {
@@ -290,10 +300,12 @@ pub async fn get_state(
         "SELECT id, goal_prompt, scenario_tag, run_status, steps_taken, tool_calls_count,
                 prompt_tokens, completion_tokens, replan_triggered, trace_events, started_at, finished_at
          FROM agent_runs
+         WHERE owner_email = $1
          ORDER BY started_at DESC
          LIMIT 1",
     )
     .persistent(false)
+    .bind(&owner_email)
     .fetch_optional(&state.db)
     .await
     .map_err(|err| {
@@ -322,9 +334,11 @@ pub async fn get_state(
                 risk_level, tool_name, agent_proposed_payload, agent_reasoning,
                 approval_status, created_at, decided_at
          FROM pending_approvals
+         WHERE owner_email = $1
          ORDER BY created_at ASC",
     )
     .persistent(false)
+    .bind(&owner_email)
     .fetch_all(&state.db)
     .await
     .map_err(|err| {
@@ -338,9 +352,11 @@ pub async fn get_state(
                 outbound_channel, outbound_delivery_status, outbound_payload_log,
                 iasc_pdf_ready, executed_at
          FROM executed_orders_audit
+         WHERE owner_email = $1
          ORDER BY executed_at DESC",
     )
     .persistent(false)
+    .bind(&owner_email)
     .fetch_all(&state.db)
     .await
     .map_err(|err| {
@@ -349,12 +365,17 @@ pub async fn get_state(
     })?;
 
     let kitchen_tickets = build_kitchen_tickets(&stocks, &chats, &pending_approvals, &audit_logs);
-    let active_scenario = latest_run
-        .as_ref()
-        .and_then(|r| r.scenario_tag.clone())
-        .or_else(|| infer_scenario(&chats));
+    let active_scenario = if is_demo {
+        latest_run
+            .as_ref()
+            .and_then(|r| r.scenario_tag.clone())
+            .or_else(|| infer_scenario(&chats))
+    } else {
+        None
+    };
 
     Ok(Json(WorkspaceStateResponse {
+        is_demo,
         active_scenario,
         latest_run,
         chats,
@@ -367,13 +388,14 @@ pub async fn get_state(
 }
 
 fn infer_scenario(chats: &[IncomingChatSummaryDto]) -> Option<String> {
+    if chats.iter().any(|c| c.external_message_id == "wamid.demo.c1") {
+        return Some("SCENARIO_C".to_string());
+    }
     let first_id = chats.first()?.external_message_id.as_str();
-    if first_id.starts_with("sim-sba-") {
+    if first_id.starts_with("wamid.demo.a") || first_id.starts_with("sim.demo.a") {
         Some("SCENARIO_A".to_string())
-    } else if first_id.starts_with("sim-mgp-") {
+    } else if first_id.starts_with("wamid.demo.b") || first_id.starts_with("sim.demo.b") {
         Some("SCENARIO_B".to_string())
-    } else if first_id.starts_with("sim-rpl-") {
-        Some("SCENARIO_C".to_string())
     } else {
         None
     }
@@ -467,10 +489,11 @@ fn build_kitchen_tickets(
 
 /// POST /api/stocks
 pub async fn create_stock(
-    _session: AuthSession,
+    session: AuthSession,
     State(state): State<AppState>,
     Json(req): Json<CreateStockRequest>,
 ) -> Result<(StatusCode, Json<KitchenStockDto>), AppError> {
+    let owner_email = session.owner_email();
     let sku_code = req.sku_code.trim();
     if sku_code.is_empty() || sku_code.len() > 40 {
         return Err(AppError::validation(
@@ -506,11 +529,12 @@ pub async fn create_stock(
     }
 
     let insert_res: Result<StockRow, sqlx::Error> = sqlx::query_as(
-        "INSERT INTO kitchen_stocks (sku_code, menu_name, category, po_slot, unit_price_idr, quota_total, quota_allocated)
-         VALUES ($1, $2, $3, $4, $5, $6, 0)
+        "INSERT INTO kitchen_stocks (owner_email, sku_code, menu_name, category, po_slot, unit_price_idr, quota_total, quota_allocated)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 0)
          RETURNING id, sku_code, menu_name, category, po_slot, unit_price_idr, quota_total, quota_allocated, updated_at",
     )
     .persistent(false)
+    .bind(&owner_email)
     .bind(sku_code)
     .bind(menu_name)
     .bind(category)
@@ -549,17 +573,19 @@ pub async fn create_stock(
 }
 
 pub async fn get_chat_receipt(
-    _session: AuthSession,
+    session: AuthSession,
     State(state): State<AppState>,
     Path(chat_id): Path<Uuid>,
 ) -> Result<Json<ChatReceiptResponse>, AppError> {
+    let owner_email = session.owner_email();
     let row: Option<ChatReceiptRow> = sqlx::query_as(
         "SELECT id, receipt_image_data, receipt_sha256, extracted_receipt_cache
          FROM incoming_chats
-         WHERE id = $1",
+         WHERE id = $1 AND owner_email = $2",
     )
     .persistent(false)
     .bind(chat_id)
+    .bind(&owner_email)
     .fetch_optional(&state.db)
     .await
     .map_err(|err| {
@@ -617,32 +643,30 @@ pub async fn preview_showcase() -> Json<Value> {
                 "event_type": "PROPOSAL_QUEUED",
                 "step": 3,
                 "tool_name": "propose_fraud_hold_and_report",
-                "summary": "1 pesanan 8 box (62812****0103, REF-FAKE-999) masuk High-Risk Gate; 3 pesanan valid (17 box) masuk Medium-Risk Batch Gate."
+                "summary": "1 pesanan 8 box (62812****0101, GPY-2027-FAKE01) masuk High-Risk Gate; 3 pesanan valid (17 box) masuk Medium-Risk Batch Gate."
             }
         ],
         "sample_fraud_comparison": {
-            "sender_display_name": "Hendra Wijaya [DATA SINTETIS DEMO]",
-            "sender_phone_masked": "62812****0103",
-            "claimed_amount_idr": 360000,
-            "claimed_reference_code": "REF-FAKE-999",
+            "sender_display_name": "Budi Santoso [SINTETIS]",
+            "sender_phone_masked": "62812****0101",
+            "claimed_amount_idr": 350000,
+            "claimed_reference_code": "GPY-2027-FAKE01",
             "mutation_match_status": "UNVERIFIED_MUTATION",
-            "discrepancy_evidence": "Nominal Rp360.000 dan referensi REF-FAKE-999 tidak ditemukan pada tabel mutasi kredit 48 jam terakhir."
+            "discrepancy_evidence": "Nominal Rp 350.000 dan referensi GPY-2027-FAKE01 tidak ditemukan pada mutasi masuk e-wallet 48 jam terakhir."
         },
         "sample_audit_diff": {
             "decision_type": "APPROVED_WITH_EDIT",
             "agent_original_payload": {
-                "allocated_qty": 5,
-                "kitchen_note": "Tanpa acar"
+                "allocated_qty": 7,
+                "kitchen_note": "Kloter Sabtu Pagi standar"
             },
             "human_final_payload": {
-                "allocated_qty": 5,
-                "kitchen_note": "Tanpa acar, sambal pisah"
+                "allocated_qty": 6,
+                "kitchen_note": "Kloter Sabtu Pagi, sambal dipisah"
             },
             "human_edit_diff": {
-                "kitchen_note": {
-                    "before": "Tanpa acar",
-                    "after": "Tanpa acar, sambal pisah"
-                }
+                "allocated_qty": "7 -> 6",
+                "kitchen_note": "ditambahkan catatan sambal dipisah"
             }
         }
     }))

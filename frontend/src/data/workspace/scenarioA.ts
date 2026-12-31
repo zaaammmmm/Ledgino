@@ -7,6 +7,7 @@ import {
 } from './scenarioAEntities'
 
 export const SCENARIO_A_MOCK: WorkspaceStateResponse = {
+  is_demo: true,
   active_scenario: 'SCENARIO_A',
   stocks: SCENARIO_A_STOCKS,
   chats: SCENARIO_A_CHATS,

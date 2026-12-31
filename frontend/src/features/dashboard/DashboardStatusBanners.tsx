@@ -8,6 +8,7 @@ interface ActionMessage {
 
 interface DashboardStatusBannersProps {
   isMockMode: boolean
+  isDemoAccount: boolean
   errorMessage: string | null
   actionMessage: ActionMessage | null
   selectedScenario: ScenarioTag
@@ -20,6 +21,7 @@ interface DashboardStatusBannersProps {
 
 export function DashboardStatusBanners({
   isMockMode,
+  isDemoAccount,
   errorMessage,
   actionMessage,
   selectedScenario,
@@ -63,13 +65,15 @@ export function DashboardStatusBanners({
             <span>{errorMessage}</span>
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onEnableMockMode(selectedScenario)}
-              className="min-h-11 rounded-[10px] border border-risk-border bg-surface px-4 py-2 text-xs font-semibold text-risk hover:bg-canvas"
-            >
-              Lihat Data Contoh
-            </button>
+            {isDemoAccount && (
+              <button
+                type="button"
+                onClick={() => onEnableMockMode(selectedScenario)}
+                className="min-h-11 rounded-[10px] border border-risk-border bg-surface px-4 py-2 text-xs font-semibold text-risk hover:bg-canvas"
+              >
+                Lihat Data Contoh
+              </button>
+            )}
             <button
               type="button"
               onClick={onRefreshWorkspace}

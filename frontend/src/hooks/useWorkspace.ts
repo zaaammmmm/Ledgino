@@ -18,6 +18,7 @@ export interface WorkspaceContextValue {
   workspace: WorkspaceStateResponse | null
   isLoading: boolean
   isMockMode: boolean
+  isDemoAccount: boolean
   errorMessage: string | null
   actionMessage: {
     type: 'success' | 'error' | 'rate_limit'

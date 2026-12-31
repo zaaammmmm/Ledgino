@@ -41,12 +41,23 @@ fn default_profile() -> UmkmProfileDto {
     }
 }
 
+fn empty_profile() -> UmkmProfileDto {
+    UmkmProfileDto {
+        business_name: String::new(),
+        category: DEFAULT_CATEGORY.to_string(),
+        whatsapp_number: String::new(),
+        ewallet_provider: DEFAULT_EWALLET_PROVIDER.to_string(),
+        ewallet_number: String::new(),
+    }
+}
+
 /// GET /api/profile
 pub async fn get_profile(
     session: AuthSession,
     State(state): State<AppState>,
 ) -> Result<Json<UmkmProfileDto>, AppError> {
-    let email = session.email.trim().to_ascii_lowercase();
+    let email = session.owner_email();
+    let is_demo = session.is_demo(&state.config);
     let row: Option<UmkmProfileDto> = sqlx::query_as(
         "SELECT business_name, category, whatsapp_number, ewallet_provider, ewallet_number
          FROM owner_accounts
@@ -61,7 +72,13 @@ pub async fn get_profile(
         AppError::internal("gagal mengambil profil usaha")
     })?;
 
-    Ok(Json(row.unwrap_or_else(default_profile)))
+    Ok(Json(row.unwrap_or_else(|| {
+        if is_demo {
+            default_profile()
+        } else {
+            empty_profile()
+        }
+    })))
 }
 
 /// PUT /api/profile

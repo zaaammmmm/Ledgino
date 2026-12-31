@@ -1,6 +1,7 @@
 const TOKEN_KEY = 'ledgino_token'
 const EXPIRES_KEY = 'ledgino_token_expires_at'
 const JUDGE_CODE_KEY = 'ledgino_judge_code'
+const IS_DEMO_SESSION_KEY = 'ledgino_is_demo_session'
 const ACCOUNT_CREATED_KEY = 'ledgino_account_created'
 const UMKM_PROFILE_KEY = 'ledgino_umkm_profile_v1'
 
@@ -30,6 +31,19 @@ export function setToken(token: string, expiresAt?: string): void {
 export function clearToken(): void {
   sessionStorage.removeItem(TOKEN_KEY)
   sessionStorage.removeItem(EXPIRES_KEY)
+  sessionStorage.removeItem(IS_DEMO_SESSION_KEY)
+}
+
+export function setSessionAccountMode(isDemo: boolean): void {
+  sessionStorage.setItem(IS_DEMO_SESSION_KEY, isDemo ? 'true' : 'false')
+}
+
+export function isDemoSession(): boolean {
+  const flag = sessionStorage.getItem(IS_DEMO_SESSION_KEY)
+  if (flag === 'true') return true
+  if (flag === 'false') return false
+  // Unauthenticated preview bypass (no token) defaults to demo mode; authenticated sessions default to non-demo unless marked.
+  return !isAuthenticated()
 }
 
 export function isAuthenticated(): boolean {

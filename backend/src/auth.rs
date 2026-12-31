@@ -39,6 +39,7 @@ pub struct DemoOwnerProfile {
     pub email: String,
     pub display_name: String,
     pub role: &'static str,
+    pub is_demo: bool,
 }
 
 #[derive(Serialize)]
@@ -74,11 +75,26 @@ pub struct AuthSession {
 }
 
 impl AuthSession {
-    pub fn owner_profile(&self) -> DemoOwnerProfile {
+    pub fn owner_email(&self) -> String {
+        self.email.trim().to_ascii_lowercase()
+    }
+
+    pub fn is_demo(&self, config: &Config) -> bool {
+        self.email
+            .trim()
+            .eq_ignore_ascii_case(config.demo_owner_email.trim())
+    }
+
+    pub fn owner_profile(&self, is_demo: bool) -> DemoOwnerProfile {
         DemoOwnerProfile {
             email: self.email.clone(),
-            display_name: DEMO_DISPLAY_NAME.to_string(),
+            display_name: if is_demo {
+                DEMO_DISPLAY_NAME.to_string()
+            } else {
+                self.email.clone()
+            },
             role: "UMKM_OWNER",
+            is_demo,
         }
     }
 }
@@ -272,6 +288,7 @@ pub async fn login(
                 email: state.config.demo_owner_email.trim().to_string(),
                 display_name: DEMO_DISPLAY_NAME.to_string(),
                 role: "UMKM_OWNER",
+                is_demo: true,
             },
         }));
     }
@@ -302,6 +319,7 @@ pub async fn login(
                     email: acc.email,
                     display_name: acc.full_name,
                     role: "UMKM_OWNER",
+                    is_demo: false,
                 },
             }));
         }
@@ -348,8 +366,8 @@ pub async fn register(
 
     let password_hash = hash_password(&req.password, &state.config.auth_token_secret)?;
     let insert_res = sqlx::query(
-        "INSERT INTO owner_accounts (email, full_name, password_hash, business_name)
-         VALUES ($1, $2, $3, $4)",
+        "INSERT INTO owner_accounts (email, full_name, password_hash, business_name, whatsapp_number, ewallet_number)
+         VALUES ($1, $2, $3, $4, '', '')",
     )
     .persistent(false)
     .bind(&email)
@@ -382,6 +400,7 @@ pub async fn register(
                 email,
                 display_name: full_name.to_string(),
                 role: "UMKM_OWNER",
+                is_demo: false,
             },
         }),
     ))
@@ -391,11 +410,9 @@ pub async fn session(
     State(state): State<AppState>,
     session: AuthSession,
 ) -> Json<SessionResponse> {
-    let mut owner = session.owner_profile();
-    if !session
-        .email
-        .eq_ignore_ascii_case(state.config.demo_owner_email.trim())
-    {
+    let is_demo = session.is_demo(&state.config);
+    let mut owner = session.owner_profile(is_demo);
+    if !is_demo {
         if let Ok(Some(full_name)) = sqlx::query_scalar::<_, String>(
             "SELECT full_name FROM owner_accounts WHERE lower(email) = lower($1)",
         )
@@ -450,5 +467,36 @@ mod tests {
         assert_ne!(h1, h2);
         assert!(verify_password("rahasia123", &h1, secret));
         assert!(!verify_password("salah123", &h1, secret));
+    }
+
+    #[test]
+    fn normalizes_owner_email_and_detects_demo_account() {
+        let cfg = Config {
+            database_url: String::new(),
+            port: 8080,
+            cors_allowed_origins: vec![],
+            demo_owner_email: "demo-juri@ledgino".to_string(),
+            demo_owner_password: String::new(),
+            auth_token_secret: String::new(),
+            judge_access_code: String::new(),
+            gemini_api_key: String::new(),
+            gemini_model: String::new(),
+            wa_verify_token: String::new(),
+            wa_app_secret: String::new(),
+            wa_phone_number_id: String::new(),
+            wa_permanent_token: String::new(),
+        };
+        let demo = AuthSession {
+            email: "  Demo-Juri@Ledgino ".to_string(),
+            expires_at: Utc::now(),
+        };
+        let real = AuthSession {
+            email: "Sari@Warung.id".to_string(),
+            expires_at: Utc::now(),
+        };
+        assert_eq!(demo.owner_email(), "demo-juri@ledgino");
+        assert!(demo.is_demo(&cfg));
+        assert_eq!(real.owner_email(), "sari@warung.id");
+        assert!(!real.is_demo(&cfg));
     }
 }

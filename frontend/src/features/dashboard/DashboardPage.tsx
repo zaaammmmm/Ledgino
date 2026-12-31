@@ -13,6 +13,7 @@ export function DashboardPage() {
     workspace,
     isLoading,
     isMockMode,
+    isDemoAccount,
     errorMessage,
     actionMessage,
     selectedScenario,
@@ -75,6 +76,7 @@ export function DashboardPage() {
         <>
           <DashboardStatusBanners
             isMockMode={isMockMode}
+            isDemoAccount={isDemoAccount}
             errorMessage={errorMessage}
             actionMessage={actionMessage}
             selectedScenario={selectedScenario}
@@ -115,20 +117,22 @@ export function DashboardPage() {
             onReloadWorkspace={refreshWorkspace}
           />
 
-          <JuryTechnicalDrawer
-            open={juryDrawerOpen}
-            onToggle={() => setJuryDrawerOpen((prev) => !prev)}
-            selectedScenario={selectedScenario}
-            onScenarioChange={setSelectedScenario}
-            latestRun={latestRun}
-            isResetting={isResetting}
-            isAgentBusy={isAgentBusy}
-            onResetScenario={(scenario) => void resetScenario(scenario)}
-            judgeCodeDraft={judgeCodeDraft}
-            onJudgeCodeDraftChange={setJudgeCodeDraft}
-            onSaveJudgeCode={handleSaveJudgeCode}
-            onReloadWorkspace={refreshWorkspace}
-          />
+          {isDemoAccount && (
+            <JuryTechnicalDrawer
+              open={juryDrawerOpen}
+              onToggle={() => setJuryDrawerOpen((prev) => !prev)}
+              selectedScenario={selectedScenario}
+              onScenarioChange={setSelectedScenario}
+              latestRun={latestRun}
+              isResetting={isResetting}
+              isAgentBusy={isAgentBusy}
+              onResetScenario={(scenario) => void resetScenario(scenario)}
+              judgeCodeDraft={judgeCodeDraft}
+              onJudgeCodeDraftChange={setJudgeCodeDraft}
+              onSaveJudgeCode={handleSaveJudgeCode}
+              onReloadWorkspace={refreshWorkspace}
+            />
+          )}
         </>
       )}
     </div>

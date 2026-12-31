@@ -28,7 +28,7 @@ function AppShellInner() {
     },
     [navigate],
   )
-  const { workspace, isLoading, refreshWorkspace } = useWorkspace()
+  const { workspace, isLoading, isDemoAccount, refreshWorkspace } = useWorkspace()
 
   const [umkmProfile, setUmkmProfile] = useState<UmkmSetupProfile | null>(() =>
     loadUmkmProfile(),
@@ -82,7 +82,8 @@ function AppShellInner() {
     ).length ?? 0
 
   const displayBusinessName =
-    umkmProfile?.businessName || DEFAULT_UMKM_PROFILE.businessName
+    umkmProfile?.businessName?.trim() ||
+    (isDemoAccount ? DEFAULT_UMKM_PROFILE.businessName : 'Usaha Anda')
   const isEwalletConnected = Boolean(
     umkmProfile?.ewalletProvider && umkmProfile.ewalletNumber?.trim(),
   )

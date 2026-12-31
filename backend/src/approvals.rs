@@ -258,10 +258,11 @@ fn apply_high_edits(
 /// POST /api/approvals/batch-medium
 /// Executes all Medium-Risk decisions inside a single ACID SQLx transaction.
 pub async fn batch_medium(
-    _session: AuthSession,
+    session: AuthSession,
     State(state): State<AppState>,
     Json(req): Json<BatchMediumApprovalRequest>,
 ) -> Result<Json<BatchMediumApprovalResponse>, AppError> {
+    let owner_email = session.owner_email();
     if req.decisions.is_empty() {
         return Err(AppError::validation(
             "Daftar decisions tidak boleh kosong.",
@@ -290,11 +291,12 @@ pub async fn batch_medium(
             "SELECT id, agent_run_id, chat_id, matched_mutation_id, target_stock_id,
                     risk_level, tool_name, agent_proposed_payload, approval_status
              FROM pending_approvals
-             WHERE id = $1
+             WHERE id = $1 AND owner_email = $2
              FOR UPDATE",
         )
         .persistent(false)
         .bind(item.approval_id)
+        .bind(&owner_email)
         .fetch_optional(&mut *tx)
         .await
         .map_err(|err| {
@@ -325,10 +327,11 @@ pub async fn batch_medium(
         let chat: ChatMetaRow = sqlx::query_as(
             "SELECT source_channel, sender_phone, sender_display_name
              FROM incoming_chats
-             WHERE id = $1",
+             WHERE id = $1 AND owner_email = $2",
         )
         .persistent(false)
         .bind(approval.chat_id)
+        .bind(&owner_email)
         .fetch_one(&mut *tx)
         .await
         .map_err(|_| AppError::internal("gagal membaca metadata chat terkait"))?;
@@ -359,14 +362,15 @@ pub async fn batch_medium(
 
                 let audit_id: Uuid = sqlx::query_scalar(
                     "INSERT INTO executed_orders_audit (
-                        approval_id, agent_run_id, chat_id, decision_type,
+                        owner_email, approval_id, agent_run_id, chat_id, decision_type,
                         agent_original_payload, human_final_payload, human_edit_diff,
                         outbound_channel, outbound_delivery_status, outbound_payload_log,
                         iasc_pdf_ready
-                     ) VALUES ($1, $2, $3, 'REJECTED_BY_HUMAN', $4, $5, '{}'::jsonb, $6, 'NOT_APPLICABLE', $7, FALSE)
+                     ) VALUES ($1, $2, $3, $4, 'REJECTED_BY_HUMAN', $5, $6, '{}'::jsonb, $7, 'NOT_APPLICABLE', $8, FALSE)
                      RETURNING id",
                 )
                 .persistent(false)
+                .bind(&owner_email)
                 .bind(approval.id)
                 .bind(approval.agent_run_id)
                 .bind(approval.chat_id)
@@ -398,11 +402,12 @@ pub async fn batch_medium(
                 let stock: Option<LockedStockRow> = sqlx::query_as(
                     "SELECT quota_total, quota_allocated
                      FROM kitchen_stocks
-                     WHERE id = $1
+                     WHERE id = $1 AND owner_email = $2
                      FOR UPDATE",
                 )
                 .persistent(false)
                 .bind(final_stock_id)
+                .bind(&owner_email)
                 .fetch_optional(&mut *tx)
                 .await
                 .map_err(|_| AppError::internal("gagal mengunci stok dapur"))?;
@@ -439,11 +444,12 @@ pub async fn batch_medium(
                     let claim_res = sqlx::query(
                         "UPDATE bank_mutations
                          SET claimed_by_chat_id = $1
-                         WHERE id = $2 AND (claimed_by_chat_id IS NULL OR claimed_by_chat_id = $1)",
+                         WHERE id = $2 AND owner_email = $3 AND (claimed_by_chat_id IS NULL OR claimed_by_chat_id = $1)",
                     )
                     .persistent(false)
                     .bind(approval.chat_id)
                     .bind(mutation_id)
+                    .bind(&owner_email)
                     .execute(&mut *tx)
                     .await
                     .map_err(|err| {
@@ -498,14 +504,15 @@ pub async fn batch_medium(
 
                 let audit_id: Uuid = sqlx::query_scalar(
                     "INSERT INTO executed_orders_audit (
-                        approval_id, agent_run_id, chat_id, decision_type,
+                        owner_email, approval_id, agent_run_id, chat_id, decision_type,
                         agent_original_payload, human_final_payload, human_edit_diff,
                         outbound_channel, outbound_delivery_status, outbound_payload_log,
                         iasc_pdf_ready
-                     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, FALSE)
+                     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, FALSE)
                      RETURNING id",
                 )
                 .persistent(false)
+                .bind(&owner_email)
                 .bind(approval.id)
                 .bind(approval.agent_run_id)
                 .bind(approval.chat_id)
@@ -551,11 +558,12 @@ pub async fn batch_medium(
 /// POST /api/approvals/{id}/decide-high
 /// Individual 1-by-1 High-Risk decision inside a single ACID SQLx transaction.
 pub async fn decide_high(
-    _session: AuthSession,
+    session: AuthSession,
     State(state): State<AppState>,
     Path(approval_id): Path<Uuid>,
     Json(req): Json<HighApprovalDecisionRequest>,
 ) -> Result<Json<HighApprovalDecisionResponse>, AppError> {
+    let owner_email = session.owner_email();
     let mut tx = state
         .db
         .begin()
@@ -566,11 +574,12 @@ pub async fn decide_high(
         "SELECT id, agent_run_id, chat_id, matched_mutation_id, target_stock_id,
                 risk_level, tool_name, agent_proposed_payload, approval_status
          FROM pending_approvals
-         WHERE id = $1
+         WHERE id = $1 AND owner_email = $2
          FOR UPDATE",
     )
     .persistent(false)
     .bind(approval_id)
+    .bind(&owner_email)
     .fetch_optional(&mut *tx)
     .await
     .map_err(|_| AppError::internal("gagal mengunci usulan risiko tinggi"))?;
@@ -594,10 +603,11 @@ pub async fn decide_high(
     let chat: ChatMetaRow = sqlx::query_as(
         "SELECT source_channel, sender_phone, sender_display_name
          FROM incoming_chats
-         WHERE id = $1",
+         WHERE id = $1 AND owner_email = $2",
     )
     .persistent(false)
     .bind(approval.chat_id)
+    .bind(&owner_email)
     .fetch_one(&mut *tx)
     .await
     .map_err(|_| AppError::internal("gagal membaca metadata chat terkait"))?;
@@ -628,14 +638,15 @@ pub async fn decide_high(
 
             let audit_id: Uuid = sqlx::query_scalar(
                 "INSERT INTO executed_orders_audit (
-                    approval_id, agent_run_id, chat_id, decision_type,
+                    owner_email, approval_id, agent_run_id, chat_id, decision_type,
                     agent_original_payload, human_final_payload, human_edit_diff,
                     outbound_channel, outbound_delivery_status, outbound_payload_log,
                     iasc_pdf_ready
-                 ) VALUES ($1, $2, $3, 'REJECTED_BY_HUMAN', $4, $5, '{}'::jsonb, $6, 'NOT_APPLICABLE', $7, FALSE)
+                 ) VALUES ($1, $2, $3, $4, 'REJECTED_BY_HUMAN', $5, $6, '{}'::jsonb, $7, 'NOT_APPLICABLE', $8, FALSE)
                  RETURNING id",
             )
             .persistent(false)
+            .bind(&owner_email)
             .bind(approval.id)
             .bind(approval.agent_run_id)
             .bind(approval.chat_id)
@@ -686,14 +697,15 @@ pub async fn decide_high(
 
             let audit_id: Uuid = sqlx::query_scalar(
                 "INSERT INTO executed_orders_audit (
-                    approval_id, agent_run_id, chat_id, decision_type,
+                    owner_email, approval_id, agent_run_id, chat_id, decision_type,
                     agent_original_payload, human_final_payload, human_edit_diff,
                     outbound_channel, outbound_delivery_status, outbound_payload_log,
                     iasc_pdf_ready
-                 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE)
+                 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE)
                  RETURNING id",
             )
             .persistent(false)
+            .bind(&owner_email)
             .bind(approval.id)
             .bind(approval.agent_run_id)
             .bind(approval.chat_id)
@@ -847,7 +859,7 @@ mod tests {
             )),
         };
         let session = AuthSession {
-            email: "demo-juri@ledgino.local".to_string(),
+            email: state.config.demo_owner_email.clone(),
             expires_at: chrono::Utc::now() + chrono::Duration::hours(1),
         };
 

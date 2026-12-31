@@ -2,7 +2,12 @@ import { useState } from 'react'
 import type { FormEvent, RefObject } from 'react'
 import { ArrowRight, Mail } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { isAuthGuardBypassed, markAccountCreated, setToken } from '@/lib/auth'
+import {
+  isAuthGuardBypassed,
+  markAccountCreated,
+  setSessionAccountMode,
+  setToken,
+} from '@/lib/auth'
 import {
   clearOnboardingPending,
   hasSavedUmkmProfile,
@@ -64,8 +69,10 @@ export function LoginForm({
         method: 'POST',
         body: JSON.stringify(payload),
       })
+      const isDemoAccount = Boolean(data.owner.is_demo)
+      setSessionAccountMode(isDemoAccount)
       if (rememberAccount) markAccountCreated()
-      const needsOnboarding = !hasSavedUmkmProfile()
+      const needsOnboarding = !isDemoAccount && !hasSavedUmkmProfile()
       if (needsOnboarding) {
         markOnboardingPending()
       } else {
@@ -86,14 +93,17 @@ export function LoginForm({
       } else if (err instanceof ApiError && err.status === 429) {
         onError(err.message)
       } else if (isAuthGuardBypassed()) {
+        const isDemoAccount =
+          email.trim().toLowerCase() === DEMO_EMAIL.toLowerCase()
+        setSessionAccountMode(isDemoAccount)
         if (rememberAccount) markAccountCreated()
-        const needsOnboarding = !hasSavedUmkmProfile()
+        const needsOnboarding = !isDemoAccount && !hasSavedUmkmProfile()
         if (needsOnboarding) {
           markOnboardingPending()
         } else {
           clearOnboardingPending()
         }
-        setToken('offline-demo-session')
+        setToken(isDemoAccount ? 'offline-demo-session' : 'local-owner-session')
         const target = needsOnboarding
           ? '/onboarding'
           : fromPath && fromPath !== '/login'
