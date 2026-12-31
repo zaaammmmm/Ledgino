@@ -1,102 +1,102 @@
-# Ledgino
+<div align="center">
+  <img src="./frontend/public/favicon.svg" alt="Ledgino" width="52" height="52" />
 
-**Ledgino** adalah sistem _Autonomous AI Agent_ dengan _Risk-Tiered Human-in-the-Loop (HITL)_ untuk membantu operasional usaha katering _Pre-Order_ (PO) UMKM dalam memverifikasi pesan pesanan, mencocokkan bukti transfer terhadap mutasi rekening secara deterministik, menangani konflik kuota stok dapur (_Adaptive Re-Planning_), serta menyiapkan bundel bukti ketidaksesuaian pembayaran (PDF siap lapor IASC) tanpa pernah mengeksekusi perubahan stok atau pesan keluar tanpa persetujuan pemilik.
+  <h1>Ledgino</h1>
 
-> **Kepatuhan Data & Privasi**: Seluruh data pesanan, mutasi, dan bukti transfer bawaan aplikasi adalah **100% data sintetis fiktif** berlabel `[DATA SINTETIS DEMO]`. Nomor telepon disamarkan (`62812****0101`) pada respons API dan dokumen PDF.
+  <p><strong>Buku kas rekonsiliasi pesanan dan kuota pre-order untuk UMKM kuliner.</strong></p>
 
----
+  <p>
+    Ledgino membaca pesan pesanan dan foto bukti transfer, mencocokkannya langsung ke mutasi masuk, lalu menyiapkan usulan alokasi kuota dapur. Perubahan stok dan pesan balasan ke pembeli tidak pernah jalan otomatis tanpa persetujuan pemilik usaha.
+  </p>
 
-## 1. Key Features
+  <p>
+    <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/react/react-original.svg" alt="React" title="React" height="32" />&nbsp;&nbsp;
+    <img src="https://skillicons.dev/icons?i=ts" alt="TypeScript" title="TypeScript" height="32" />&nbsp;&nbsp;
+    <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/vitejs/vitejs-original.svg" alt="Vite" title="Vite" height="32" />&nbsp;&nbsp;
+    <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/tailwindcss/tailwindcss-original.svg" alt="Tailwind CSS" title="Tailwind CSS" height="32" />&nbsp;&nbsp;
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://cdn.simpleicons.org/threedotjs/FFFFFF" />
+      <source media="(prefers-color-scheme: light)" srcset="https://cdn.simpleicons.org/threedotjs/0F172A" />
+      <img src="https://cdn.simpleicons.org/threedotjs/FFFFFF" alt="Three.js" title="Three.js" height="32" />
+    </picture>&nbsp;&nbsp;
+    <img src="https://cdn.simpleicons.org/greensock/88CE02" alt="GSAP" title="GSAP" height="32" />&nbsp;&nbsp;
+    <img src="https://skillicons.dev/icons?i=rust&theme=dark" alt="Rust" title="Rust" height="32" />&nbsp;&nbsp;
+    <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/postgresql/postgresql-original.svg" alt="PostgreSQL" title="PostgreSQL" height="32" />&nbsp;&nbsp;
+    <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/supabase/supabase-original.svg" alt="Supabase" title="Supabase" height="32" />&nbsp;&nbsp;
+    <img src="https://cdn.simpleicons.org/googlegemini/8E75B2" alt="Google Gemini" title="Google Gemini" height="32" />&nbsp;&nbsp;
+    <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/docker/docker-original.svg" alt="Docker" title="Docker" height="32" />&nbsp;&nbsp;
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://cdn.simpleicons.org/railway/FFFFFF" />
+      <source media="(prefers-color-scheme: light)" srcset="https://cdn.simpleicons.org/railway/0F172A" />
+      <img src="https://cdn.simpleicons.org/railway/FFFFFF" alt="Railway" title="Railway" height="32" />
+    </picture>&nbsp;&nbsp;
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://cdn.simpleicons.org/vercel/FFFFFF" />
+      <source media="(prefers-color-scheme: light)" srcset="https://cdn.simpleicons.org/vercel/0F172A" />
+      <img src="https://cdn.simpleicons.org/vercel/FFFFFF" alt="Vercel" title="Vercel" height="32" />
+    </picture>
+  </p>
 
-- **Autonomous AI Agent (8 Native Function-Calling Tools)**:
-  - **5 Read Tools**: `get_pending_chats`, `inspect_receipt_image` (dengan _JSON receipt cache_ di `extracted_receipt_cache`), `verify_bank_mutation` (pencocokan deterministik SQL `WHERE`), `check_kitchen_inventory`, dan `find_fallback_slot_or_menu`.
-  - **3 Gated Write Tools**: `propose_confirm_and_allocate`, `propose_reschedule_offer`, dan `propose_fraud_hold_and_report`. Agen dibatasi `MAX_STEPS = 6` dan `MAX_TOOL_CALLS = 16`, serta hanya boleh mengantrekan usulan ke `pending_approvals`.
-- **Adaptive Re-Planning & Live SSE Trace**:
-  - Menangani defisit stok semu (Skenario A: 25 box diminta vs 18 box stok, 8 box tak terverifikasi disaring sehingga 17 box valid tetap terpenuhi), konflik kuota penuh (Skenario B: 20 box valid vs 15 box stok -> FIFO 15 box + penawaran slot cadangan `MINGGU_SORE` untuk 5 box), dan klaim bukti transfer ganda (Skenario C: `DUPLICATE_CLAIM`).
-  - Streaming langkah penalaran agen secara _real-time_ via SSE (`GET /api/agent/runs/:id/stream`) dengan _keep-alive_ 10 detik dan replay atomik `Last-Event-ID`.
-- **Risk-Tiered Human-in-the-Loop (HITL) & ACID Transaction**:
-  - **High-Risk Hard Gate** (1-per-1, tanpa _Approve All_) untuk anomali pembayaran (`UNVERIFIED_MUTATION`, `AMOUNT_DISCREPANCY`, `DUPLICATE_CLAIM`, `SUSPECTED_TAMPERING`).
-  - **Medium-Risk Editable Batch Gate** untuk alokasi stok & penawaran pindah slot (pemilik dapat mengubah kuantitas, catatan dapur, atau draf balasan sebelum eksekusi).
-  - Eksekusi transaksi basis data atomik (`SELECT ... FOR UPDATE`, _check constraint_ kuota stok, penguncian `claimed_by_chat_id`, dan pencatatan `human_edit_diff` di `executed_orders_audit`).
-- **Dual-Mode Messaging Contract & Outbox Retry**:
-  - **Simulator Inbox Web (`WEB_SIMULATOR`)** sebagai kanal utama pengujian dan demo (termasuk kompresi gambar struk `<canvas>` sisi klien `<= 768px`, `< 250 KB`).
-  - **Meta WhatsApp Cloud API Adapter (`META_WA`)** _integration-ready_ (`GET/POST /api/webhooks/meta` dengan verifikasi HMAC `X-Hub-Signature-256`, unduh media 2-langkah, dan _post-commit outbox retry_ `POST /api/audit-logs/:id/retry-outbound`).
-- **Generator PDF Bukti IASC (`printpdf`)**:
-  - Menghasilkan dokumen PDF ringkasan bukti ketidaksesuaian pembayaran lengkap dengan tajuk simulasi data sintetis, hash `SHA-256` struk, perbandingan klaim vs mutasi, dan penyamaran nomor telepon.
+  <p>
+    <a href="https://ledgino.web.id"><strong>Buka Aplikasi</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://ledgino.web.id/preview"><strong>Pratinjau Tanpa Login</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://ledgino-production.up.railway.app/api/health"><strong>Status Backend</strong></a>
+  </p>
+</div>
 
----
-
-## 2. Tech Stack & Architecture
-
-| Lapisan                              | Teknologi                                                                                     |
-| :----------------------------------- | :-------------------------------------------------------------------------------------------- |
-| **Backend API & Agent Orchestrator** | Rust (Axum, Tokio, SQLx, Reqwest, `printpdf`, `hmac`/`sha2`, `image`)                         |
-| **Database**                         | PostgreSQL / Supabase (6 tabel inti + `owner_accounts`, Supavisor Session Pooler port `5432`) |
-| **AI Model**                         | Gemini Flash-Lite REST API (_native function calling_ + vision ekstraksi struk)               |
-| **Frontend SPA**                     | React 19, TypeScript, Vite, Tailwind CSS, React Router                                        |
-| **Deployment**                       | Railway (Docker _multi-stage_ Rust _always-on_) & Vercel (SPA rewrite)                        |
-
-```text
-[React/Vite SPA (Vercel)]
-        │  HTTPS + Bearer Token + SSE (fetch ReadableStream)
-        ▼
-[Rust Axum Backend (Railway)] ──► [Gemini REST API (Function Calling & Vision)]
-        │  SQLx (Session Pooler :5432, ACID FOR UPDATE)
-        ▼
-[PostgreSQL / Supabase (6 Core Tables + owner_accounts)]
-```
-
----
-
-## 3. Prerequisites
-
-- **Rust** `1.83+` / `stable` (`rustup`)
-- **Node.js** `20+` & `npm`
-- **PostgreSQL 15+** atau proyek **Supabase** (gunakan **Session Pooler port `5432`** untuk kompatibilitas `sqlx` konkuren)
-- **Gemini API Key** (`GEMINI_API_KEY`)
+> **Catatan data demo:** Seluruh pesanan, mutasi, dan bukti transfer bawaan memakai data fiktif berlabel `[DATA SINTETIS DEMO]`. Nomor telepon pembeli disamarkan (`62812****0101`) pada API dan laporan PDF.
 
 ---
 
-## 4. Environment Variables
+## Masalah yang Diselesaikan
 
-Jangan pernah memasukkan file `.env` asli atau nilai `JUDGE_ACCESS_CODE` ke repositori publik. Gunakan templat [backend/.env.example](./backend/.env.example) dan [frontend/.env.example](./frontend/.env.example):
+Saat pre-order ramai menjelang jam tutup, pemilik dapur sering kewalahan mengecek tangkapan layar transfer satu per satu di chat. Bukti transfer editan atau struk yang dikirim ulang mudah lolos, memotong kuota masakan, dan membuat pembeli yang benar-benar membayar justru ditolak.
 
-### Backend (`backend/.env.example` / Railway Variables)
+Ledgino menyaring pesanan sebelum menyentuh kuota dapur lewat tiga skenario utama:
 
-| Variabel                                                                       |  Wajib   | Keterangan                                                                              |
-| :----------------------------------------------------------------------------- | :------: | :-------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                                 |    Ya    | URI PostgreSQL / Supabase Supavisor **Session Pooler (`:5432`)**                        |
-| `PORT`                                                                         |  Tidak   | Port HTTP Axum (default `8080`)                                                         |
-| `CORS_ALLOWED_ORIGINS`                                                         |    Ya    | Daftar origin FE dipisahkan koma (mis. `http://localhost:5173,https://<domain-vercel>`) |
-| `GEMINI_API_KEY`                                                               |    Ya    | Kunci API Gemini untuk _function calling_ & ekstraksi struk                             |
-| `GEMINI_MODEL`                                                                 |  Tidak   | Nama model Gemini (default `gemini-3.5-flash-lite`)                                     |
-| `DEMO_OWNER_EMAIL`                                                             |  Tidak   | Email akun demo juri (default `demo-juri@ledgino`)                                      |
-| `DEMO_OWNER_PASSWORD`                                                          |    Ya    | Kata sandi akun demo juri                                                               |
-| `AUTH_TOKEN_SECRET`                                                            |    Ya    | Secret acak minimal 32 byte untuk tanda tangan HMAC-SHA256 sesi 24 jam                  |
-| `JUDGE_ACCESS_CODE`                                                            | Opsional | Kode privat bypass _rate-limit_ agen (`X-Judge-Code`); simpan privat di Dashboard Lomba |
-| `WA_VERIFY_TOKEN`, `WA_APP_SECRET`, `WA_PHONE_NUMBER_ID`, `WA_PERMANENT_TOKEN` | Opsional | Kredensial Meta WA Cloud API (tidak wajib untuk mode Simulator Inbox Web)               |
-
-### Frontend (`frontend/.env.example` / Vercel Variables)
-
-| Variabel                 | Wajib | Keterangan                                                                 |
-| :----------------------- | :---: | :------------------------------------------------------------------------- |
-| `VITE_API_BASE_URL`      |  Ya   | URL backend API (lokal: `http://localhost:8080`; produksi: URL Railway)    |
-| `VITE_ENABLE_AUTH_GUARD` |  Ya   | Set `true` di produksi agar seluruh rute terproteksi mewajibkan sesi aktif |
+- **Struk tanpa mutasi masuk (Skenario A):** Saat permintaan 25 box melebihi stok 18 box, agen menunda penolakan dan mencocokkan semua struk ke mutasi lebih dulu. Pesanan 8 box tanpa dana masuk ditahan, sehingga 17 box pembeli sah tetap aman terpenuhi.
+- **Kuota penuh (Skenario B):** Saat seluruh 20 box punya mutasi valid namun stok pagi hanya 15 box, agen mengisi 15 box di kloter utama dan menyiapkan tawaran pindah jadwal untuk 5 box sisanya ke kloter sore.
+- **Bukti transfer dikirim ulang (Skenario C):** Satu catatan mutasi hanya bisa diklaim sekali. Jika kode referensi yang sama dikirim nomor lain, klaim kedua langsung ditahan.
 
 ---
 
-## 5. Installation & Local Setup
+## Cara Kerja
 
-### 1. Clone Repositori & Migrasi Database
+1. **Pesan dan struk masuk** melalui Simulator Inbox Web atau webhook WhatsApp Business.
+2. **Agen AI memeriksa data** dengan mengekstrak nominal dan kode referensi dari gambar struk, mencocokkannya ke catatan mutasi di database, lalu mengecek sisa kuota dapur.
+3. **Pemilik memegang keputusan akhir** di halaman Persetujuan:
+   - Pesanan bermasalah (tanpa mutasi, selisih nominal, atau klaim ganda) ditinjau **satu per satu** tanpa tombol setujui semua.
+   - Pesanan valid bisa disetujui sekaligus, dengan opsi mengubah jumlah box, catatan dapur, atau draf balasan sebelum dikirim.
+4. **Luaran tercatat rapi:** tiket masak per kloter, log pesan keluar dengan fitur kirim ulang, riwayat perbandingan usulan agen vs koreksi pemilik, serta bundel bukti PDF siap lapor IASC (lengkap dengan hash `SHA-256` struk).
+
+---
+
+## Cara Mencoba Demo
+
+1. Buka [ledgino.web.id/login](https://ledgino.web.id/login), tekan **Pakai Kredensial Demo** (`demo-juri@ledgino`), lalu masuk. Alternatif tanpa login tersedia di [ledgino.web.id/preview](https://ledgino.web.id/preview).
+2. Di halaman **Dashboard**, buka panel **Detail Teknis Agen (untuk Juri)**, pilih **Skenario A**, lalu tekan **Reset Data Demo**.
+3. Tekan **Jalankan Agen** dan pantau jejak pemeriksaan struk, mutasi, serta penyesuaian rencana secara langsung lewat aliran SSE.
+4. Buka halaman **Persetujuan** untuk menahan pesanan anomali (1 per 1) dan menyetujui pesanan valid (opsional ubah jumlah box atau catatan dapur).
+5. Buka halaman **Laporan** untuk melihat tiket masak, log pesan keluar, riwayat audit, dan mengunduh bundel PDF bukti IASC.
+
+---
+
+## Menjalankan di Lokal
+
+**Kebutuhan dasar:** Rust `1.83+`, Node.js `20+`, PostgreSQL `15+` atau Supabase (Session Pooler port `5432`), dan `GEMINI_API_KEY`.
+
+### 1. Clone dan migrasi database
 
 ```bash
 git clone https://github.com/zaaammmmm/Ledgino.git
 cd Ledgino
 ```
 
-Jalankan skema migrasi di `backend/migrations/` (`0001_init.sql` dan migrasi lanjutan) pada database PostgreSQL/Supabase Anda.
+Jalankan berkas SQL di `backend/migrations/` (dimulai dari `0001_init.sql`) pada database PostgreSQL atau Supabase Anda.
 
-### 2. Jalankan Backend (Rust Axum)
+### 2. Jalankan backend
 
 ```bash
 cp backend/.env.example .env
@@ -106,14 +106,14 @@ cd backend
 cargo run
 ```
 
-Verifikasi kesehatan server:
+Cek status server:
 
 ```bash
 curl -s http://localhost:8080/api/health
-# Output: {"status":"ok","db":"up"}
+# {"status":"ok","db":"up"}
 ```
 
-### 3. Jalankan Frontend (React + Vite)
+### 3. Jalankan frontend
 
 ```bash
 cd frontend
@@ -122,63 +122,69 @@ npm install
 npm run dev
 ```
 
-Buka `http://localhost:5173`.
+Aplikasi berjalan di `http://localhost:5173`.
 
-### 4. Menjalankan Pengujian Backend
+### 4. Pengujian backend
 
 ```bash
 cd backend
 
-# Unit test cepat (tanpa DB & tanpa kuota Gemini — 30 tests)
+# Unit test lokal (30 test, tanpa DB dan tanpa kuota Gemini)
 cargo test
 
-# Integration test DB & Gemini live (wajib --test-threads=1; mereset tabel demo)
+# Integration test langsung ke DB dan Gemini (mereset tabel demo)
 AGENT_TEST_DATABASE_URL="$DATABASE_URL" cargo test -- --ignored --test-threads=1 --nocapture
 ```
 
----
+<details>
+<summary>Daftar Environment Variables (Backend & Frontend)</summary>
 
-## 6. Usage Example (Alur 5 Langkah Demo Juri)
+Jangan simpan berkas `.env` asli atau `JUDGE_ACCESS_CODE` ke repositori publik. Gunakan templat [backend/.env.example](./backend/.env.example) dan [frontend/.env.example](./frontend/.env.example).
 
-1. **Masuk di `/login`**: Klik tombol **Pakai Kredensial Demo (`demo-juri@ledgino`)** lalu tekan **Masuk** (atau tinjau halaman baca-saja publik di `/preview` tanpa login).
-2. **Pilih Skenario di `/dashboard`**: Buka laci **Detail Teknis Agen (untuk Juri)**, pilih **Skenario A** (Defisit Semu: 25 box diminta vs 18 box stok, 1 struk tidak cocok mutasi), lalu tekan **Reset Data Demo**.
-3. **Jalankan Agen & Amati SSE**: Masukkan atau pilih preset _Goal Prompt_, lalu klik **Jalankan Agen**. Amati pemanggilan paralel _read tools_ dan blok **Perubahan Rencana Adaptif (`REPLAN`)** secara _real-time_ saat pembayaran tidak valid disaring.
-4. **Eksekusi Gerbang HITL di `/persetujuan`**:
-   - Tinjau kartu **High-Risk Hard Gate** (1-per-1) untuk menahan pesanan anomali & menyiapkan bukti IASC.
-   - Tinjau **Medium-Risk Editable Batch Gate** (opsional ubah catatan/kuantitas), lalu klik **Setujui & Eksekusi Pilihan**.
-5. **Periksa Luaran di `/laporan`**: Lihat **Tiket Masak**, **Pesan Terkirim (Outbox Log)**, **Riwayat Audit** (perbandingan Usulan Agen vs Koreksi Manusia), dan unduh **Bundel Bukti PDF IASC**.
+#### Backend (`backend/.env.example`)
 
----
+| Variabel | Wajib | Keterangan |
+| :-- | :-: | :-- |
+| `DATABASE_URL` | Ya | URI PostgreSQL atau Supabase Session Pooler (`:5432`) |
+| `PORT` | Tidak | Port HTTP Axum (default `8080`) |
+| `CORS_ALLOWED_ORIGINS` | Ya | Origin frontend dipisahkan koma |
+| `GEMINI_API_KEY` | Ya | Kunci API Gemini untuk pemanggilan fungsi dan ekstraksi struk |
+| `GEMINI_MODEL` | Tidak | Nama model Gemini (default `gemini-3.5-flash-lite`) |
+| `DEMO_OWNER_EMAIL` | Tidak | Email akun demo (default `demo-juri@ledgino`) |
+| `DEMO_OWNER_PASSWORD` | Ya | Kata sandi akun demo |
+| `AUTH_TOKEN_SECRET` | Ya | Secret acak minimal 32 byte untuk tanda tangan sesi HMAC-SHA256 |
+| `JUDGE_ACCESS_CODE` | Opsional | Kode privat bypass batas laju agen (`X-Judge-Code`) |
+| `WA_VERIFY_TOKEN`, `WA_APP_SECRET`, `WA_PHONE_NUMBER_ID`, `WA_PERMANENT_TOKEN` | Opsional | Kredensial Meta WhatsApp Cloud API |
 
-## 7. Live Deployment & Demo Links
+#### Frontend (`frontend/.env.example`)
 
-- **Live Frontend (Vercel)**: _(lengkapi URL produksi Vercel sebelum pengumpulan)_
-- **Public Read-Only Preview**: `<URL-Vercel>/preview`
-- **Backend Health Endpoint**: `https://ledgino-production.up.railway.app/api/health`
-- **Video Demonstrasi (One-Take 90–180 detik)**: _(lengkapi tautan video sebelum pengumpulan)_
+| Variabel | Wajib | Keterangan |
+| :-- | :-: | :-- |
+| `VITE_API_BASE_URL` | Ya | URL backend API (`http://localhost:8080` atau URL Railway) |
+| `VITE_ENABLE_AUTH_GUARD` | Ya | Set `true` di produksi agar rute terproteksi mewajibkan sesi aktif |
 
----
-
-## 8. Known Constraints & Verification Notes
-
-- **Meta WhatsApp Cloud API (`Error 131031: Business Account locked`)**: Akun Meta Business tim terkunci oleh persyaratan verifikasi dokumen legalitas badan usaha resmi (NIB OSS, Akta Pendirian PT/CV + SK Kemenkumham, NPWP Badan, rekening koran/tagihan utilitas perusahaan, serta email domain bisnis). Oleh karena itu:
-  - Kanal demo & pengujian produksi menggunakan **Simulator Inbox Web (`WEB_SIMULATOR`)** yang memakai kontrak `NormalizedIncomingMessage`, agen AI, transaksi ACID HITL, outbox, dan generator PDF yang sama persis.
-  - Adapter **Meta WA (`META_WA`)** (`webhooks.rs` HMAC + unduh media 2-langkah, `outbox.rs` retry `FAILED -> SENT`) tetap utuh dan terverifikasi lewat unit test otomatis mock Graph API (`outbox::tests::retries_meta_wa_outbound_from_failure_to_sent`, `webhooks::tests::*`).
-- **Benchmark Aktual Pengujian Live**: Skenario A selesai dalam 4 langkah (14 _tool calls_, ~16,6k token total) dan Skenario B dalam 5 langkah (12 _tool calls_, ~20,4k token total) dengan `replan_triggered = true` dan 0 galat basis data melalui Supabase Session Pooler (`:5432`).
-
----
-
-## 9. Team & Roles
-
-| Nama        | GitHub                                         | Peran                  | Lingkup Tanggung Jawab                                                                                                                                                                                                                 |
-| :---------- | :--------------------------------------------- | :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Zamroni** | [@zaaammmmm](https://github.com/zaaammmmm)     | Backend, Database & PM | Skema database Supabase, Rust Axum + SQLx, autentikasi HMAC, Webhook Simulator & adapter Meta WA, transaksi ACID HITL, generator PDF `printpdf`, deployment Railway & Vercel, kontrol ruang lingkup, serta dokumentasi                 |
-| **Agung**   | [@NUGRAHA18](https://github.com/NUGRAHA18)     | AI Agent Engineer      | _Native function calling_ Gemini REST API di Rust, 8 _tools_ (5 _read_ + 3 _gated write_), loop `MAX_STEPS = 6` & _adaptive re-planning_, SSE + replay `Last-Event-ID`, mitigasi _prompt injection_, serta _benchmark_ token & latensi |
-| **Arham**   | [@arhmath](https://github.com/arhmath)         | UI/UX & Frontend       | Token desain WCAG AA, _scaffold_ React/Vite/Tailwind, `AppShell` responsif, halaman `/` (Landing), `/dashboard`, `/pesanan`, `/persetujuan`, `/stok`, serta desain poster 4:5 ber-QR pada `/preview`                                   |
-| **Bayu**    | [@Wissasono11](https://github.com/Wissasono11) | Frontend               | _Routing_ SPA, `ProtectedRoute`, & `vercel.json`; klien HTTP/Auth & SSE `fetch()` `ReadableStream`; halaman `/login`, `/preview`, & `/laporan` (4 tab); QA E2E; proposal teknis; serta video demo _one-take_                           |
+</details>
 
 ---
 
-## 10. License
+## Catatan Integrasi dan Uji Langsung
 
-Proyek ini dilisensikan di bawah lisensi MIT. Lihat berkas [LICENSE](./LICENSE) untuk detail lengkap.
+- **WhatsApp Cloud API (`Error 131031`):** Akun Meta Business tim terkunci karena verifikasi dokumen legalitas badan usaha (NIB, akta pendirian, NPWP badan, dan email domain bisnis). Demo produksi memakai **Simulator Inbox Web (`WEB_SIMULATOR`)** yang menjalankan kontrak pesan, agen AI, transaksi database atomik, outbox, dan generator PDF yang sama. Adapter **Meta WA (`META_WA`)** tetap terpasang dan lulus unit test mock Graph API (`webhooks::tests::*`, `outbox::tests::retries_meta_wa_outbound_from_failure_to_sent`).
+- **Hasil uji live:** Skenario A selesai dalam 4 langkah (14 pemanggilan tool, sekitar 16,6k token) dan Skenario B dalam 5 langkah (12 pemanggilan tool, sekitar 20,4k token), keduanya memicu penyesuaian rencana dengan 0 galat database lewat Supabase Session Pooler (`:5432`).
+
+---
+
+## Tim
+
+| Nama | GitHub | Peran | Tanggung Jawab |
+| :-- | :-- | :-- | :-- |
+| **Zamroni** | [@zaaammmmm](https://github.com/zaaammmmm) | Backend, Database & PM | Arsitektur backend Rust dan database Supabase, sistem akun serta registrasi pemilik, transaksi persetujuan pesanan, pengiriman balasan dan generator PDF bukti IASC, webhook simulator serta adapter WhatsApp, deployment server, dan dokumentasi |
+| **Agung** | [@NUGRAHA18](https://github.com/NUGRAHA18) | AI Agent Engineer | Integrasi model Gemini dan 8 tool pemeriksaan struk, mutasi, serta stok dapur, pengamanan prompt, alur kerja agen berbatas langkah dengan penyesuaian rencana, dan aliran jejak proses agen secara langsung |
+| **Arham** | [@arhmath](https://github.com/arhmath) | UI/UX & Frontend | Desain dan pengembangan area kerja utama (Dashboard, Pesanan, Persetujuan, Stok & E-Wallet, dan Profil), visual 3D dapur serta grafik kuota, notifikasi, panduan tur pengguna, data demo, dan integrasi frontend ke API backend |
+| **Bayu** | [@Wissasono11](https://github.com/Wissasono11) | Frontend | Inisialisasi proyek dan sistem desain frontend, seluruh halaman Landing Page beserta ilustrasi dan animasinya, halaman Login dan Daftar (visual 3D interaktif), halaman Onboarding, Pratinjau, dan Laporan (4 tab + unduh PDF), panel jejak agen, identitas logo/favicon, SEO, serta perapihan struktur kode |
+
+---
+
+## Lisensi
+
+Proyek ini menggunakan lisensi MIT. Lihat berkas [LICENSE](./LICENSE).

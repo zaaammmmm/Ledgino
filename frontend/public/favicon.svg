@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Ledgino">
+  <title>Ledgino</title>
   <rect width="256" height="256" rx="56" fill="#0F172A"/>
   <g transform="translate(26 28) scale(0.79)" fill="#FFFFFF">
     <path d="M 55.17 127.29 L 103.25 175.38 A 35 35 0 0 0 152.75 175.38 L 205.07 123.05 A 15 15 0 0 1 226.29 144.26 L 173.96 196.59 A 65 65 0 0 1 82.04 196.59 L 33.95 148.51 A 15 15 0 0 1 55.17 127.29 Z"/>
