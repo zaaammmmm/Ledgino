@@ -181,6 +181,7 @@ pub struct KitchenTicketDto {
 #[derive(Serialize)]
 pub struct WorkspaceStateResponse {
     pub is_demo: bool,
+    pub auto_run_enabled: bool,
     pub active_scenario: Option<String>,
     pub latest_run: Option<AgentRunSummaryDto>,
     pub chats: Vec<IncomingChatSummaryDto>,
@@ -189,6 +190,16 @@ pub struct WorkspaceStateResponse {
     pub pending_approvals: Vec<PendingApprovalDto>,
     pub kitchen_tickets: Vec<KitchenTicketDto>,
     pub audit_logs: Vec<ExecutedOrderAuditDto>,
+}
+
+#[derive(Deserialize)]
+pub struct UpdateAutoRunRequest {
+    pub enabled: bool,
+}
+
+#[derive(Serialize)]
+pub struct AutoRunResponse {
+    pub auto_run_enabled: bool,
 }
 
 #[derive(Serialize)]
@@ -374,8 +385,20 @@ pub async fn get_state(
         None
     };
 
+    let auto_run_enabled: bool = sqlx::query_scalar(
+        "SELECT auto_run_enabled FROM owner_accounts WHERE LOWER(email) = $1",
+    )
+    .persistent(false)
+    .bind(&owner_email)
+    .fetch_optional(&state.db)
+    .await
+    .ok()
+    .flatten()
+    .unwrap_or(false);
+
     Ok(Json(WorkspaceStateResponse {
         is_demo,
+        auto_run_enabled,
         active_scenario,
         latest_run,
         chats,
@@ -384,6 +407,43 @@ pub async fn get_state(
         pending_approvals,
         kitchen_tickets,
         audit_logs,
+    }))
+}
+
+/// PUT /api/workspace/auto-run
+pub async fn update_auto_run(
+    session: AuthSession,
+    State(state): State<AppState>,
+    Json(req): Json<UpdateAutoRunRequest>,
+) -> Result<Json<AutoRunResponse>, AppError> {
+    let owner_email = session.owner_email();
+    let display = if session.is_demo(&state.config) {
+        "Dapur Kebuli Ibu Sari"
+    } else {
+        owner_email.as_str()
+    };
+
+    let enabled: bool = sqlx::query_scalar(
+        "INSERT INTO owner_accounts (email, full_name, password_hash, auto_run_enabled, updated_at)
+         VALUES ($1, $2, 'demo-env-managed', $3, NOW())
+         ON CONFLICT (email) DO UPDATE SET
+            auto_run_enabled = EXCLUDED.auto_run_enabled,
+            updated_at = NOW()
+         RETURNING auto_run_enabled",
+    )
+    .persistent(false)
+    .bind(&owner_email)
+    .bind(display)
+    .bind(req.enabled)
+    .fetch_one(&state.db)
+    .await
+    .map_err(|err| {
+        tracing::error!(error = %err, "failed to update auto_run_enabled");
+        AppError::internal("gagal menyimpan pengaturan mode otomatis")
+    })?;
+
+    Ok(Json(AutoRunResponse {
+        auto_run_enabled: enabled,
     }))
 }
 

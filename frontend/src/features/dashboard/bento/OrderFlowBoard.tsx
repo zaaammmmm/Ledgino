@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import gsap from 'gsap'
 import { Radio } from 'lucide-react'
 import type {
@@ -17,15 +17,15 @@ interface OrderFlowBoardProps {
   goalPrompt: string
   onGoalPromptChange: (value: string) => void
   isStarting: boolean
+  autoRunEnabled: boolean
+  isUpdatingAutoRun: boolean
+  onToggleAutoRun: (enabled: boolean) => void
   onRunPrompt: (prompt?: string) => void
   onReloadWorkspace: () => void
 }
 
 const DEFAULT_CHECK_PROMPT =
   'Periksa semua pesanan masuk, cocokkan foto bukti transfer ke mutasi e-wallet, dan tahan struk yang selisih atau tidak cocok.'
-const AGENT_STATE_KEY = 'ledgino_agent_returning_v1'
-
-type AgentUserState = 'FIRST_LOGIN' | 'REALTIME'
 
 export function OrderFlowBoard({
   run,
@@ -34,6 +34,9 @@ export function OrderFlowBoard({
   goalPrompt,
   onGoalPromptChange,
   isStarting,
+  autoRunEnabled,
+  isUpdatingAutoRun,
+  onToggleAutoRun,
   onRunPrompt,
   onReloadWorkspace,
 }: OrderFlowBoardProps) {
@@ -46,26 +49,6 @@ export function OrderFlowBoard({
 
   const sectionRef = useRef<HTMLDivElement>(null)
   const isBusy = isStarting || run?.run_status === 'RUNNING'
-
-  const [agentState, setAgentState] = useState<AgentUserState>(() => {
-    try {
-      const saved = localStorage.getItem(AGENT_STATE_KEY)
-      if (saved === 'REALTIME') return 'REALTIME'
-      if (saved === 'FIRST_LOGIN') return 'FIRST_LOGIN'
-    } catch {
-      // Ignore storage access errors
-    }
-    return run !== null && chats.length > 0 ? 'REALTIME' : 'FIRST_LOGIN'
-  })
-
-  function switchAgentState(next: AgentUserState) {
-    setAgentState(next)
-    try {
-      localStorage.setItem(AGENT_STATE_KEY, next)
-    } catch {
-      // Ignore storage access errors
-    }
-  }
 
   const latestEvent = events.at(-1) ?? null
   const activeStep = useMemo(() => {
@@ -138,7 +121,6 @@ export function OrderFlowBoard({
   function handleSubmitCheck() {
     if (isBusy) return
     onRunPrompt(goalPrompt.trim() || DEFAULT_CHECK_PROMPT)
-    switchAgentState('REALTIME')
   }
 
   return (
@@ -151,40 +133,42 @@ export function OrderFlowBoard({
         <div className="flex items-center gap-2 text-xs font-semibold text-ink-muted">
           <Radio
             className={`size-3.5 shrink-0 ${
-              agentState === 'REALTIME' ? 'text-safe' : 'text-accent'
+              autoRunEnabled ? 'text-safe' : 'text-accent'
             }`}
             aria-hidden="true"
           />
           <span>
-            {agentState === 'REALTIME'
-              ? 'Mode Real-Time · Langsung putuskan pesanan masuk'
-              : 'Mode Baru Login · Mulai periksa data pertama Anda'}
+            {autoRunEnabled
+              ? 'Mode Real-Time · Pesanan masuk otomatis diproses agen'
+              : 'Mode Manual · Agen berjalan hanya saat Anda menekan periksa'}
           </span>
         </div>
 
         <div
           role="group"
-          aria-label="Pilih state tampilan agen"
+          aria-label="Pilih mode pemeriksaan agen"
           className="inline-flex rounded-full border border-hairline bg-surface p-1"
         >
           <button
             type="button"
-            aria-pressed={agentState === 'FIRST_LOGIN'}
-            onClick={() => switchAgentState('FIRST_LOGIN')}
-            className={`t-press min-h-8 rounded-full px-3 text-[11px] font-semibold ${
-              agentState === 'FIRST_LOGIN'
+            disabled={isUpdatingAutoRun}
+            aria-pressed={!autoRunEnabled}
+            onClick={() => onToggleAutoRun(false)}
+            className={`t-press min-h-8 rounded-full px-3 text-[11px] font-semibold disabled:opacity-60 ${
+              !autoRunEnabled
                 ? 'bg-ink text-white'
                 : 'text-ink-muted hover:text-ink'
             }`}
           >
-            Baru Login
+            Manual
           </button>
           <button
             type="button"
-            aria-pressed={agentState === 'REALTIME'}
-            onClick={() => switchAgentState('REALTIME')}
-            className={`t-press min-h-8 rounded-full px-3 text-[11px] font-semibold ${
-              agentState === 'REALTIME'
+            disabled={isUpdatingAutoRun}
+            aria-pressed={autoRunEnabled}
+            onClick={() => onToggleAutoRun(true)}
+            className={`t-press min-h-8 rounded-full px-3 text-[11px] font-semibold disabled:opacity-60 ${
+              autoRunEnabled
                 ? 'bg-safe text-white'
                 : 'text-ink-muted hover:text-ink'
             }`}
@@ -194,7 +178,7 @@ export function OrderFlowBoard({
         </div>
       </div>
 
-      {agentState === 'FIRST_LOGIN' ? (
+      {!autoRunEnabled ? (
         <FirstLoginCheckConsole
           goalPrompt={goalPrompt}
           onGoalPromptChange={onGoalPromptChange}
@@ -209,6 +193,8 @@ export function OrderFlowBoard({
           unreadOrdersCount={unreadOrdersCount}
           totalChatsCount={chats.length}
           pendingCount={pendingCount}
+          isBusy={isBusy}
+          onRunCheck={handleSubmitCheck}
         />
       )}
     </section>

@@ -51,6 +51,7 @@ export interface PreviewShowcaseResponse {
 
 export interface WorkspaceStateResponse {
   is_demo?: boolean
+  auto_run_enabled?: boolean
   active_scenario: ScenarioTag | null
   latest_run: AgentRunSummary | null
   chats: IncomingChatSummary[]
@@ -59,6 +60,10 @@ export interface WorkspaceStateResponse {
   pending_approvals: PendingApproval[]
   kitchen_tickets: KitchenTicket[]
   audit_logs: ExecutedOrderAudit[]
+}
+
+export interface AutoRunResponse {
+  auto_run_enabled: boolean
 }
 
 export interface CreateStockRequest {

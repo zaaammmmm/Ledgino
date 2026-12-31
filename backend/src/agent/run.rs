@@ -47,6 +47,121 @@ pub struct StartAgentRunResponse {
     stream_url: String,
 }
 
+const AUTO_RUN_GOAL: &str =
+    "Periksa pesanan baru yang masuk, cocokkan bukti transfer dengan mutasi bank/e-wallet, dan ajukan alokasi atau penahanan untuk verifikasi.";
+
+/// Event-driven auto-trigger called after a new incoming message is inserted.
+/// Zero tokens are spent when `auto_run_enabled` is false, another run is RUNNING, or no UNPROCESSED chat exists.
+pub async fn trigger_if_auto_run_enabled(state: &AppState, owner_email: &str) {
+    if state.config.gemini_api_key.trim().is_empty() {
+        return;
+    }
+
+    let enabled: bool = sqlx::query_scalar(
+        "SELECT auto_run_enabled FROM owner_accounts WHERE LOWER(email) = $1",
+    )
+    .persistent(false)
+    .bind(owner_email)
+    .fetch_optional(&state.db)
+    .await
+    .ok()
+    .flatten()
+    .unwrap_or(false);
+
+    if !enabled {
+        return;
+    }
+
+    let run_id = match create_auto_run(&state.db, owner_email, AUTO_RUN_GOAL).await {
+        Ok(Some(id)) => id,
+        Ok(None) => return,
+        Err(err) => {
+            tracing::warn!(error = %err, %owner_email, "auto-run creation skipped due to db error");
+            return;
+        }
+    };
+
+    let gemini = GeminiClient::new(
+        state.http.clone(),
+        &state.config.gemini_api_key,
+        &state.config.gemini_model,
+    );
+    tokio::spawn(supervise(
+        state.db.clone(),
+        gemini,
+        owner_email.to_string(),
+        run_id,
+        AUTO_RUN_GOAL.to_string(),
+    ));
+}
+
+async fn create_auto_run(
+    db: &PgPool,
+    owner_email: &str,
+    goal: &str,
+) -> Result<Option<Uuid>, sqlx::Error> {
+    let mut tx = db.begin().await?;
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .persistent(false)
+        .bind(DEMO_RESET_LOCK_KEY)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query(&format!(
+        "UPDATE agent_runs SET run_status = 'FAILED', finished_at = NOW(), {}
+         WHERE owner_email = $3 AND run_status = 'RUNNING' AND started_at < NOW() - make_interval(mins => $2)",
+        trace::APPEND_EVENT_SQL
+    ))
+    .persistent(false)
+    .bind(trace::event("RUN_FAILED", 1, None, "Agen terhenti karena server dimulai ulang.", None))
+    .bind(STALE_RUN_MINUTES)
+    .bind(owner_email)
+    .execute(&mut *tx)
+    .await?;
+
+    let is_running: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM agent_runs WHERE owner_email = $1 AND run_status = 'RUNNING')",
+    )
+    .persistent(false)
+    .bind(owner_email)
+    .fetch_one(&mut *tx)
+    .await?;
+    if is_running {
+        return Ok(None);
+    }
+
+    let has_unprocessed: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM incoming_chats WHERE owner_email = $1 AND processing_status = 'UNPROCESSED')",
+    )
+    .persistent(false)
+    .bind(owner_email)
+    .fetch_one(&mut *tx)
+    .await?;
+    if !has_unprocessed {
+        return Ok(None);
+    }
+
+    sqlx::query(
+        "UPDATE incoming_chats SET processing_status = 'UNPROCESSED'
+         WHERE owner_email = $1 AND processing_status = 'PROCESSING'",
+    )
+    .persistent(false)
+    .bind(owner_email)
+    .execute(&mut *tx)
+    .await?;
+
+    let run_id = sqlx::query_scalar(
+        "INSERT INTO agent_runs (owner_email, goal_prompt, scenario_tag, client_ip_hash)
+         VALUES ($1, $2, NULL, 'auto-webhook') RETURNING id",
+    )
+    .persistent(false)
+    .bind(owner_email)
+    .bind(goal)
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Some(run_id))
+}
+
 /// Starts a run in the background. 409 while another run is active, 429 over the IP limit.
 pub async fn start(
     session: AuthSession,

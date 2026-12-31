@@ -5,6 +5,7 @@ mod gemini;
 mod prompt;
 mod read_tools;
 mod run;
+pub use run::trigger_if_auto_run_enabled;
 #[cfg(test)]
 mod test_support;
 mod tools;

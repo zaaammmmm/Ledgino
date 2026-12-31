@@ -11,6 +11,7 @@ import {
 import { ApiError, apiFetch } from '../lib/http'
 import { getMockWorkspace } from '../data/workspaceMock'
 import type {
+  AutoRunResponse,
   DemoResetResponse,
   KitchenStock,
   ScenarioTag,
@@ -49,6 +50,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   )
   const [isLoading, setIsLoading] = useState(true)
   const [isMockMode, setIsMockMode] = useState(false)
+  const [autoRunEnabled, setAutoRunEnabledState] = useState(false)
+  const [isUpdatingAutoRun, setIsUpdatingAutoRun] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [actionMessage, setActionMessage] = useState<{
     type: 'success' | 'error' | 'rate_limit'
@@ -123,6 +126,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         if (typeof data.is_demo === 'boolean') {
           setSessionAccountMode(data.is_demo)
         }
+        if (typeof data.auto_run_enabled === 'boolean') {
+          setAutoRunEnabledState(data.auto_run_enabled)
+        }
         setWorkspace(data)
         setIsMockMode(false)
         setErrorMessage(null)
@@ -163,6 +169,65 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       cancelled = true
     }
   }, [reloadTick])
+
+  // Silent polling only when Real-Time mode is ON and tab is visible (0 requests in Manual mode)
+  useEffect(() => {
+    if (!autoRunEnabled || isMockMode || isLoading) return
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        silentRefreshWorkspace()
+      }
+    }, 8000)
+    return () => window.clearInterval(timer)
+  }, [autoRunEnabled, isMockMode, isLoading, silentRefreshWorkspace])
+
+  const setAutoRunEnabled = useCallback(
+    async (enabled: boolean) => {
+      if (isUpdatingAutoRun) return
+      const previous = autoRunEnabled
+      setAutoRunEnabledState(enabled)
+
+      if (isMockMode) {
+        setActionMessage({
+          type: 'success',
+          text: enabled
+            ? 'Mode Real-Time aktif (simulasi lokal).'
+            : 'Mode Manual aktif. Agen hanya berjalan saat Anda menekan tombol periksa.',
+        })
+        return
+      }
+
+      setIsUpdatingAutoRun(true)
+      try {
+        const res = await apiFetch<AutoRunResponse>('/api/workspace/auto-run', {
+          method: 'PUT',
+          body: JSON.stringify({ enabled }),
+        })
+        setAutoRunEnabledState(res.auto_run_enabled)
+        setWorkspace((prev) =>
+          prev ? { ...prev, auto_run_enabled: res.auto_run_enabled } : prev,
+        )
+        setActionMessage({
+          type: 'success',
+          text: res.auto_run_enabled
+            ? 'Mode Real-Time aktif. Pesanan baru akan diproses otomatis saat masuk.'
+            : 'Mode Manual aktif. Pesanan baru tidak memicu agen otomatis sampai Anda memeriksanya.',
+        })
+      } catch (err: unknown) {
+        setAutoRunEnabledState(previous)
+        setActionMessage({
+          type: 'error',
+          text:
+            err instanceof Error
+              ? `Gagal mengubah mode Real-Time: ${err.message}`
+              : 'Gagal menyimpan pengaturan mode Real-Time.',
+        })
+      } finally {
+        setIsUpdatingAutoRun(false)
+      }
+    },
+    [autoRunEnabled, isMockMode, isUpdatingAutoRun],
+  )
 
   const runAgent = useCallback(
     async (customPrompt?: string) => {
@@ -340,6 +405,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       isLoading,
       isMockMode,
       isDemoAccount,
+      autoRunEnabled,
+      isUpdatingAutoRun,
       errorMessage,
       actionMessage,
       selectedScenario,
@@ -352,7 +419,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       saveJudgeCode,
       clearActionMessage,
       enableMockMode,
+      setAutoRunEnabled,
       refreshWorkspace,
+      silentRefreshWorkspace,
       runAgent,
       resetScenario,
       addStock,
@@ -362,6 +431,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       isLoading,
       isMockMode,
       isDemoAccount,
+      autoRunEnabled,
+      isUpdatingAutoRun,
       errorMessage,
       actionMessage,
       selectedScenario,
@@ -373,7 +444,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       saveJudgeCode,
       clearActionMessage,
       enableMockMode,
+      setAutoRunEnabled,
       refreshWorkspace,
+      silentRefreshWorkspace,
       runAgent,
       resetScenario,
       addStock,

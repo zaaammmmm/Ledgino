@@ -11,7 +11,7 @@ use image::imageops::FilterType;
 use image::ImageFormat;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
 use crate::auth::AuthSession;
@@ -373,14 +373,21 @@ pub async fn incoming(
     .await;
 
     match insert_res {
-        Ok((chat_id, processing_status)) => Ok((
-            StatusCode::CREATED,
-            Json(IncomingWebhookResponse {
-                chat_id,
-                processing_status,
-                receipt_sha256,
-            }),
-        )),
+        Ok((chat_id, processing_status)) => {
+            let state_bg = state.clone();
+            let owner_bg = owner_email.clone();
+            tokio::spawn(async move {
+                crate::agent::trigger_if_auto_run_enabled(&state_bg, &owner_bg).await;
+            });
+            Ok((
+                StatusCode::CREATED,
+                Json(IncomingWebhookResponse {
+                    chat_id,
+                    processing_status,
+                    receipt_sha256,
+                }),
+            ))
+        }
         Err(sqlx::Error::Database(db_err)) if db_err.code().as_deref() == Some("23505") => {
             Err(AppError::conflict(
                 "Pesan dengan external_message_id tersebut sudah terdaftar.",
@@ -435,6 +442,7 @@ pub async fn meta_receive(
         .map_err(|_| AppError::validation("Payload JSON webhook Meta tidak valid."))?;
 
     let mut received = 0usize;
+    let mut triggered_owners = HashSet::new();
 
     for entry in payload.entry {
         for change in entry.changes {
@@ -560,9 +568,17 @@ pub async fn meta_receive(
 
                 if rows.rows_affected() > 0 {
                     received += 1;
+                    triggered_owners.insert(owner_email.clone());
                 }
             }
         }
+    }
+
+    for owner in triggered_owners {
+        let state_bg = state.clone();
+        tokio::spawn(async move {
+            crate::agent::trigger_if_auto_run_enabled(&state_bg, &owner).await;
+        });
     }
 
     Ok(Json(MetaReceiveResponse { received }))

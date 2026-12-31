@@ -14,6 +14,8 @@ export function DashboardPage() {
     isLoading,
     isMockMode,
     isDemoAccount,
+    autoRunEnabled,
+    isUpdatingAutoRun,
     errorMessage,
     actionMessage,
     selectedScenario,
@@ -25,7 +27,9 @@ export function DashboardPage() {
     judgeCode,
     saveJudgeCode,
     enableMockMode,
+    setAutoRunEnabled,
     refreshWorkspace,
+    silentRefreshWorkspace,
     runAgent,
     resetScenario,
   } = useWorkspace()
@@ -113,8 +117,11 @@ export function DashboardPage() {
             goalPrompt={goalPrompt}
             onGoalPromptChange={setGoalPrompt}
             isStarting={isRunningAgent}
+            autoRunEnabled={autoRunEnabled}
+            isUpdatingAutoRun={isUpdatingAutoRun}
+            onToggleAutoRun={(enabled) => void setAutoRunEnabled(enabled)}
             onRunPrompt={(prompt) => void runAgent(prompt)}
-            onReloadWorkspace={refreshWorkspace}
+            onReloadWorkspace={silentRefreshWorkspace}
           />
 
           {isDemoAccount && (

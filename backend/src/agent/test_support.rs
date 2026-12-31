@@ -37,6 +37,10 @@ pub async fn test_state() -> (MutexGuard<'static, ()>, AppState) {
             .execute(&db)
             .await
             .unwrap();
+        sqlx::raw_sql(include_str!("../../migrations/0004_auto_run_toggle.sql"))
+            .execute(&db)
+            .await
+            .unwrap();
     }
     std::env::set_var("DATABASE_URL", &url);
     let _ = dotenvy::from_filename("../.env");

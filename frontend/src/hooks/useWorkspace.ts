@@ -19,6 +19,8 @@ export interface WorkspaceContextValue {
   isLoading: boolean
   isMockMode: boolean
   isDemoAccount: boolean
+  autoRunEnabled: boolean
+  isUpdatingAutoRun: boolean
   errorMessage: string | null
   actionMessage: {
     type: 'success' | 'error' | 'rate_limit'
@@ -34,7 +36,9 @@ export interface WorkspaceContextValue {
   saveJudgeCode: (code: string) => void
   clearActionMessage: () => void
   enableMockMode: (scenario?: ScenarioTag) => void
+  setAutoRunEnabled: (enabled: boolean) => Promise<void>
   refreshWorkspace: () => void
+  silentRefreshWorkspace: () => void
   runAgent: (customPrompt?: string) => Promise<void>
   resetScenario: (scenario: ScenarioTag) => Promise<void>
   addStock: (stock: KitchenStock) => Promise<KitchenStock>

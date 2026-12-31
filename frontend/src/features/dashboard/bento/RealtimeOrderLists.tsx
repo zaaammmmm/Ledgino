@@ -9,6 +9,8 @@ interface RealtimeOrderListsProps {
   unreadOrdersCount: number
   totalChatsCount: number
   pendingCount: number
+  isBusy: boolean
+  onRunCheck: () => void
 }
 
 export function RealtimeOrderLists({
@@ -17,6 +19,8 @@ export function RealtimeOrderLists({
   unreadOrdersCount,
   totalChatsCount,
   pendingCount,
+  isBusy,
+  onRunCheck,
 }: RealtimeOrderListsProps) {
   return (
     <div
@@ -165,9 +169,19 @@ export function RealtimeOrderLists({
               Sudah Cocok &amp; Siap Masak ({verifiedOrders.length})
             </h2>
             {unreadOrdersCount > 0 && (
-              <p className="text-xs font-medium text-accent">
-                +{unreadOrdersCount} pesan baru belum diperiksa
-              </p>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <p className="text-xs font-medium text-accent">
+                  +{unreadOrdersCount} pesan baru belum diperiksa
+                </p>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={onRunCheck}
+                  className="t-press inline-flex min-h-8 items-center rounded-full bg-accent px-3 py-1 text-[11px] font-semibold text-white hover:bg-accent-hover disabled:opacity-60"
+                >
+                  {isBusy ? 'Memeriksa...' : 'Periksa Sekarang'}
+                </button>
+              </div>
             )}
           </div>
           <Link

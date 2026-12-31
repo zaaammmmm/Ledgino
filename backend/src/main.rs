@@ -14,7 +14,7 @@ mod workspace;
 
 use axum::extract::State;
 use axum::http::{HeaderValue, Method, StatusCode};
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use serde::Serialize;
 use sqlx::PgPool;
@@ -103,6 +103,7 @@ fn build_router(state: AppState) -> Router {
         )
         .route("/api/preview/showcase", get(workspace::preview_showcase))
         .route("/api/workspace/state", get(workspace::get_state))
+        .route("/api/workspace/auto-run", put(workspace::update_auto_run))
         .route("/api/stocks", post(workspace::create_stock))
         .route("/api/chats/{id}/receipt", get(workspace::get_chat_receipt))
         .route("/api/demo/reset", post(demo::reset))
