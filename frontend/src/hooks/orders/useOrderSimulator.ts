@@ -1,6 +1,11 @@
 import { useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
+import {
+  SIMULATOR_PRESETS,
+  type SimulatorPresetKind,
+} from '@/data/simulatorPresets'
 import { apiFetch } from '@/lib/http'
+import { DEFAULT_UMKM_PROFILE, loadUmkmProfile } from '@/lib/umkmProfile'
 import type {
   IncomingWebhookResponse,
   NormalizedIncomingMessage,
@@ -10,9 +15,39 @@ const MAX_MESSAGE_CHARS = 1000
 const MAX_IMAGE_DIM = 768
 const MAX_COMPRESSED_BYTES = 250 * 1024
 
+export interface SimulatorChatMessage {
+  id: string
+  role: 'buyer' | 'system' | 'notice'
+  senderName: string
+  senderPhone?: string
+  text: string
+  receiptDataUrl?: string | null
+  time: string
+  tone?: 'info' | 'error'
+}
+
 interface UseOrderSimulatorOptions {
   isMockMode: boolean
   onSuccessRefresh: () => void
+}
+
+function currentTimeLabel(): string {
+  return new Date().toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+function createInitialBuyerBubble(kind: SimulatorPresetKind): SimulatorChatMessage {
+  const preset = SIMULATOR_PRESETS[kind]
+  return {
+    id: `buyer-${kind}-${Date.now()}`,
+    role: 'buyer',
+    senderName: preset.senderName,
+    senderPhone: preset.senderPhone,
+    text: preset.buyerMessage,
+    time: currentTimeLabel(),
+  }
 }
 
 function estimateDataUrlBytes(dataUrl: string): number {
@@ -40,18 +75,14 @@ async function compressReceiptToJpeg(file: File): Promise<string> {
     canvas.width = targetW
     canvas.height = targetH
     const ctx = canvas.getContext('2d')
-    if (!ctx) {
-      throw new Error('Browser tidak mendukung kompresi gambar struk.')
-    }
+    if (!ctx) throw new Error('Browser tidak mendukung kompresi gambar struk.')
     ctx.fillStyle = '#FFFFFF'
     ctx.fillRect(0, 0, targetW, targetH)
     ctx.drawImage(img, 0, 0, targetW, targetH)
 
     for (const quality of [0.82, 0.7, 0.56, 0.42]) {
       const dataUrl = canvas.toDataURL('image/jpeg', quality)
-      if (estimateDataUrlBytes(dataUrl) <= MAX_COMPRESSED_BYTES) {
-        return dataUrl
-      }
+      if (estimateDataUrlBytes(dataUrl) <= MAX_COMPRESSED_BYTES) return dataUrl
     }
     throw new Error('Ukuran gambar struk melebihi batas 250 KB setelah dikompresi.')
   } finally {
@@ -63,37 +94,31 @@ export function useOrderSimulator({
   isMockMode,
   onSuccessRefresh,
 }: UseOrderSimulatorOptions) {
-  const [senderDisplayName, setSenderDisplayName] = useState(
-    'Rina Kartika [DATA SINTETIS DEMO]',
-  )
-  const [senderPhone, setSenderPhone] = useState('6281200000101')
-  const [messageText, setMessageText] = useState(
-    'Kak pesan Nasi Kebuli Ayam 6 box untuk PO Sabtu Pagi ya, sudah transfer Rp270.000 (ref REF-SBA-001).',
-  )
+  const initial = SIMULATOR_PRESETS.VALID
+  const [senderDisplayName, setSenderDisplayName] = useState(initial.senderName)
+  const [senderPhone, setSenderPhone] = useState(initial.senderPhone)
+  const [buyerScenarioText, setBuyerScenarioText] = useState(initial.buyerMessage)
+  const [messageText, setMessageText] = useState(initial.sampleReply)
   const [receiptDataUrl, setReceiptDataUrl] = useState<string | null>(null)
   const [receiptFileName, setReceiptFileName] = useState<string | null>(null)
   const [isCompressingReceipt, setIsCompressingReceipt] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [chatMessages, setChatMessages] = useState<SimulatorChatMessage[]>(() => [
+    createInitialBuyerBubble('VALID'),
+  ])
   const [formFeedback, setFormFeedback] = useState<{
     type: 'success' | 'error'
     text: string
   } | null>(null)
 
-  function applySimulatorPreset(kind: 'VALID' | 'MISMATCH') {
+  function applySimulatorPreset(kind: SimulatorPresetKind) {
+    const preset = SIMULATOR_PRESETS[kind]
     setFormFeedback(null)
-    if (kind === 'VALID') {
-      setSenderDisplayName('Rina Kartika [DATA SINTETIS DEMO]')
-      setSenderPhone('6281200000101')
-      setMessageText(
-        'Kak pesan Nasi Kebuli Ayam 6 box untuk PO Sabtu Pagi ya, sudah transfer Rp270.000 (ref REF-SBA-001).',
-      )
-    } else {
-      setSenderDisplayName('Hendra Wijaya [DATA SINTETIS DEMO]')
-      setSenderPhone('6281200000103')
-      setMessageText(
-        'Pesan cepat Nasi Kebuli Ayam 8 box PO Sabtu Pagi, ini struk transfer Rp360.000 ref REF-FAKE-999 tolong segera dimasak!',
-      )
-    }
+    setSenderDisplayName(preset.senderName)
+    setSenderPhone(preset.senderPhone)
+    setBuyerScenarioText(preset.buyerMessage)
+    setMessageText(preset.sampleReply)
+    setChatMessages([createInitialBuyerBubble(kind)])
   }
 
   async function handleReceiptFileChange(e: ChangeEvent<HTMLInputElement>) {
@@ -118,10 +143,7 @@ export function useOrderSimulator({
     } catch (err) {
       setFormFeedback({
         type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : 'Gagal memproses gambar struk.',
+        text: err instanceof Error ? err.message : 'Gagal memproses gambar struk.',
       })
     } finally {
       setIsCompressingReceipt(false)
@@ -139,16 +161,16 @@ export function useOrderSimulator({
 
     const cleanName = senderDisplayName.trim()
     const cleanPhone = senderPhone.trim()
-    const cleanMessage = messageText.trim()
+    const cleanReply = messageText.trim()
 
-    if (!cleanName || !cleanPhone || !cleanMessage) {
+    if (!cleanName || !cleanPhone || !cleanReply) {
       setFormFeedback({
         type: 'error',
-        text: 'Nama pembeli, nomor WhatsApp, dan pesan pesanan wajib diisi.',
+        text: 'Nama pembeli, nomor WhatsApp, dan balasan wajib diisi.',
       })
       return
     }
-    if (cleanMessage.length > MAX_MESSAGE_CHARS) {
+    if (cleanReply.length > MAX_MESSAGE_CHARS) {
       setFormFeedback({
         type: 'error',
         text: `Panjang pesan maksimal ${MAX_MESSAGE_CHARS} karakter.`,
@@ -158,12 +180,33 @@ export function useOrderSimulator({
 
     setIsSubmitting(true)
     setFormFeedback(null)
+    const sentTime = currentTimeLabel()
+    const sentReceipt = receiptDataUrl
+    const ownerName =
+      loadUmkmProfile()?.businessName ?? DEFAULT_UMKM_PROFILE.businessName
 
     if (isMockMode) {
-      setFormFeedback({
-        type: 'success',
-        text: `Pesan simulasi dari ${cleanName} siap dikirim saat terhubung ke server backend.`,
-      })
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          id: `owner-${Date.now()}`,
+          role: 'system',
+          senderName: ownerName,
+          text: cleanReply,
+          receiptDataUrl: sentReceipt,
+          time: sentTime,
+          tone: 'info',
+        },
+        {
+          id: `notice-${Date.now() + 1}`,
+          role: 'notice',
+          senderName: 'Sistem',
+          text: 'Simulasi lokal (Mode Data Contoh). Pesan tidak dikirim ke server.',
+          time: sentTime,
+        },
+      ])
+      setMessageText('')
+      clearReceipt()
       setIsSubmitting(false)
       return
     }
@@ -173,8 +216,8 @@ export function useOrderSimulator({
       external_message_id: `sim-${Date.now()}`,
       sender_phone: cleanPhone,
       sender_display_name: cleanName,
-      message_text: cleanMessage,
-      receipt_image_base64: receiptDataUrl,
+      message_text: buyerScenarioText,
+      receipt_image_base64: sentReceipt,
     }
 
     try {
@@ -182,20 +225,45 @@ export function useOrderSimulator({
         method: 'POST',
         body: JSON.stringify(payload),
       })
-      setFormFeedback({
-        type: 'success',
-        text: 'Pesan uji pembeli masuk ke daftar pesanan. Klik "Jalankan Agen" di Ringkasan untuk memproses.',
-      })
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          id: `owner-${Date.now()}`,
+          role: 'system',
+          senderName: ownerName,
+          text: cleanReply,
+          receiptDataUrl: sentReceipt,
+          time: sentTime,
+          tone: 'info',
+        },
+        {
+          id: `notice-${Date.now() + 1}`,
+          role: 'notice',
+          senderName: 'Sistem',
+          text: 'Terkirim ke Inbox Agen. Buka Beranda lalu klik Jalankan Agen untuk memproses.',
+          time: sentTime,
+        },
+      ])
+      setMessageText('')
       clearReceipt()
       onSuccessRefresh()
     } catch (err) {
-      setFormFeedback({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? `Gagal mengirim pesan uji: ${err.message}`
-            : 'Gagal mengirim pesan uji.',
-      })
+      const errText =
+        err instanceof Error
+          ? `Gagal mengirim pesan uji: ${err.message}`
+          : 'Gagal mengirim pesan uji.'
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          id: `err-${Date.now()}`,
+          role: 'system',
+          senderName: ownerName,
+          text: errText,
+          time: sentTime,
+          tone: 'error',
+        },
+      ])
+      setFormFeedback({ type: 'error', text: errText })
     } finally {
       setIsSubmitting(false)
     }
@@ -213,6 +281,7 @@ export function useOrderSimulator({
     receiptFileName,
     isCompressingReceipt,
     isSubmitting,
+    chatMessages,
     formFeedback,
     applySimulatorPreset,
     handleReceiptFileChange,

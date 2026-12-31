@@ -91,6 +91,15 @@
   box-shadow: none;
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @keyframes ledger-fade-in {
   from {
     opacity: 0.6;
