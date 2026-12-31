@@ -17,6 +17,12 @@ export function formatIdr(amount: number): string {
   }).format(amount)
 }
 
+export function formatGroupedDigits(raw: string): string {
+  const digits = raw.replace(/\D/g, '')
+  if (!digits) return ''
+  return new Intl.NumberFormat('id-ID').format(Number(digits))
+}
+
 export function formatShortTime(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ''

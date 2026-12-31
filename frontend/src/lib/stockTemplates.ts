@@ -50,6 +50,56 @@ export function resolveStockCategoryValue(
   return choice.trim()
 }
 
+export interface InitialStockDraft {
+  categoryChoice: string
+  customCategory: string
+  menuName: string
+  daySlot: string
+  sessionSlot: string
+  quotaTotal: string
+  unitPrice: string
+}
+
+export function createDefaultStockDraft(
+  category: UmkmCategory,
+): InitialStockDraft {
+  return {
+    categoryChoice:
+      getStockCategoryTemplates(category)[0] ?? OTHER_STOCK_CATEGORY,
+    customCategory: '',
+    menuName: '',
+    daySlot: 'SABTU',
+    sessionSlot: 'PAGI',
+    quotaTotal: '15',
+    unitPrice: '45000',
+  }
+}
+
+export function draftFromKitchenStock(
+  stock: KitchenStock,
+  businessCategory: UmkmCategory,
+): InitialStockDraft {
+  const templates = getStockCategoryTemplates(businessCategory)
+  const isTemplate = templates.includes(stock.category)
+  const [rawDay = 'SABTU', rawSession = 'PAGI'] = stock.po_slot.split('_')
+  const validDay = STOCK_DAY_OPTIONS.some((o) => o.value === rawDay)
+    ? rawDay
+    : 'SABTU'
+  const validSession = STOCK_SESSION_OPTIONS.some((o) => o.value === rawSession)
+    ? rawSession
+    : 'PAGI'
+
+  return {
+    categoryChoice: isTemplate ? stock.category : OTHER_STOCK_CATEGORY,
+    customCategory: isTemplate ? '' : stock.category,
+    menuName: stock.menu_name,
+    daySlot: validDay,
+    sessionSlot: validSession,
+    quotaTotal: String(stock.quota_total),
+    unitPrice: String(stock.unit_price_idr),
+  }
+}
+
 export interface CreateStockInput {
   menuName: string
   category: string

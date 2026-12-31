@@ -6,27 +6,21 @@ import {
   type EwalletProvider,
   type UmkmCategory,
 } from '@/lib/umkmProfile'
-import type { KitchenStock } from '@/types/api'
 import {
   OnboardingInitialStockStep,
-  type InitialStockDraft,
+  type OnboardingInitialStockStepProps,
 } from './OnboardingInitialStockStep'
 
 interface UmkmSetupStepFieldsProps {
   step: number
   businessName: string
   category: UmkmCategory
-  stockDraft: InitialStockDraft
-  addedStocks: KitchenStock[]
+  stockProps: Omit<OnboardingInitialStockStepProps, 'businessCategory'>
   whatsappNumber: string
   ewalletProvider: EwalletProvider
   ewalletNumber: string
   onBusinessNameChange: (value: string) => void
   onCategoryChange: (value: UmkmCategory) => void
-  onStockDraftChange: (patch: Partial<InitialStockDraft>) => void
-  onAddStockItem: () => void
-  onRemoveStockItem: (id: string) => void
-  onSkipStockStep: () => void
   onWhatsappNumberChange: (value: string) => void
   onEwalletProviderChange: (value: EwalletProvider) => void
   onEwalletNumberChange: (value: string) => void
@@ -40,17 +34,12 @@ export function UmkmSetupStepFields({
   step,
   businessName,
   category,
-  stockDraft,
-  addedStocks,
+  stockProps,
   whatsappNumber,
   ewalletProvider,
   ewalletNumber,
   onBusinessNameChange,
   onCategoryChange,
-  onStockDraftChange,
-  onAddStockItem,
-  onRemoveStockItem,
-  onSkipStockStep,
   onWhatsappNumberChange,
   onEwalletProviderChange,
   onEwalletNumberChange,
@@ -129,9 +118,7 @@ export function UmkmSetupStepFields({
                 aria-checked={isSelected}
                 onClick={() => onCategoryChange(cat)}
                 className={`flex min-h-14 w-full items-center justify-between gap-4 rounded-xl px-2 text-left transition-colors ${
-                  isSelected
-                    ? 'text-ink'
-                    : 'text-ink-muted hover:text-ink'
+                  isSelected ? 'text-ink' : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 <span className="flex items-baseline gap-3.5">
@@ -168,12 +155,7 @@ export function UmkmSetupStepFields({
     return (
       <OnboardingInitialStockStep
         businessCategory={category}
-        draft={stockDraft}
-        addedStocks={addedStocks}
-        onDraftChange={onStockDraftChange}
-        onAddStockItem={onAddStockItem}
-        onRemoveStockItem={onRemoveStockItem}
-        onSkipStep={onSkipStockStep}
+        {...stockProps}
       />
     )
   }
