@@ -5,6 +5,7 @@ import { KitchenClayDiorama3D } from '@/features/dashboard/bento/KitchenClayDior
 import { formatIdr } from '@/lib/formatters'
 
 interface DashboardHeroProps {
+  greetingName: string
   remainingQuota: number
   totalQuota: number
   fillRatio: number
@@ -16,6 +17,7 @@ interface DashboardHeroProps {
 }
 
 export function DashboardHero({
+  greetingName,
   remainingQuota,
   totalQuota,
   fillRatio,
@@ -46,7 +48,7 @@ export function DashboardHero({
         <div className="flex items-center justify-between gap-2">
           <div>
             <h1 className="font-sans text-xl font-bold leading-tight tracking-[-0.025em] text-ink">
-              Halo, Ibu Sari.
+              Halo, {greetingName}.
             </h1>
             <p className="text-xs font-medium text-ink-muted">
               Ringkasan dapur hari ini
@@ -183,7 +185,7 @@ export function DashboardHero({
         <div className="space-y-5 lg:col-span-6">
           <div className="space-y-2">
             <h1 className="font-sans text-[clamp(2rem,3.4vw,3rem)] font-bold leading-[1.06] tracking-[-0.03em] text-ink">
-              Halo, Ibu Sari.
+              Halo, {greetingName}.
             </h1>
             <p className="text-sm font-medium text-ink-muted">
               Tersisa{' '}

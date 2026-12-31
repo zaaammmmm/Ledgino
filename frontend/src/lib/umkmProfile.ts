@@ -76,6 +76,14 @@ export const DEFAULT_UMKM_PROFILE: UmkmSetupProfile = {
   ewalletNumber: '081234567890',
 }
 
+export const EMPTY_UMKM_PROFILE: UmkmSetupProfile = {
+  businessName: '',
+  category: 'F&B / Kuliner',
+  whatsappNumber: '',
+  ewalletProvider: 'GoPay',
+  ewalletNumber: '',
+}
+
 export function clearUmkmProfile(): void {
   try {
     localStorage.removeItem(PROFILE_STORAGE_KEY)
@@ -98,17 +106,17 @@ export function loadUmkmProfile(): UmkmSetupProfile | null {
     if (!raw) return null
     const parsed = JSON.parse(raw) as Partial<UmkmSetupProfile>
     return {
-      businessName: parsed.businessName?.trim() || DEFAULT_UMKM_PROFILE.businessName,
+      businessName: parsed.businessName?.trim() ?? '',
       category: UMKM_CATEGORIES.includes(parsed.category as UmkmCategory)
         ? (parsed.category as UmkmCategory)
         : DEFAULT_UMKM_PROFILE.category,
-      whatsappNumber: parsed.whatsappNumber ?? DEFAULT_UMKM_PROFILE.whatsappNumber,
+      whatsappNumber: parsed.whatsappNumber ?? '',
       ewalletProvider: EWALLET_PROVIDERS.includes(
         parsed.ewalletProvider as EwalletProvider,
       )
         ? (parsed.ewalletProvider as EwalletProvider)
         : DEFAULT_UMKM_PROFILE.ewalletProvider,
-      ewalletNumber: parsed.ewalletNumber ?? DEFAULT_UMKM_PROFILE.ewalletNumber,
+      ewalletNumber: parsed.ewalletNumber ?? '',
       avatarUrl: parsed.avatarUrl?.trim() || undefined,
     }
   } catch {
@@ -140,14 +148,11 @@ export function getBusinessInitials(name: string): string {
 
 export function toApiProfile(profile: UmkmSetupProfile): UpdateProfileRequest {
   return {
-    business_name:
-      profile.businessName.trim() || DEFAULT_UMKM_PROFILE.businessName,
+    business_name: profile.businessName.trim(),
     category: profile.category,
-    whatsapp_number:
-      profile.whatsappNumber.trim() || DEFAULT_UMKM_PROFILE.whatsappNumber,
+    whatsapp_number: profile.whatsappNumber.trim(),
     ewallet_provider: profile.ewalletProvider,
-    ewallet_number:
-      profile.ewalletNumber.trim() || DEFAULT_UMKM_PROFILE.ewalletNumber,
+    ewallet_number: profile.ewalletNumber.trim(),
   }
 }
 

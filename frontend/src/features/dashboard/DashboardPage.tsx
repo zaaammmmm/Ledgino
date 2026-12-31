@@ -4,6 +4,11 @@ import { QuotaRadialBoard } from '@/features/dashboard/bento/QuotaRadialBoard'
 import { DashboardSkeleton } from '@/components/ui/SectionSkeletons'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { computeCashflowSummary } from '@/lib/dashboard/quotaChartGeometry'
+import {
+  loadUmkmProfile,
+  UMKM_PROFILE_UPDATED_EVENT,
+  type UmkmSetupProfile,
+} from '@/lib/umkmProfile'
 import { DashboardHero } from './DashboardHero'
 import { DashboardStatusBanners } from './DashboardStatusBanners'
 import { JuryTechnicalDrawer } from './JuryTechnicalDrawer'
@@ -37,6 +42,24 @@ export function DashboardPage() {
   const [juryDrawerOpen, setJuryDrawerOpen] = useState(false)
   const [judgeCodeDraft, setJudgeCodeDraft] = useState(judgeCode)
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null)
+  const [businessName, setBusinessName] = useState<string>(
+    () => loadUmkmProfile()?.businessName?.trim() ?? '',
+  )
+
+  useEffect(() => {
+    const onUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<UmkmSetupProfile>).detail
+      setBusinessName(detail?.businessName?.trim() ?? loadUmkmProfile()?.businessName?.trim() ?? '')
+    }
+    window.addEventListener(UMKM_PROFILE_UPDATED_EVENT, onUpdated)
+    return () => {
+      window.removeEventListener(UMKM_PROFILE_UPDATED_EVENT, onUpdated)
+    }
+  }, [])
+
+  const greetingName = isDemoAccount
+    ? businessName || 'Ibu Sari'
+    : businessName || 'Pemilik Usaha'
 
   useEffect(() => {
     document.title = 'Beranda | Ledgino'
@@ -92,6 +115,7 @@ export function DashboardPage() {
           />
 
           <DashboardHero
+            greetingName={greetingName}
             remainingQuota={remainingQuota}
             totalQuota={totalQuota}
             fillRatio={fillRatio}

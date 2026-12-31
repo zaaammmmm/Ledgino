@@ -7,6 +7,7 @@ import { clearToken, isAuthenticated } from '@/lib/auth'
 import { ApiError, apiFetch } from '@/lib/http'
 import {
   DEFAULT_UMKM_PROFILE,
+  EMPTY_UMKM_PROFILE,
   fetchUmkmProfileFromApi,
   loadUmkmProfile,
   saveUmkmProfile,
@@ -20,10 +21,14 @@ import { ProfileIdentityCard } from './ProfileIdentityCard'
 
 export function ProfilePage() {
   const navigate = useNavigate()
-  const { workspace } = useWorkspace()
+  const { workspace, isDemoAccount } = useWorkspace()
+
+  const fallbackProfile = isDemoAccount
+    ? DEFAULT_UMKM_PROFILE
+    : EMPTY_UMKM_PROFILE
 
   const [savedProfile, setSavedProfile] = useState<UmkmSetupProfile>(
-    () => loadUmkmProfile() ?? DEFAULT_UMKM_PROFILE,
+    () => loadUmkmProfile() ?? fallbackProfile,
   )
   const [draft, setDraft] = useState<UmkmSetupProfile>(savedProfile)
   const [isEditing, setIsEditing] = useState(false)
@@ -84,9 +89,13 @@ export function ProfilePage() {
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setErrorNotice(null)
+    const cleanBusinessName = draft.businessName.trim()
+    if (!cleanBusinessName) {
+      setErrorNotice('Nama usaha wajib diisi.')
+      return
+    }
     const nextProfile: UmkmSetupProfile = {
-      businessName:
-        draft.businessName.trim() || DEFAULT_UMKM_PROFILE.businessName,
+      businessName: cleanBusinessName,
       category: draft.category,
       whatsappNumber: draft.whatsappNumber.trim(),
       ewalletProvider: draft.ewalletProvider,
@@ -124,7 +133,8 @@ export function ProfilePage() {
 
   const activeProfile = isEditing ? draft : savedProfile
   const activeDisplayName =
-    activeProfile.businessName.trim() || DEFAULT_UMKM_PROFILE.businessName
+    activeProfile.businessName.trim() ||
+    (isDemoAccount ? DEFAULT_UMKM_PROFILE.businessName : 'Usaha Anda')
 
   return (
     <div className="space-y-4 lg:space-y-6 text-left">
