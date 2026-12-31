@@ -176,12 +176,58 @@ Jangan simpan berkas `.env` asli atau `JUDGE_ACCESS_CODE` ke repositori publik. 
 
 ## Tim
 
-| Nama | GitHub | Peran | Tanggung Jawab |
-| :-- | :-- | :-- | :-- |
-| **Zamroni** | [@zaaammmmm](https://github.com/zaaammmmm) | Backend, Database & PM | Arsitektur backend Rust dan database Supabase, sistem akun serta registrasi pemilik, transaksi persetujuan pesanan, pengiriman balasan dan generator PDF bukti IASC, webhook simulator serta adapter WhatsApp, deployment server, dan dokumentasi |
-| **Agung** | [@NUGRAHA18](https://github.com/NUGRAHA18) | AI Agent Engineer | Integrasi model Gemini dan 8 tool pemeriksaan struk, mutasi, serta stok dapur, pengamanan prompt, alur kerja agen berbatas langkah dengan penyesuaian rencana, dan aliran jejak proses agen secara langsung |
-| **Arham** | [@arhmath](https://github.com/arhmath) | UI/UX & Frontend | Desain dan pengembangan area kerja utama (Dashboard, Pesanan, Persetujuan, Stok & E-Wallet, dan Profil), visual 3D dapur serta grafik kuota, notifikasi, panduan tur pengguna, data demo, dan integrasi frontend ke API backend |
-| **Bayu** | [@Wissasono11](https://github.com/Wissasono11) | Frontend | Inisialisasi proyek dan sistem desain frontend, seluruh halaman Landing Page beserta ilustrasi dan animasinya, halaman Login dan Daftar (visual 3D interaktif), halaman Onboarding, Pratinjau, dan Laporan (4 tab + unduh PDF), panel jejak agen, identitas logo/favicon, SEO, serta perapihan struktur kode |
+<table>
+  <thead>
+    <tr>
+      <th align="center" width="72">Profil</th>
+      <th align="left">Nama</th>
+      <th align="left">Peran</th>
+      <th align="left">Tanggung Jawab</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center" width="72">
+        <a href="https://github.com/zaaammmmm">
+          <img src="https://avatars.githubusercontent.com/zaaammmmm?s=120" width="48" alt="Zamroni" />
+        </a>
+      </td>
+      <td><strong>Zamroni</strong><br /><a href="https://github.com/zaaammmmm">@zaaammmmm</a></td>
+      <td>Backend, Database &amp; PM</td>
+      <td>Arsitektur backend Rust dan database Supabase, sistem akun serta registrasi pemilik, transaksi persetujuan pesanan, pengiriman balasan dan generator PDF bukti IASC, webhook simulator serta adapter WhatsApp, deployment server, dan dokumentasi</td>
+    </tr>
+    <tr>
+      <td align="center" width="72">
+        <a href="https://github.com/NUGRAHA18">
+          <img src="https://avatars.githubusercontent.com/NUGRAHA18?s=120" width="48" alt="Agung" />
+        </a>
+      </td>
+      <td><strong>Agung</strong><br /><a href="https://github.com/NUGRAHA18">@NUGRAHA18</a></td>
+      <td>AI Agent Engineer</td>
+      <td>Integrasi model Gemini dan 8 tool pemeriksaan struk, mutasi, serta stok dapur, pengamanan prompt, alur kerja agen berbatas langkah dengan penyesuaian rencana, dan aliran jejak proses agen secara langsung</td>
+    </tr>
+    <tr>
+      <td align="center" width="72">
+        <a href="https://github.com/arhmath">
+          <img src="https://avatars.githubusercontent.com/arhmath?s=120" width="48" alt="Arham" />
+        </a>
+      </td>
+      <td><strong>Arham</strong><br /><a href="https://github.com/arhmath">@arhmath</a></td>
+      <td>UI/UX &amp; Frontend</td>
+      <td>Desain dan pengembangan area kerja utama (Dashboard, Pesanan, Persetujuan, Stok &amp; E-Wallet, dan Profil), visual 3D dapur serta grafik kuota, notifikasi, panduan tur pengguna, data demo, dan integrasi frontend ke API backend</td>
+    </tr>
+    <tr>
+      <td align="center" width="72">
+        <a href="https://github.com/Wissasono11">
+          <img src="https://avatars.githubusercontent.com/Wissasono11?s=120" width="48" alt="Bayu" />
+        </a>
+      </td>
+      <td><strong>Bayu</strong><br /><a href="https://github.com/Wissasono11">@Wissasono11</a></td>
+      <td>Frontend</td>
+      <td>Inisialisasi proyek dan sistem desain frontend, seluruh halaman Landing Page beserta ilustrasi dan animasinya, halaman Login dan Daftar (visual 3D interaktif), halaman Onboarding, Pratinjau, dan Laporan (4 tab + unduh PDF), panel jejak agen, identitas logo/favicon, SEO, serta perapihan struktur kode</td>
+    </tr>
+  </tbody>
+</table>
 
 ---
 
