@@ -72,7 +72,7 @@ export function PreviewAuditPanels({
             }`}
           >
             <span className="block text-[11px] font-semibold text-ink-muted">
-              Klaim Foto Struk Â· {fraud.claimed_reference_code}
+              Klaim Foto Struk · {fraud.claimed_reference_code}
             </span>
             <p className="text-sm font-bold text-ink">
               {cleanDisplayName(fraud.sender_display_name)}{' '}

@@ -73,7 +73,7 @@ export function HighRiskReviewSection({
                         Foto Struk
                       </span>
                       <p className="text-lg sm:text-xl font-bold leading-tight text-ink">
-                        {claimedAmount > 0 ? formatIdr(claimedAmount) : 'â€”'}
+                        {claimedAmount > 0 ? formatIdr(claimedAmount) : '-'}
                       </p>
                       {chat?.extracted_receipt_cache?.claimed_reference_code && (
                         <p className="truncate text-[10px] font-medium text-ink-muted">
@@ -103,7 +103,7 @@ export function HighRiskReviewSection({
                         Selisih
                       </span>
                       <span className="text-sm font-bold text-risk">
-                        âˆ’{formatIdr(claimedAmount)}
+                        −{formatIdr(claimedAmount)}
                       </span>
                     </div>
                   )}

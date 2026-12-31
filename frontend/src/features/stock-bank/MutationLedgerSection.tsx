@@ -122,7 +122,7 @@ export function MutationLedgerSection({
                       {m.raw_description || cleanBank}
                     </p>
                     <p className="truncate text-[11px] sm:text-xs font-medium text-ink-muted tabular-nums">
-                      {formatShortTime(m.mutation_time)} Â· {cleanBank}
+                      {formatShortTime(m.mutation_time)} · {cleanBank}
                     </p>
                     <p className="text-[11px] font-semibold text-ink-muted/85 tabular-nums">
                       Ref: {m.reference_code}

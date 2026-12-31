@@ -104,7 +104,7 @@ export function ProblemSection() {
                         : 'text-ink-muted hover:text-ink'
                     }`}
                   >
-                    {layer.num} Â· {layer.shortLabel.split(' ')[0]}
+                    {layer.num} · {layer.shortLabel.split(' ')[0]}
                   </button>
                 ))}
               </div>
