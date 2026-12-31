@@ -45,12 +45,14 @@ function markLaunchSeen(): void {
 export function AppLaunchSplash() {
   const [visible, setVisible] = useState<boolean>(() => shouldPlayLaunchSplash())
   const overlayRef = useRef<HTMLDivElement | null>(null)
+  const lockupRef = useRef<HTMLDivElement | null>(null)
   const markRef = useRef<HTMLDivElement | null>(null)
   const hookLeadRef = useRef<SVGPathElement | null>(null)
   const hookMainRef = useRef<SVGPathElement | null>(null)
   const cradleLeadRef = useRef<SVGPathElement | null>(null)
   const cradleMainRef = useRef<SVGPathElement | null>(null)
   const wordmarkRef = useRef<HTMLSpanElement | null>(null)
+  const skipBtnRef = useRef<HTMLButtonElement | null>(null)
   const timelineRef = useRef<gsap.core.Timeline | null>(null)
 
   const finishSplash = useCallback(() => {
@@ -67,8 +69,8 @@ export function AppLaunchSplash() {
     }
     gsap.to(overlay, {
       opacity: 0,
-      duration: 0.22,
-      ease: 'power2.out',
+      duration: 0.3,
+      ease: 'power2.inOut',
       onComplete: finishSplash,
     })
   }, [finishSplash])
@@ -94,15 +96,18 @@ export function AppLaunchSplash() {
   useLayoutEffect(() => {
     if (!visible) return
     const overlay = overlayRef.current
+    const lockup = lockupRef.current
     const mark = markRef.current
     const hookLead = hookLeadRef.current
     const hookMain = hookMainRef.current
     const cradleLead = cradleLeadRef.current
     const cradleMain = cradleMainRef.current
     const wordmark = wordmarkRef.current
+    const skipBtn = skipBtnRef.current
 
     if (
       !overlay ||
+      !lockup ||
       !mark ||
       !hookLead ||
       !hookMain ||
@@ -114,77 +119,65 @@ export function AppLaunchSplash() {
     }
 
     const ctx = gsap.context(() => {
-      gsap.set(mark, { scale: 0.94, opacity: 0 })
+      gsap.set(mark, { scale: 0.9, opacity: 0, force3D: true })
       gsap.set([hookLead, hookMain, cradleLead, cradleMain], {
         drawSVG: '0%',
       })
-      gsap.set(wordmark, { yPercent: 112, opacity: 0 })
+      gsap.set(wordmark, { yPercent: 108, opacity: 0, force3D: true })
 
       const tl = gsap.timeline({
         onComplete: finishSplash,
       })
 
+      // 1. Calm mark entrance
       tl.to(mark, {
         scale: 1,
         opacity: 1,
-        duration: 0.3,
-        ease: 'expo.out',
+        duration: 0.5,
+        ease: 'power3.out',
       })
+        // 2. Silky continuous ribbon draw with visible sky-blue leading nib
         .to(
           hookLead,
-          {
-            drawSVG: '100%',
-            duration: 0.66,
-            ease: 'power2.inOut',
-          },
-          0.12,
+          { drawSVG: '100%', duration: 1.05, ease: 'power3.inOut' },
+          0.18,
         )
         .to(
           hookMain,
-          {
-            drawSVG: '100%',
-            duration: 0.66,
-            ease: 'power2.inOut',
-          },
-          0.17,
+          { drawSVG: '100%', duration: 1.05, ease: 'power3.inOut' },
+          0.26,
         )
         .to(
           cradleLead,
-          {
-            drawSVG: '100%',
-            duration: 0.56,
-            ease: 'power2.inOut',
-          },
-          0.34,
+          { drawSVG: '100%', duration: 0.94, ease: 'power3.inOut' },
+          0.52,
         )
         .to(
           cradleMain,
-          {
-            drawSVG: '100%',
-            duration: 0.56,
-            ease: 'power2.inOut',
-          },
-          0.39,
+          { drawSVG: '100%', duration: 0.94, ease: 'power3.inOut' },
+          0.6,
         )
+        // 3. Smooth wordmark rise + deliberate settled hold
         .to(
           wordmark,
-          {
-            yPercent: 0,
-            opacity: 1,
-            duration: 0.44,
-            ease: 'expo.out',
-          },
-          0.7,
+          { yPercent: 0, opacity: 1, duration: 0.68, ease: 'power4.out' },
+          1.16,
+        )
+        // 4. Parallax lockup soften + silky curtain lift
+        .to(
+          lockup,
+          { y: -24, scale: 0.96, opacity: 0, duration: 0.52, ease: 'power3.inOut' },
+          2.14,
         )
         .to(
           overlay,
-          {
-            yPercent: -100,
-            duration: 0.52,
-            ease: 'expo.inOut',
-          },
-          1.3,
+          { yPercent: -100, duration: 0.78, ease: 'power4.inOut', force3D: true },
+          2.22,
         )
+
+      if (skipBtn) {
+        tl.to(skipBtn, { opacity: 0, duration: 0.3, ease: 'power2.out' }, 2.05)
+      }
 
       timelineRef.current = tl
     }, overlayRef)
@@ -203,9 +196,9 @@ export function AppLaunchSplash() {
       data-surface="dark"
       role="status"
       aria-label="Membuka Ledgino"
-      className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-night text-on-night select-none"
+      className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-night text-on-night select-none will-change-transform"
     >
-      <div className="flex flex-col items-center gap-4">
+      <div ref={lockupRef} className="flex flex-col items-center gap-4 will-change-transform">
         <div ref={markRef} className="relative size-28 sm:size-32">
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -288,6 +281,7 @@ export function AppLaunchSplash() {
       </div>
 
       <button
+        ref={skipBtnRef}
         type="button"
         onClick={handleDismiss}
         className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom,0px))] inline-flex min-h-11 items-center rounded-full px-4 text-xs font-semibold text-on-night-muted transition-colors hover:text-on-night"
