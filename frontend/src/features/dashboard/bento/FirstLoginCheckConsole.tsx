@@ -235,20 +235,45 @@ export function FirstLoginCheckConsole({
       {/* 1. Unified Container Header */}
       <header className="border-b border-hairline bg-canvas/55 px-4 py-4 sm:px-6 sm:py-5 space-y-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-1 min-w-0">
-            <h2 className="font-sans text-base sm:text-xl font-bold leading-snug tracking-[-0.02em] text-ink">
-              Periksa bukti transfer masuk untuk memulai.
-            </h2>
+          <div className="space-y-1.5 min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-2.5 sm:block">
+              <h2 className="font-sans text-[17px] sm:text-xl font-bold leading-snug tracking-[-0.02em] text-ink">
+                Periksa bukti transfer masuk
+              </h2>
+              <span
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold sm:hidden ${
+                  isBusy
+                    ? 'border-info-border bg-info-bg text-info'
+                    : badge.className
+                }`}
+              >
+                {isBusy && (
+                  <Loader2
+                    className="size-3 animate-spin"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>
+                  {isBusy
+                    ? isJury
+                      ? badge.label
+                      : 'Memeriksa'
+                    : hasConversation
+                      ? 'Selesai'
+                      : 'Siap'}
+                </span>
+              </span>
+            </div>
             <p className="text-xs sm:text-sm font-medium text-ink-muted leading-relaxed max-w-[62ch]">
               {isJury
-                ? 'Kirim perintah pemeriksaan dan pantau langkah penalaran agen, pemanggilan tool, serta kontrol uji juri dalam satu tempat.'
-                : 'Tulis perintah atau pilih rekomendasi di bawah agar asisten mencocokkan bukti transfer ke mutasi e-wallet Anda.'}
+                ? 'Pilih perintah di bawah atau tulis sendiri, lalu pantau proses pemeriksaan dan kontrol uji juri di sini.'
+                : 'Pilih salah satu pilihan di bawah atau tulis perintah, lalu tekan tombol Periksa Struk.'}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:shrink-0">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold ${
+              className={`hidden sm:inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold ${
                 isBusy
                   ? 'border-info-border bg-info-bg text-info'
                   : badge.className
@@ -277,10 +302,15 @@ export function FirstLoginCheckConsole({
                 aria-expanded={techControlsOpen}
                 aria-controls="jury-tech-controls"
                 onClick={() => setTechControlsOpen((prev) => !prev)}
-                className="t-press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-hairline bg-surface px-3.5 text-xs font-semibold text-ink hover:border-ink"
+                className="t-press inline-flex min-h-11 w-full items-center justify-between gap-1.5 rounded-full border border-hairline bg-surface px-4 text-xs font-semibold text-ink hover:border-ink sm:w-auto sm:justify-center sm:px-3.5"
               >
-                <SlidersHorizontal className="size-3.5 text-accent" aria-hidden="true" />
-                <span>Kontrol Juri</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <SlidersHorizontal
+                    className="size-3.5 text-accent"
+                    aria-hidden="true"
+                  />
+                  <span>Kontrol Juri</span>
+                </span>
                 <ChevronDown
                   className={`size-3.5 text-ink-muted transition-transform duration-200 ${
                     techControlsOpen ? 'rotate-180' : ''
@@ -294,24 +324,32 @@ export function FirstLoginCheckConsole({
 
         {/* Jury-only compact telemetry strip */}
         {isJury && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-mono text-ink-muted tabular-nums">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span>Skenario: {selectedScenario}</span>
+          <div className="flex flex-col gap-2.5 pt-1 text-[11px] font-mono text-ink-muted tabular-nums sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-[12px] border border-hairline/80 bg-surface/80 px-3 py-2 sm:flex sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-1 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0">
+              <span className="truncate">Skenario: {selectedScenario}</span>
               <span>Langkah: {run?.steps_taken ?? 0}/6</span>
               <span>Tool: {run?.tool_calls_count ?? 0}</span>
               <span>
                 Token: {(run?.total_tokens ?? 0).toLocaleString('id-ID')}
               </span>
-              {lastEventId && <span>Last-Event-ID: #{lastEventId}</span>}
+              {lastEventId && (
+                <span className="col-span-2 sm:col-span-1">
+                  Last-Event-ID: #{lastEventId}
+                </span>
+              )}
             </div>
 
             {run && (
               <button
                 type="button"
                 onClick={handleRefreshTrace}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-hairline bg-surface px-3.5 font-sans text-xs font-semibold text-ink hover:border-ink"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border border-hairline bg-surface px-3.5 font-sans text-xs font-semibold text-ink hover:border-ink sm:w-auto"
               >
-                <RefreshCw className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                <RefreshCw
+                  className="size-3.5"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
                 <span>Muat Ulang Jejak</span>
               </button>
             )}
@@ -331,14 +369,14 @@ export function FirstLoginCheckConsole({
               >
                 Skenario Uji &amp; Reset Demo
               </label>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row">
                 <select
                   id="scenario-select"
                   value={selectedScenario}
                   onChange={(e) =>
                     onScenarioChange(e.target.value as ScenarioTag)
                   }
-                  className="min-h-11 flex-1 min-w-44 rounded-[10px] border border-input-border bg-canvas px-3 py-2 text-xs sm:text-sm text-ink"
+                  className="min-h-11 w-full rounded-[10px] border border-input-border bg-canvas px-3 py-2 text-xs sm:text-sm text-ink sm:min-w-44 sm:flex-1"
                 >
                   {SCENARIO_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -350,7 +388,7 @@ export function FirstLoginCheckConsole({
                   type="button"
                   disabled={isResetting || isBusy}
                   onClick={() => onResetScenario(selectedScenario)}
-                  className="t-press inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-input-border bg-surface px-3.5 text-xs font-semibold text-ink hover:border-ink disabled:opacity-55"
+                  className="t-press inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[10px] border border-input-border bg-surface px-3.5 text-xs font-semibold text-ink hover:border-ink disabled:opacity-55 sm:w-auto"
                 >
                   <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" />
                   <span>{isResetting ? 'Mereset...' : 'Reset Demo'}</span>
@@ -389,43 +427,36 @@ export function FirstLoginCheckConsole({
       </header>
 
       {/* 2. Prompt-Kit Chat Thread & Live Agent Process */}
-      <div className="p-4 sm:p-6 space-y-5">
+      <div className="p-4 sm:p-6 space-y-4 sm:space-y-5">
         {!hasConversation ? (
-          <div className="space-y-4">
-            <div className="rounded-[16px] border border-dashed border-hairline bg-canvas/60 p-4 sm:p-5 space-y-1.5">
-              <p className="text-sm font-bold text-ink">
-                Belum ada pemeriksaan berjalan
-              </p>
-              <p className="text-xs sm:text-sm text-ink-muted leading-relaxed">
-                {isJury
-                  ? 'Pilih salah satu template di bawah atau tulis perintah bebas, lalu kirim untuk memantau alur penalaran dan pemanggilan tool agen.'
-                  : 'Bingung mulai dari mana? Pilih salah satu rekomendasi perintah di bawah untuk langsung mengisi kolom chat.'}
-              </p>
-            </div>
-
-            {/* Prompt-Kit PromptSuggestion Cards */}
-            <div className="space-y-2">
-              <p className="text-xs font-semibold text-ink-muted">
-                Rekomendasi perintah
-              </p>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {USER_PROMPT_TEMPLATES.map((tpl) => (
-                  <button
-                    key={tpl.label}
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => handleApplyTemplate(tpl.prompt)}
-                    className="t-press flex flex-col items-start gap-1 rounded-[14px] border border-hairline bg-canvas/65 p-3.5 text-left transition-colors hover:border-ink/40 hover:bg-canvas disabled:opacity-55"
-                  >
-                    <span className="text-xs sm:text-sm font-semibold text-ink">
+          <div className="space-y-2.5">
+            <p className="text-xs font-bold uppercase tracking-[0.04em] text-ink-muted">
+              Pilih cara periksa
+            </p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {USER_PROMPT_TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl.label}
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => handleApplyTemplate(tpl.prompt)}
+                  className="t-press flex min-h-12 w-full items-center justify-between gap-3 rounded-[14px] border border-hairline bg-canvas/70 px-3.5 py-3 text-left transition-colors hover:border-ink/40 hover:bg-canvas disabled:opacity-55"
+                >
+                  <span className="min-w-0 space-y-0.5">
+                    <span className="block text-sm font-semibold leading-snug text-ink">
                       {tpl.label}
                     </span>
-                    <span className="text-[11px] font-medium text-ink-muted leading-relaxed">
+                    <span className="block text-xs font-medium leading-relaxed text-ink-muted">
                       {tpl.hint}
                     </span>
-                  </button>
-                ))}
-              </div>
+                  </span>
+                  <ArrowRight
+                    className="size-4 shrink-0 text-ink-muted"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </button>
+              ))}
             </div>
           </div>
         ) : (
@@ -433,7 +464,7 @@ export function FirstLoginCheckConsole({
             {/* User Prompt Message Bubble */}
             {run?.goal_prompt && (
               <div className="flex justify-end">
-                <div className="max-w-[90%] sm:max-w-[78%] rounded-[18px] rounded-br-[6px] bg-ink px-4 py-3 text-xs sm:text-sm leading-relaxed text-white">
+                <div className="max-w-[92%] sm:max-w-[78%] rounded-[18px] rounded-br-[6px] bg-ink px-4 py-3 text-sm leading-relaxed text-white">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-on-night-muted mb-1">
                     Perintah Anda
                   </p>
@@ -443,14 +474,14 @@ export function FirstLoginCheckConsole({
             )}
 
             {/* Assistant Message Block (prompt-kit Reasoning + Steps + Tool + Final Summary) */}
-            <div className="rounded-[18px] border border-hairline bg-canvas/55 p-4 sm:p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-[16px] sm:rounded-[18px] border border-hairline bg-canvas/55 p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                 <span className="text-xs font-bold text-ink">
                   Asisten Ledgino
                 </span>
                 <span
                   aria-live="polite"
-                  className="text-[11px] font-medium text-accent truncate max-w-full"
+                  className="text-xs font-medium text-accent truncate max-w-full"
                 >
                   {isBusy && latestEvent
                     ? isJury
@@ -462,7 +493,7 @@ export function FirstLoginCheckConsole({
 
               {/* Prompt-Kit Collapsible Reasoning & Agent Process Timeline */}
               <Reasoning isStreaming={isBusy}>
-                <ReasoningTrigger>
+                <ReasoningTrigger className="w-full min-h-11 justify-between text-left sm:w-auto sm:justify-start">
                   {isBusy
                     ? isJury
                       ? `Proses agen berjalan (${events.length} jejak)`
@@ -641,7 +672,7 @@ export function FirstLoginCheckConsole({
               {/* Final Assistant Summary Message + Action */}
               {!isBusy && (
                 <div className="flex flex-col gap-3 border-t border-hairline pt-3.5 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-xs sm:text-sm font-medium leading-relaxed text-ink">
+                  <p className="text-sm font-medium leading-relaxed text-ink">
                     {terminalEvent?.summary ??
                       (pendingCount > 0
                         ? `Pemeriksaan selesai. Ada ${pendingCount} pesanan menunggu persetujuan Anda.`
@@ -651,10 +682,10 @@ export function FirstLoginCheckConsole({
                   {pendingCount > 0 && (
                     <Link
                       to="/persetujuan"
-                      className="t-press inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-ink px-4 text-xs font-semibold text-white hover:bg-ink-hover no-underline whitespace-nowrap"
+                      className="t-press inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-1.5 rounded-full bg-ink px-4 text-sm font-semibold text-white hover:bg-ink-hover no-underline whitespace-nowrap sm:min-h-11 sm:w-auto sm:text-xs"
                     >
                       <span>Tinjau Putusan ({pendingCount})</span>
-                      <ArrowRight className="size-3.5" aria-hidden="true" />
+                      <ArrowRight className="size-4 sm:size-3.5" aria-hidden="true" />
                     </Link>
                   )}
                 </div>
@@ -663,21 +694,27 @@ export function FirstLoginCheckConsole({
 
             {/* Compact prompt suggestion strip for regular users after first run */}
             {!isJury && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-semibold text-ink-muted mr-1">
-                  Coba perintah lain:
-                </span>
-                {USER_PROMPT_TEMPLATES.map((tpl) => (
-                  <button
-                    key={tpl.label}
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => handleApplyTemplate(tpl.prompt)}
-                    className="t-press inline-flex min-h-11 items-center rounded-full border border-hairline bg-canvas px-3.5 text-xs font-semibold text-ink hover:border-ink disabled:opacity-50"
-                  >
-                    {tpl.label}
-                  </button>
-                ))}
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-ink-muted">
+                  Coba perintah lain
+                </p>
+                <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+                  {USER_PROMPT_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.label}
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleApplyTemplate(tpl.prompt)}
+                      className="t-press inline-flex min-h-11 w-full items-center justify-between gap-2 rounded-[12px] border border-hairline bg-canvas px-3.5 text-left text-xs font-semibold text-ink hover:border-ink disabled:opacity-50 sm:w-auto sm:justify-center sm:rounded-full"
+                    >
+                      <span>{tpl.label}</span>
+                      <ArrowRight
+                        className="size-3.5 shrink-0 text-ink-muted sm:hidden"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -689,7 +726,7 @@ export function FirstLoginCheckConsole({
             e.preventDefault()
             if (!isBusy) onSubmitCheck()
           }}
-          className="rounded-[18px] border border-input-border bg-canvas p-2.5 sm:p-3 transition-colors focus-within:border-ink focus-within:bg-surface focus-within:ring-2 focus-within:ring-ink/20"
+          className="rounded-[16px] sm:rounded-[18px] border border-input-border bg-canvas p-3 transition-colors focus-within:border-ink focus-within:bg-surface focus-within:ring-2 focus-within:ring-ink/20"
         >
           <label htmlFor="custom-check-prompt" className="sr-only">
             Perintah pemeriksaan pesanan untuk asisten
@@ -702,26 +739,30 @@ export function FirstLoginCheckConsole({
             onChange={(e) => onGoalPromptChange(e.target.value)}
             onKeyDown={handleComposerKeyDown}
             disabled={isBusy}
-            placeholder="Tulis perintah pemeriksaan pesanan, misalnya: Cek pesanan slot Sabtu Pagi dan tahan struk selisih..."
-            className="w-full resize-none bg-transparent px-1.5 py-1 text-sm font-medium text-ink placeholder:text-ink-muted/80 focus:outline-none disabled:opacity-60"
+            placeholder="Tulis perintah di sini, atau pilih dari daftar di atas..."
+            className="w-full resize-none bg-transparent px-1 py-1 text-base sm:text-sm font-medium leading-relaxed text-ink placeholder:text-ink-muted/85 focus:outline-none disabled:opacity-60"
           />
 
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-hairline/70 pt-2.5">
-            <span className="text-[11px] font-medium text-ink-muted">
+          <div className="mt-2.5 flex flex-col gap-2 border-t border-hairline/70 pt-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <span
+              className={`text-xs sm:text-[11px] font-medium text-ink-muted ${
+                isBusy ? 'block' : 'hidden sm:inline'
+              }`}
+            >
               {isBusy
-                ? 'Agen sedang bekerja, mohon tunggu hingga selesai.'
+                ? 'Asisten sedang memeriksa, mohon tunggu sebentar...'
                 : 'Tekan Enter untuk mengirim, Shift+Enter untuk baris baru.'}
             </span>
 
             <button
               type="submit"
               disabled={isBusy}
-              className="t-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-ink-hover disabled:opacity-55 whitespace-nowrap"
+              className="t-press inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white hover:bg-ink-hover disabled:opacity-55 whitespace-nowrap sm:min-h-11 sm:w-auto sm:px-4 sm:py-2"
             >
               {isBusy ? (
                 <>
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  <span>Memeriksa...</span>
+                  <span>Sedang Memeriksa...</span>
                 </>
               ) : (
                 <>

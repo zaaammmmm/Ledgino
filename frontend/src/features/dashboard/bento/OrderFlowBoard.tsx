@@ -139,10 +139,10 @@ export function OrderFlowBoard({
       aria-label="Pemeriksaan Otomatis dan Pesanan Prioritas"
       className="space-y-4 lg:space-y-6 text-left"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-semibold text-ink-muted">
+      <div className="flex flex-col gap-2.5 rounded-[16px] border border-hairline bg-surface p-3 sm:flex-row sm:items-center sm:justify-between sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0">
+        <div className="flex items-start gap-2 text-xs font-semibold leading-snug text-ink-muted sm:items-center">
           <Radio
-            className={`size-3.5 shrink-0 ${
+            className={`mt-0.5 size-3.5 shrink-0 sm:mt-0 ${
               autoRunEnabled ? 'text-safe' : 'text-accent'
             }`}
             aria-hidden="true"
@@ -150,14 +150,14 @@ export function OrderFlowBoard({
           <span>
             {autoRunEnabled
               ? 'Mode Real-Time · Pesanan masuk otomatis diproses agen'
-              : 'Mode Manual · Agen berjalan hanya saat Anda menekan periksa'}
+              : 'Mode Manual · Agen berjalan saat Anda menekan tombol periksa'}
           </span>
         </div>
 
         <div
           role="group"
           aria-label="Pilih mode pemeriksaan agen"
-          className="inline-flex rounded-full border border-hairline bg-surface p-1"
+          className="grid w-full grid-cols-2 rounded-full border border-hairline bg-canvas p-1 sm:inline-flex sm:w-auto sm:bg-surface"
         >
           <button
             type="button"
