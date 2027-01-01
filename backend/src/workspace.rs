@@ -1,4 +1,4 @@
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::Json;
 use chrono::{DateTime, Utc};
@@ -218,18 +218,112 @@ struct ChatReceiptRow {
     extracted_receipt_cache: Option<Value>,
 }
 
+#[derive(Deserialize, Default)]
+pub struct WorkspaceStateQuery {
+    pub include: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct WorkspaceIncludes {
+    chats: bool,
+    mutations: bool,
+    stocks: bool,
+    run: bool,
+    approvals: bool,
+    tickets: bool,
+    audits: bool,
+}
+
+impl WorkspaceIncludes {
+    fn all() -> Self {
+        Self {
+            chats: true,
+            mutations: true,
+            stocks: true,
+            run: true,
+            approvals: true,
+            tickets: true,
+            audits: true,
+        }
+    }
+
+    fn parse(raw: Option<&str>) -> Self {
+        let Some(raw) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
+            return Self::all();
+        };
+        let mut inc = Self {
+            chats: false,
+            mutations: false,
+            stocks: false,
+            run: false,
+            approvals: false,
+            tickets: false,
+            audits: false,
+        };
+        let mut matched_any = false;
+        for part in raw.split(',').map(|s| s.trim().to_ascii_lowercase()) {
+            match part.as_str() {
+                "chats" => {
+                    inc.chats = true;
+                    matched_any = true;
+                }
+                "mutations" => {
+                    inc.mutations = true;
+                    matched_any = true;
+                }
+                "stocks" => {
+                    inc.stocks = true;
+                    matched_any = true;
+                }
+                "run" | "latest_run" => {
+                    inc.run = true;
+                    matched_any = true;
+                }
+                "approvals" | "pending_approvals" => {
+                    inc.approvals = true;
+                    matched_any = true;
+                }
+                "tickets" | "kitchen_tickets" => {
+                    inc.tickets = true;
+                    matched_any = true;
+                }
+                "audits" | "audit_logs" => {
+                    inc.audits = true;
+                    matched_any = true;
+                }
+                _ => {}
+            }
+        }
+        if matched_any {
+            inc
+        } else {
+            Self::all()
+        }
+    }
+}
+
 const WORKSPACE_LIST_LIMIT: i64 = 200;
 
 pub async fn get_state(
     session: AuthSession,
     State(state): State<AppState>,
+    Query(query): Query<WorkspaceStateQuery>,
 ) -> Result<Json<WorkspaceStateResponse>, AppError> {
     let owner_email = session.owner_email();
     let is_demo = session.is_demo(&state.config);
+    let inc = WorkspaceIncludes::parse(query.include.as_deref());
 
-    // PERF-04: run all 7 independent workspace queries concurrently with bounded LIMITs.
+    let need_chats = inc.chats || inc.tickets;
+    let need_stocks = inc.stocks || inc.tickets;
+    let need_approvals = inc.approvals || inc.tickets;
+    let need_audits = inc.audits || inc.tickets;
+
+    // Run only the requested independent workspace queries concurrently with bounded LIMITs.
     // Explicitly exclude receipt_image_data (base64) to keep workspace payload lightweight.
     let chats_fut = async {
+        if !need_chats {
+            return Ok(Vec::new());
+        }
         sqlx::query_as::<_, ChatSummaryRow>(
             "SELECT id, source_channel, external_message_id, sender_phone, sender_display_name,
                     message_text, (receipt_image_data IS NOT NULL) AS has_receipt_image,
@@ -251,6 +345,9 @@ pub async fn get_state(
     };
 
     let mutations_fut = async {
+        if !inc.mutations {
+            return Ok(Vec::new());
+        }
         sqlx::query_as::<_, BankMutationDto>(
             "SELECT id, reference_code, sender_bank_name, sender_account_masked,
                     amount_idr, mutation_time, raw_description, claimed_by_chat_id
@@ -271,6 +368,9 @@ pub async fn get_state(
     };
 
     let stocks_fut = async {
+        if !need_stocks {
+            return Ok(Vec::new());
+        }
         sqlx::query_as::<_, StockRow>(
             "SELECT id, sku_code, menu_name, category, po_slot, unit_price_idr, quota_total, quota_allocated, updated_at
              FROM kitchen_stocks
@@ -288,6 +388,9 @@ pub async fn get_state(
     };
 
     let latest_run_fut = async {
+        if !inc.run {
+            return Ok(None);
+        }
         sqlx::query_as::<_, AgentRunRow>(
             "SELECT id, goal_prompt, scenario_tag, run_status, steps_taken, tool_calls_count,
                     prompt_tokens, completion_tokens, replan_triggered, trace_events, started_at, finished_at
@@ -307,6 +410,9 @@ pub async fn get_state(
     };
 
     let approvals_fut = async {
+        if !need_approvals {
+            return Ok(Vec::new());
+        }
         sqlx::query_as::<_, PendingApprovalDto>(
             "SELECT id, agent_run_id, chat_id, matched_mutation_id, target_stock_id,
                     risk_level, tool_name, agent_proposed_payload, agent_reasoning,
@@ -326,6 +432,9 @@ pub async fn get_state(
     };
 
     let audits_fut = async {
+        if !need_audits {
+            return Ok(Vec::new());
+        }
         sqlx::query_as::<_, ExecutedOrderAuditDto>(
             "SELECT id, approval_id, agent_run_id, chat_id, decision_type,
                     agent_original_payload, human_final_payload, human_edit_diff,
@@ -431,7 +540,11 @@ pub async fn get_state(
         finished_at: r.finished_at,
     });
 
-    let kitchen_tickets = build_kitchen_tickets(&stocks, &chats, &pending_approvals, &audit_logs);
+    let kitchen_tickets = if inc.tickets {
+        build_kitchen_tickets(&stocks, &chats, &pending_approvals, &audit_logs)
+    } else {
+        Vec::new()
+    };
     let active_scenario = if is_demo {
         latest_run
             .as_ref()
@@ -445,13 +558,17 @@ pub async fn get_state(
         is_demo,
         auto_run_enabled,
         active_scenario,
-        latest_run,
-        chats,
-        mutations,
-        stocks,
-        pending_approvals,
+        latest_run: if inc.run { latest_run } else { None },
+        chats: if inc.chats { chats } else { Vec::new() },
+        mutations: if inc.mutations { mutations } else { Vec::new() },
+        stocks: if inc.stocks { stocks } else { Vec::new() },
+        pending_approvals: if inc.approvals {
+            pending_approvals
+        } else {
+            Vec::new()
+        },
         kitchen_tickets,
-        audit_logs,
+        audit_logs: if inc.audits { audit_logs } else { Vec::new() },
     }))
 }
 
@@ -775,4 +892,27 @@ pub async fn preview_showcase() -> Json<Value> {
             }
         }
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::WorkspaceIncludes;
+
+    #[test]
+    fn parses_include_slices_and_defaults_to_all() {
+        assert_eq!(WorkspaceIncludes::parse(None), WorkspaceIncludes::all());
+        assert_eq!(WorkspaceIncludes::parse(Some("  ")), WorkspaceIncludes::all());
+        assert_eq!(
+            WorkspaceIncludes::parse(Some("unknown_only")),
+            WorkspaceIncludes::all()
+        );
+
+        let dash = WorkspaceIncludes::parse(Some("stocks,chats,approvals,run"));
+        assert!(dash.stocks && dash.chats && dash.approvals && dash.run);
+        assert!(!dash.mutations && !dash.tickets && !dash.audits);
+
+        let prof = WorkspaceIncludes::parse(Some("stocks, mutations"));
+        assert!(prof.stocks && prof.mutations);
+        assert!(!prof.chats && !prof.approvals && !prof.run && !prof.tickets && !prof.audits);
+    }
 }

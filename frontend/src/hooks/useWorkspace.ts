@@ -14,6 +14,15 @@ export const DEFAULT_SCENARIO_PROMPTS: Record<ScenarioTag, string> = {
     'Periksa seluruh bukti transfer masuk untuk mendeteksi potensi klaim ulang kode referensi yang sama, alokasikan klaim sah pertama, dan tahan klaim ganda.',
 }
 
+export type WorkspaceSlice =
+  | 'chats'
+  | 'mutations'
+  | 'stocks'
+  | 'run'
+  | 'approvals'
+  | 'tickets'
+  | 'audits'
+
 export interface WorkspaceContextValue {
   workspace: WorkspaceStateResponse | null
   isLoading: boolean
@@ -37,6 +46,7 @@ export interface WorkspaceContextValue {
   clearActionMessage: () => void
   enableMockMode: (scenario?: ScenarioTag) => void
   setAutoRunEnabled: (enabled: boolean) => Promise<void>
+  ensureSlices: (slices: WorkspaceSlice[]) => Promise<void>
   refreshWorkspace: () => void
   silentRefreshWorkspace: () => void
   runAgent: (customPrompt?: string) => Promise<void>

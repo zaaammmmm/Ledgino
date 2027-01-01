@@ -53,7 +53,7 @@ export function ProfilePage() {
       setDraft(next)
     }
     window.addEventListener(UMKM_PROFILE_UPDATED_EVENT, onUpdated)
-    if (isAuthenticated()) {
+    if (isAuthenticated() && !loadUmkmProfile()) {
       void fetchUmkmProfileFromApi()
     }
     return () => {

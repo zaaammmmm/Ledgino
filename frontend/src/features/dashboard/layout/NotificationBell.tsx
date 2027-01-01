@@ -55,7 +55,7 @@ function renderToneIcon(tone: NotifTone) {
 
 export function NotificationBell() {
   const navigate = useNavigate()
-  const { workspace } = useWorkspace()
+  const { workspace, ensureSlices } = useWorkspace()
   const [open, setOpen] = useState(false)
   const [readIds, setReadIds] = useState<Set<string>>(() =>
     loadReadNotificationIds(),
@@ -67,6 +67,7 @@ export function NotificationBell() {
 
   useEffect(() => {
     if (!open) return
+    void ensureSlices(['approvals', 'chats', 'stocks', 'mutations'])
     const onPointerDown = (e: PointerEvent) => {
       if (!containerRef.current?.contains(e.target as Node)) {
         setOpen(false)
@@ -76,7 +77,7 @@ export function NotificationBell() {
     return () => {
       document.removeEventListener('pointerdown', onPointerDown)
     }
-  }, [open])
+  }, [open, ensureSlices])
 
   const items = useMemo<NotificationItem[]>(
     () => buildWorkspaceNotifications(workspace),

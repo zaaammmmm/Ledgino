@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
 import {
   clearJudgeCode,
   getJudgeCode,
@@ -22,6 +23,7 @@ import {
   DEFAULT_SCENARIO_PROMPTS,
   WorkspaceContext,
   type WorkspaceContextValue,
+  type WorkspaceSlice,
 } from '@/hooks/useWorkspace'
 import {
   createStockApi,
@@ -41,7 +43,50 @@ const EMPTY_REAL_WORKSPACE: WorkspaceStateResponse = {
   audit_logs: [],
 }
 
+function getRouteSlices(pathname: string): WorkspaceSlice[] {
+  if (pathname.startsWith('/pesanan')) return ['chats', 'approvals']
+  if (pathname.startsWith('/persetujuan')) {
+    return ['approvals', 'chats', 'stocks', 'mutations']
+  }
+  if (pathname.startsWith('/stok')) {
+    return ['stocks', 'mutations', 'approvals', 'tickets']
+  }
+  if (pathname.startsWith('/laporan')) return ['tickets', 'audits', 'chats']
+  if (pathname.startsWith('/profil')) return ['stocks', 'mutations']
+  return ['stocks', 'chats', 'approvals', 'run']
+}
+
+function mergeWorkspaceSlices(
+  prev: WorkspaceStateResponse | null,
+  incoming: WorkspaceStateResponse,
+  slices: WorkspaceSlice[],
+): WorkspaceStateResponse {
+  const base = prev ?? structuredClone(EMPTY_REAL_WORKSPACE)
+  const set = new Set(slices)
+  return {
+    is_demo: incoming.is_demo ?? base.is_demo,
+    auto_run_enabled: incoming.auto_run_enabled ?? base.auto_run_enabled,
+    active_scenario: incoming.active_scenario ?? base.active_scenario,
+    latest_run: set.has('run') ? incoming.latest_run : base.latest_run,
+    chats: set.has('chats') ? incoming.chats : base.chats,
+    mutations: set.has('mutations') ? incoming.mutations : base.mutations,
+    stocks: set.has('stocks') ? incoming.stocks : base.stocks,
+    pending_approvals: set.has('approvals')
+      ? incoming.pending_approvals
+      : base.pending_approvals,
+    kitchen_tickets: set.has('tickets')
+      ? incoming.kitchen_tickets
+      : base.kitchen_tickets,
+    audit_logs: set.has('audits') ? incoming.audit_logs : base.audit_logs,
+  }
+}
+
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation()
+  const routeSlices = useMemo(() => getRouteSlices(pathname), [pathname])
+  const routeIncludeKey = routeSlices.join(',')
+  const loadedSlicesRef = useRef<Set<WorkspaceSlice>>(new Set())
+
   const [rawWorkspace, setWorkspace] = useState<WorkspaceStateResponse | null>(
     null,
   )
@@ -76,6 +121,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const refreshWorkspace = useCallback(() => {
     pollFailuresRef.current = 0
     setPollPaused(false)
+    loadedSlicesRef.current.clear()
     setIsLoading(true)
     setIsMockMode(false)
     setErrorMessage(null)
@@ -85,6 +131,24 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const silentRefreshWorkspace = useCallback(() => {
     setReloadTick((prev) => prev + 1)
   }, [])
+
+  const ensureSlices = useCallback(
+    async (slices: WorkspaceSlice[]) => {
+      if (isMockMode) return
+      const missing = slices.filter((s) => !loadedSlicesRef.current.has(s))
+      if (missing.length === 0) return
+      try {
+        const data = await apiFetch<WorkspaceStateResponse>(
+          `/api/workspace/state?include=${missing.join(',')}`,
+        )
+        for (const s of missing) loadedSlicesRef.current.add(s)
+        setWorkspace((prev) => mergeWorkspaceSlices(prev, data, missing))
+      } catch {
+        // Non-blocking background enrichment (e.g. NotificationBell)
+      }
+    },
+    [isMockMode],
+  )
 
   const enableMockMode = useCallback((scenario: ScenarioTag = 'SCENARIO_A') => {
     if (!isDemoSession()) return
@@ -124,11 +188,18 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
+    if (isMockMode) return
     const controller = new AbortController()
+    const slices = routeIncludeKey.split(',') as WorkspaceSlice[]
+    const hasMissingSlice = slices.some((s) => !loadedSlicesRef.current.has(s))
+    if (hasMissingSlice) {
+      setIsLoading(true)
+    }
 
-    apiFetch<WorkspaceStateResponse>('/api/workspace/state', {
-      signal: controller.signal,
-    })
+    apiFetch<WorkspaceStateResponse>(
+      `/api/workspace/state?include=${routeIncludeKey}`,
+      { signal: controller.signal },
+    )
       .then((data) => {
         if (controller.signal.aborted) return
         pollFailuresRef.current = 0
@@ -139,7 +210,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         if (typeof data.auto_run_enabled === 'boolean') {
           setAutoRunEnabledState(data.auto_run_enabled)
         }
-        setWorkspace(data)
+        for (const s of slices) loadedSlicesRef.current.add(s)
+        setWorkspace((prev) => mergeWorkspaceSlices(prev, data, slices))
         setIsMockMode(false)
         setErrorMessage(null)
         if (data.active_scenario) {
@@ -206,11 +278,19 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     return () => {
       controller.abort()
     }
-  }, [reloadTick])
+  }, [reloadTick, routeIncludeKey, isMockMode])
 
-  // Fast silent polling (3s) when Real-Time mode is ON, tab is visible, and not paused by 429/5xx.
+  // Silent polling (3s) only when Real-Time mode is ON, tab is visible, not on static /profil, and not paused by 429/5xx.
   useEffect(() => {
-    if (!autoRunEnabled || isMockMode || isLoading || pollPaused) return
+    if (
+      !autoRunEnabled ||
+      isMockMode ||
+      isLoading ||
+      pollPaused ||
+      pathname.startsWith('/profil')
+    ) {
+      return
+    }
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         silentRefreshWorkspace()
@@ -226,7 +306,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [autoRunEnabled, isMockMode, isLoading, pollPaused, silentRefreshWorkspace])
+  }, [
+    autoRunEnabled,
+    isMockMode,
+    isLoading,
+    pollPaused,
+    pathname,
+    silentRefreshWorkspace,
+  ])
 
   const setAutoRunEnabled = useCallback(
     async (enabled: boolean) => {
@@ -474,6 +561,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       clearActionMessage,
       enableMockMode,
       setAutoRunEnabled,
+      ensureSlices,
       refreshWorkspace,
       silentRefreshWorkspace,
       runAgent,
@@ -499,6 +587,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       clearActionMessage,
       enableMockMode,
       setAutoRunEnabled,
+      ensureSlices,
       refreshWorkspace,
       silentRefreshWorkspace,
       runAgent,
