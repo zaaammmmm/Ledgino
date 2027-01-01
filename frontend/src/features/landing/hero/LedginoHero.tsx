@@ -1,18 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { gsap } from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { SplitText } from '@/components/ui/text-animations/SplitText'
 import { HERO_BRIEFS, STAGE_NODES } from '@/data/landingHero'
 import type { StageNode } from '@/data/landingHero'
 import { scrollToSection } from '@/hooks/useLenisScroll'
-import { useSectionReveal } from '@/hooks/useSectionReveal'
 import { getViewerAuthState } from '@/lib/auth'
 import { HeroIsometricScene } from './HeroIsometricScene'
 import { HeroLedgerSlip } from './HeroLedgerSlip'
-
-gsap.registerPlugin(ScrollTrigger)
 
 export function LedginoHero() {
   const [briefIndex, setBriefIndex] = useState(0)
@@ -25,8 +19,6 @@ export function LedginoHero() {
   const sectionRef = useRef<HTMLElement | null>(null)
   const sceneWrapRef = useRef<HTMLDivElement | null>(null)
   const traceRefs = useRef<Array<SVGPathElement | null>>([])
-
-  useSectionReveal(sectionRef, { immediate: true, delay: 0.46, stagger: 0.13 })
 
   // Pause all 40+ Hero SVG CSS animations automatically when scrolled past the Hero
   useEffect(() => {
@@ -55,85 +47,115 @@ export function LedginoHero() {
     return () => window.clearInterval(timer)
   }, [briefIndex, tickerPaused])
 
-  // GSAP ScrollTrigger scrub: unwinds smoothly when scrolling back to top
-  useLayoutEffect(() => {
+  // Defer GSAP ScrollTrigger scrub until user begins scrolling so initial paint/TBT stays zero-GSAP
+  useEffect(() => {
     const el = sectionRef.current
     if (!el) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
-    const mm = gsap.matchMedia()
+    let cancelled = false
+    let initialized = false
+    let cleanupGsap: (() => void) | null = null
 
-    mm.add(
-      {
-        all: '(min-width: 0px)',
-        reduceMotion: '(prefers-reduced-motion: reduce)',
-      },
-      (context) => {
-        const { reduceMotion } = context.conditions ?? {}
-        const legs = traceRefs.current.filter(
-          (node): node is SVGPathElement => node !== null,
-        )
+    const initHeroScrub = async () => {
+      if (initialized || cancelled) return
+      initialized = true
+      const [{ gsap }, { ScrollTrigger }] = await Promise.all([
+        import('gsap'),
+        import('gsap/ScrollTrigger'),
+      ])
+      if (cancelled) return
 
-        if (reduceMotion) {
-          if (legs.length) gsap.set(legs, { strokeDashoffset: 1 })
-          return
-        }
-
-        let lastDiscrete: number | null = null
-        const tl = gsap.timeline({
-          scrollTrigger: {
-            id: 'hero-scroll-scrub',
-            trigger: el,
-            start: 'top top',
-            end: 'bottom top',
-            scrub: 0.35,
-            invalidateOnRefresh: true,
-            onUpdate: (self) => {
-              const p = self.progress
-              const stageIdx =
-                p > 0.04
-                  ? Math.min(
-                      STAGE_NODES.length - 1,
-                      Math.max(
-                        0,
-                        Math.floor(((p - 0.04) / 0.86) * STAGE_NODES.length),
-                      ),
-                    )
-                  : null
-
-              if (stageIdx !== lastDiscrete) {
-                lastDiscrete = stageIdx
-                setScrollStage(stageIdx)
-              }
-            },
-          },
-        })
-
-        if (sceneWrapRef.current) {
-          tl.to(sceneWrapRef.current, { y: -18, ease: 'none', duration: 1 }, 0)
-        }
-        if (legs.length) {
-          tl.fromTo(
-            legs,
-            { strokeDashoffset: 1 },
-            {
-              strokeDashoffset: 0,
-              duration: 0.22,
-              stagger: 0.2,
-              ease: 'power1.out',
-            },
-            0.02,
+      gsap.registerPlugin(ScrollTrigger)
+      const mm = gsap.matchMedia()
+      mm.add(
+        {
+          all: '(min-width: 0px)',
+          reduceMotion: '(prefers-reduced-motion: reduce)',
+        },
+        (context) => {
+          const { reduceMotion } = context.conditions ?? {}
+          const legs = traceRefs.current.filter(
+            (node): node is SVGPathElement => node !== null,
           )
-        }
 
-        return () => {
-          tl.kill()
-        }
-      },
-      sectionRef,
-    )
+          if (reduceMotion) {
+            if (legs.length) gsap.set(legs, { strokeDashoffset: 1 })
+            return
+          }
+
+          let lastDiscrete: number | null = null
+          const tl = gsap.timeline({
+            scrollTrigger: {
+              id: 'hero-scroll-scrub',
+              trigger: el,
+              start: 'top top',
+              end: 'bottom top',
+              scrub: 0.35,
+              invalidateOnRefresh: true,
+              onUpdate: (self) => {
+                const p = self.progress
+                const stageIdx =
+                  p > 0.04
+                    ? Math.min(
+                        STAGE_NODES.length - 1,
+                        Math.max(
+                          0,
+                          Math.floor(((p - 0.04) / 0.86) * STAGE_NODES.length),
+                        ),
+                      )
+                    : null
+
+                if (stageIdx !== lastDiscrete) {
+                  lastDiscrete = stageIdx
+                  setScrollStage(stageIdx)
+                }
+              },
+            },
+          })
+
+          if (sceneWrapRef.current) {
+            tl.to(sceneWrapRef.current, { y: -18, ease: 'none', duration: 1 }, 0)
+          }
+          if (legs.length) {
+            tl.fromTo(
+              legs,
+              { strokeDashoffset: 1 },
+              {
+                strokeDashoffset: 0,
+                duration: 0.22,
+                stagger: 0.2,
+                ease: 'power1.out',
+              },
+              0.02,
+            )
+          }
+
+          return () => {
+            tl.kill()
+          }
+        },
+        sectionRef,
+      )
+
+      cleanupGsap = () => mm.revert()
+    }
+
+    const onFirstScroll = () => {
+      window.removeEventListener('scroll', onFirstScroll)
+      void initHeroScrub()
+    }
+
+    if (window.scrollY > 0) {
+      void initHeroScrub()
+    } else {
+      window.addEventListener('scroll', onFirstScroll, { passive: true })
+    }
 
     return () => {
-      mm.revert()
+      cancelled = true
+      window.removeEventListener('scroll', onFirstScroll)
+      cleanupGsap?.()
     }
   }, [])
 
@@ -169,14 +191,7 @@ export function LedginoHero() {
               id="hero-title"
               className="font-display text-[clamp(2.25rem,5.4vw,4.6rem)] font-bold leading-[1.06] tracking-[-0.035em] text-ink"
             >
-              <SplitText
-                text="Cocokkan struk bank."
-                immediate
-                delay={0.12}
-                stagger={0.095}
-                duration={1.15}
-                className="block"
-              />
+              <span className="block">Cocokkan struk bank.</span>
               <span
                 className="block"
                 style={{
@@ -184,13 +199,7 @@ export function LedginoHero() {
                     'color-mix(in srgb, var(--ink-primary) 50%, transparent)',
                 }}
               >
-                <SplitText
-                  text="Sebelum kuota pesanan terpotong."
-                  immediate
-                  delay={0.34}
-                  stagger={0.095}
-                  duration={1.15}
-                />
+                Sebelum kuota pesanan terpotong.
               </span>
             </h1>
           </div>
@@ -207,10 +216,7 @@ export function LedginoHero() {
 
             {/* Top-left White Editorial Cutout (rounded inner corner matching Hero bezel) */}
             <div className="order-2 bg-surface pt-2 lg:z-10 lg:order-none lg:col-[1/span_5] lg:row-[1/2] lg:rounded-br-[24px] lg:pt-0 lg:pr-6 lg:pb-6 xl:col-[1/span_4]">
-              <p
-                data-reveal
-                className="max-w-[44ch] text-base leading-relaxed text-ink-muted"
-              >
+              <p className="max-w-[44ch] text-base leading-relaxed text-ink-muted">
                 Ledgino membaca foto bukti bayar, mencocokkan mutasi bank, dan
                 menahan pesanan bermasalah agar pemilik usaha memutuskan alokasi
                 kuota dengan tenang.

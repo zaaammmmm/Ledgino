@@ -37,7 +37,7 @@ export function HeroStationBlocks({
             key={node.id}
             role="button"
             tabIndex={0}
-            aria-label={`Tahap ${node.num} ${node.title}: ${node.subLines.join(', ')}`}
+            aria-label={`${node.num} ${node.title} ${node.subLines.join(' ')}`}
             className="iso-block cursor-pointer outline-none"
             data-active={isActive}
             onMouseEnter={() => onHoverStage(idx, node.briefIndex)}

@@ -106,6 +106,12 @@
   display: none;
 }
 
+/* Defer layout and paint for heavy below-the-fold non-pinned landing sections */
+.cv-below-fold {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 720px;
+}
+
 @keyframes ledger-fade-in {
   from {
     opacity: 0.6;

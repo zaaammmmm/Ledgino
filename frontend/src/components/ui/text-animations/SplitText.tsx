@@ -77,7 +77,8 @@ export function SplitText({
   }, [text, immediate, delay, stagger, duration, start])
 
   return (
-    <span ref={rootRef} aria-label={text} className={className}>
+    <span ref={rootRef} className={className}>
+      <span className="sr-only">{text}</span>
       {words.map((word, idx) => (
         <span
           key={`${word}-${idx}`}

@@ -27,12 +27,7 @@ function shouldPlayLaunchSplash(): boolean {
     return false
   }
   const params = new URLSearchParams(window.location.search)
-  if (params.get('launch') === '1') return true
-  try {
-    return sessionStorage.getItem(LAUNCH_SEEN_KEY) !== '1'
-  } catch {
-    return true
-  }
+  return params.get('launch') === '1'
 }
 
 function markLaunchSeen(): void {

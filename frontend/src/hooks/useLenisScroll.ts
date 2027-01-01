@@ -1,17 +1,11 @@
 import { useEffect } from 'react'
-import Lenis from 'lenis'
-import { gsap } from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
-
-gsap.registerPlugin(ScrollTrigger)
+import type Lenis from 'lenis'
 
 type LenisWindow = Window & { __ledginoLenis?: Lenis }
 
-// Smoothly scroll to a landing section without writing #hash into the URL
-export function scrollToSection(sectionId: string) {
-  const dest = document.getElementById(sectionId)
-  if (!dest) return
+export const ENSURE_LANDING_SECTIONS_EVENT = 'ledgino:ensure-landing-sections'
 
+function scrollElementIntoView(dest: HTMLElement) {
   const lenis = (window as LenisWindow).__ledginoLenis
   if (lenis) {
     lenis.scrollTo(dest, { offset: -12, duration: 1.1 })
@@ -20,6 +14,31 @@ export function scrollToSection(sectionId: string) {
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   dest.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+}
+
+// Smoothly scroll to a landing section without writing #hash into the URL
+export function scrollToSection(sectionId: string) {
+  window.dispatchEvent(new Event(ENSURE_LANDING_SECTIONS_EVENT))
+  const dest = document.getElementById(sectionId)
+  if (dest) {
+    scrollElementIntoView(dest)
+    return
+  }
+
+  // Wait briefly for deferred lazy section to mount when jumping from top nav
+  let attempts = 0
+  const retry = () => {
+    const target = document.getElementById(sectionId)
+    if (target) {
+      scrollElementIntoView(target)
+      return
+    }
+    if (attempts < 15) {
+      attempts += 1
+      window.setTimeout(retry, 60)
+    }
+  }
+  window.setTimeout(retry, 40)
 }
 
 export function scrollToTop() {
@@ -33,7 +52,7 @@ export function scrollToTop() {
   window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
 }
 
-// Smooth scroll across landing page synced directly with GSAP ScrollTrigger
+// Smooth scroll across landing page synced directly with GSAP ScrollTrigger (loaded lazily on desktop)
 export function useLenisScroll() {
   useEffect(() => {
     // Route same-page anchor clicks (#masalah, #cara-kerja, etc.) cleanly without #hash in URL
@@ -43,50 +62,90 @@ export function useLenisScroll() {
       const hash = target.getAttribute('href')
       if (!hash || hash === '#') return
       const id = hash.slice(1)
-      if (!document.getElementById(id)) return
+      if (!id) return
       e.preventDefault()
       scrollToSection(id)
     }
 
     document.addEventListener('click', onAnchorClick)
 
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // Keep native hardware-accelerated touch scroll on mobile/coarse pointers and reduced-motion devices
+    if (
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      window.matchMedia('(pointer: coarse)').matches
+    ) {
       return () => {
         document.removeEventListener('click', onAnchorClick)
       }
     }
 
-    const lenis = new Lenis({
-      duration: 1.05,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true,
-      touchMultiplier: 1.4,
-    })
+    let cancelled = false
+    let started = false
+    let cleanupMotion: (() => void) | null = null
 
-    lenis.on('scroll', ScrollTrigger.update)
+    const initSmoothScroll = async () => {
+      if (started || cancelled) return
+      started = true
+      const [{ default: LenisCtor }, { gsap }, { ScrollTrigger }] =
+        await Promise.all([
+          import('lenis'),
+          import('gsap'),
+          import('gsap/ScrollTrigger'),
+        ])
+      if (cancelled) return
 
-    const onTick = (time: number) => {
-      lenis.raf(time * 1000)
+      gsap.registerPlugin(ScrollTrigger)
+      const lenis = new LenisCtor({
+        duration: 1.05,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        smoothWheel: true,
+        touchMultiplier: 1.4,
+      })
+
+      lenis.on('scroll', ScrollTrigger.update)
+
+      const onTick = (time: number) => {
+        lenis.raf(time * 1000)
+      }
+
+      gsap.ticker.add(onTick)
+      gsap.ticker.lagSmoothing(0)
+
+      document.fonts?.ready.then(() => {
+        if (!cancelled) ScrollTrigger.refresh()
+      })
+
+      ;(window as LenisWindow).__ledginoLenis = lenis
+
+      cleanupMotion = () => {
+        delete (window as LenisWindow).__ledginoLenis
+        gsap.ticker.remove(onTick)
+        lenis.destroy()
+      }
     }
 
-    gsap.ticker.add(onTick)
-    gsap.ticker.lagSmoothing(0)
+    const triggerSmoothScroll = () => {
+      window.removeEventListener('wheel', triggerSmoothScroll)
+      window.removeEventListener('scroll', triggerSmoothScroll)
+      window.removeEventListener('keydown', triggerSmoothScroll)
+      void initSmoothScroll()
+    }
 
-    // Single centralized ScrollTrigger refresh once Inter Variable fonts finish loading
-    let mounted = true
-    document.fonts?.ready.then(() => {
-      if (mounted) ScrollTrigger.refresh()
-    })
-
-    // Expose active instance on window for programmatic section jumps
-    ;(window as LenisWindow).__ledginoLenis = lenis
+    if (window.scrollY > 0) {
+      void initSmoothScroll()
+    } else {
+      window.addEventListener('wheel', triggerSmoothScroll, { passive: true })
+      window.addEventListener('scroll', triggerSmoothScroll, { passive: true })
+      window.addEventListener('keydown', triggerSmoothScroll, { passive: true })
+    }
 
     return () => {
-      mounted = false
+      cancelled = true
+      window.removeEventListener('wheel', triggerSmoothScroll)
+      window.removeEventListener('scroll', triggerSmoothScroll)
+      window.removeEventListener('keydown', triggerSmoothScroll)
       document.removeEventListener('click', onAnchorClick)
-      delete (window as LenisWindow).__ledginoLenis
-      gsap.ticker.remove(onTick)
-      lenis.destroy()
+      cleanupMotion?.()
     }
   }, [])
 }

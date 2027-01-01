@@ -113,7 +113,8 @@ export function VariableProximity({
   let charIndex = 0
 
   return (
-    <span aria-label={label} className={className}>
+    <span className={className}>
+      <span className="sr-only">{label}</span>
       {words.map((word, wIdx) => (
         <span
           key={`${word}-${wIdx}`}

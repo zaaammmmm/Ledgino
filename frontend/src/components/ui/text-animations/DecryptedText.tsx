@@ -103,7 +103,8 @@ export function DecryptedText({
   }, [text, trigger, durationMs])
 
   return (
-    <span ref={spanRef} aria-label={text} className={className}>
+    <span ref={spanRef} className={className}>
+      <span className="sr-only">{text}</span>
       <span ref={textRef} aria-hidden="true">
         {text}
       </span>

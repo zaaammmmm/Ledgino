@@ -8,6 +8,7 @@ import {
   useNavigate,
 } from 'react-router-dom'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
+import { LandingPage } from '@/features/landing/LandingPage'
 import { registerUnauthorizedHandler } from '@/lib/http'
 
 const AppLaunchSplash = lazy(() =>
@@ -36,11 +37,6 @@ const DashboardPage = lazy(() =>
 const AppShell = lazy(() =>
   import('@/features/dashboard/layout/AppShell').then((m) => ({
     default: m.AppShell,
-  })),
-)
-const LandingPage = lazy(() =>
-  import('@/features/landing/LandingPage').then((m) => ({
-    default: m.LandingPage,
   })),
 )
 const TermsPage = lazy(() =>
@@ -131,7 +127,9 @@ function RouteFallback() {
 
 function AppRoutes() {
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  const showLaunchSplash =
+    pathname !== '/preview' && new URLSearchParams(search).get('launch') === '1'
 
   useEffect(() => {
     registerUnauthorizedHandler(() => {
@@ -141,7 +139,7 @@ function AppRoutes() {
 
   return (
     <>
-      {pathname !== '/preview' && (
+      {showLaunchSplash && (
         <Suspense fallback={null}>
           <AppLaunchSplash />
         </Suspense>

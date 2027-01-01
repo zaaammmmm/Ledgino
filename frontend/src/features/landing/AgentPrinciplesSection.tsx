@@ -1,8 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
-import { gsap } from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
-
-gsap.registerPlugin(ScrollTrigger)
+import { useEffect, useRef } from 'react'
 
 const PRINCIPLE_TEXT =
   'Setiap bukti transfer dicocokkan ke mutasi bank sebelum menyentuh kuota pesanan. Tiap langkah agen tercatat di jejak audit untuk persetujuan pemilik. Tanpa mutasi masuk yang cocok, pesanan ditahan dan stok tidak terpotong.'
@@ -13,61 +9,100 @@ export function AgentPrinciplesSection() {
   const sectionRef = useRef<HTMLElement | null>(null)
   const wordRefs = useRef<Array<HTMLSpanElement | null>>([])
 
-  // Word-by-word scroll scrub matching #manTitle reference: sharp single-word illumination front
-  // going down and smooth unwind scrolling back up; immediate full opacity under reduced motion.
-  useLayoutEffect(() => {
+  // Defer GSAP ScrollTrigger import until section approaches viewport to keep initial paint zero-GSAP
+  useEffect(() => {
     const el = sectionRef.current
     if (!el) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
-    const mm = gsap.matchMedia()
-    mm.add(
-      {
-        all: '(min-width: 0px)',
-        reduceMotion: '(prefers-reduced-motion: reduce)',
-      },
-      (context) => {
-        const { reduceMotion } = context.conditions ?? {}
-        const words = wordRefs.current
-          .slice(0, PRINCIPLE_WORDS.length)
-          .filter((node): node is HTMLSpanElement => node !== null)
-        if (!words.length || reduceMotion) return
+    let cancelled = false
+    let started = false
+    let cleanupGsap: (() => void) | null = null
 
-        const tween = gsap.fromTo(
-          words,
-          { opacity: 0.18 },
-          {
-            opacity: 1,
-            duration: 0.16,
-            stagger: 0.11,
-            ease: 'none',
-            scrollTrigger: {
-              id: 'principles-word-scrub',
-              trigger: el,
-              start: 'top 82%',
-              end: 'bottom 44%',
-              scrub: 0.35,
-              invalidateOnRefresh: true,
+    const initScrub = async () => {
+      if (started || cancelled) return
+      started = true
+      const [{ gsap }, { ScrollTrigger }] = await Promise.all([
+        import('gsap'),
+        import('gsap/ScrollTrigger'),
+      ])
+      if (cancelled) return
+
+      gsap.registerPlugin(ScrollTrigger)
+      const mm = gsap.matchMedia()
+      mm.add(
+        {
+          all: '(min-width: 0px)',
+          reduceMotion: '(prefers-reduced-motion: reduce)',
+        },
+        (context) => {
+          const { reduceMotion } = context.conditions ?? {}
+          const words = wordRefs.current
+            .slice(0, PRINCIPLE_WORDS.length)
+            .filter((node): node is HTMLSpanElement => node !== null)
+          if (!words.length || reduceMotion) return
+
+          const tween = gsap.fromTo(
+            words,
+            { opacity: 0.56 },
+            {
+              opacity: 1,
+              duration: 0.16,
+              stagger: 0.11,
+              ease: 'none',
+              scrollTrigger: {
+                id: 'principles-word-scrub',
+                trigger: el,
+                start: 'top 82%',
+                end: 'bottom 44%',
+                scrub: 0.35,
+                invalidateOnRefresh: true,
+              },
             },
-          },
-        )
+          )
 
-        const refreshId = window.requestAnimationFrame(() => {
-          ScrollTrigger.refresh()
-        })
+          return () => {
+            tween.kill()
+          }
+        },
+        sectionRef,
+      )
 
-        return () => {
-          window.cancelAnimationFrame(refreshId)
-          tween.kill()
-        }
-      },
-      sectionRef,
-    )
+      cleanupGsap = () => mm.revert()
+    }
+
+    let observer: IntersectionObserver | null = null
+
+    const startObserving = () => {
+      if (cancelled || started || observer) return
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            observer?.disconnect()
+            void initScrub()
+          }
+        },
+        { rootMargin: '200px 0px' },
+      )
+      observer.observe(el)
+    }
+
+    const onFirstScroll = () => {
+      window.removeEventListener('scroll', onFirstScroll)
+      startObserving()
+    }
+
+    if (window.scrollY > 0) {
+      startObserving()
+    } else {
+      window.addEventListener('scroll', onFirstScroll, { passive: true })
+    }
 
     return () => {
-      mm.revert()
-      window.requestAnimationFrame(() => {
-        ScrollTrigger.refresh()
-      })
+      cancelled = true
+      window.removeEventListener('scroll', onFirstScroll)
+      observer?.disconnect()
+      cleanupGsap?.()
     }
   }, [])
 
