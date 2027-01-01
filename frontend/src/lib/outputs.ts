@@ -1,5 +1,7 @@
 import type { RetryOutboundResponse } from '../types/api'
-import { apiFetch, apiFetchBlob } from './http'
+import { apiFetch, apiFetchBlob, sanitizeDownloadFilename } from './http'
+
+const BLOB_REVOKE_DELAY_MS = 60_000
 
 export async function retryOutboundMessage(
   auditId: string,
@@ -10,6 +12,14 @@ export async function retryOutboundMessage(
   )
 }
 
+function isIosWebKitBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false
+  return (
+    /iP(ad|hone|od)/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  )
+}
+
 export async function downloadIascBundlePdf(approvalId: string): Promise<void> {
   const { blob, filename } = await apiFetchBlob(
     `/api/approvals/${encodeURIComponent(approvalId)}/iasc-bundle.pdf`,
@@ -17,14 +27,24 @@ export async function downloadIascBundlePdf(approvalId: string): Promise<void> {
   )
 
   const objectUrl = URL.createObjectURL(blob)
+  const safeName = sanitizeDownloadFilename(
+    filename ?? `iasc-bundle-${approvalId.slice(0, 8)}.pdf`,
+  )
   try {
-    const link = document.createElement('a')
-    link.href = objectUrl
-    link.download = filename ?? `iasc-bundle-${approvalId.slice(0, 8)}.pdf`
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
+    if (isIosWebKitBrowser()) {
+      const opened = window.open(objectUrl, '_blank', 'noopener')
+      if (!opened) {
+        window.location.assign(objectUrl)
+      }
+    } else {
+      const link = document.createElement('a')
+      link.href = objectUrl
+      link.download = safeName
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+    }
   } finally {
-    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), BLOB_REVOKE_DELAY_MS)
   }
 }

@@ -35,6 +35,8 @@ export function useProblemScroll() {
   // Smooth jump when user clicks 01 / 02 / 03 tabs (mobile or desktop)
   const scrollToLayer = useCallback((idx: number) => {
     const lenis = (window as unknown as { __ledginoLenis?: Lenis }).__ledginoLenis
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const scrollBehavior: ScrollBehavior = reduced ? 'auto' : 'smooth'
 
     if (window.matchMedia('(min-width: 1024px)').matches) {
       const st = desktopTriggerRef.current
@@ -42,10 +44,10 @@ export function useProblemScroll() {
         const layerCount = PROBLEM_LAYERS.length
         const targetProgress = (idx + 0.15) / layerCount
         const targetY = st.start + (st.end - st.start) * targetProgress
-        if (lenis) {
+        if (lenis && !reduced) {
           lenis.scrollTo(targetY, { duration: 0.75 })
         } else {
-          window.scrollTo({ top: targetY, behavior: 'smooth' })
+          window.scrollTo({ top: targetY, behavior: scrollBehavior })
         }
         return
       }
@@ -55,11 +57,11 @@ export function useProblemScroll() {
     if (card) {
       const stickyH = stickyVisualRef.current?.offsetHeight ?? 280
       const targetOffset = -(stickyH + 16)
-      if (lenis) {
+      if (lenis && !reduced) {
         lenis.scrollTo(card, { offset: targetOffset, duration: 0.75 })
       } else {
         const y = card.getBoundingClientRect().top + window.scrollY + targetOffset
-        window.scrollTo({ top: y, behavior: 'smooth' })
+        window.scrollTo({ top: y, behavior: scrollBehavior })
       }
     }
   }, [])

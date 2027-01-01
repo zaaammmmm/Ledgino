@@ -133,7 +133,7 @@ export function LandingFooter() {
               type="button"
               onClick={scrollToTop}
               aria-label="Ledgino — Kembali ke atas"
-              className="inline-flex items-center"
+              className="inline-flex min-h-11 items-center"
             >
               <BrandMark tone="dark" size="sm" />
             </button>
@@ -165,7 +165,7 @@ export function LandingFooter() {
                           <button
                             type="button"
                             onClick={() => scrollToSection(targetId)}
-                            className="inline-flex min-h-9 items-center text-left transition-colors hover:text-white"
+                            className="inline-flex min-h-11 items-center text-left transition-colors hover:text-white"
                           >
                             {item.label}
                           </button>
@@ -178,7 +178,7 @@ export function LandingFooter() {
                         {item.type === 'route' ? (
                           <Link
                             to={item.href}
-                            className="inline-flex min-h-9 items-center transition-colors hover:text-white"
+                            className="inline-flex min-h-11 items-center transition-colors hover:text-white"
                           >
                             {item.label}
                           </Link>
@@ -187,7 +187,7 @@ export function LandingFooter() {
                             href={item.href}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex min-h-9 items-center transition-colors hover:text-white"
+                            className="inline-flex min-h-11 items-center transition-colors hover:text-white"
                           >
                             {item.label}
                           </a>

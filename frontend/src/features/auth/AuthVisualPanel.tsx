@@ -68,7 +68,7 @@ export function AuthVisualPanel({
                   aria-selected={isCurrent}
                   aria-label={`Sorotan ${idx + 1}: ${slide.chip}`}
                   onClick={() => setSlideIndex(idx)}
-                  className="flex h-7 items-center px-0.5"
+                  className="flex min-h-11 min-w-11 items-center justify-center"
                 >
                   <span
                     className={`block h-1.5 rounded-full transition-all duration-300 ${
@@ -165,7 +165,7 @@ export function AuthVisualPanel({
                   aria-selected={isCurrent}
                   aria-label={`Sorotan ${idx + 1}: ${slide.chip}`}
                   onClick={() => setSlideIndex(idx)}
-                  className="flex h-7 items-center px-0.5"
+                  className="flex min-h-11 min-w-11 items-center justify-center"
                 >
                   <span
                     className={`block h-1.5 rounded-full transition-all duration-300 ${

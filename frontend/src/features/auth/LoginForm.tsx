@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import {
   isAuthGuardBypassed,
   markAccountCreated,
+  sanitizeRedirectPath,
   setSessionAccountMode,
   setToken,
 } from '@/lib/auth'
@@ -18,12 +19,14 @@ import type { LoginRequest, LoginResponse } from '@/types/api'
 import { BrandMark } from '@/components/BrandMark'
 import { PasswordInputField } from './PasswordInputField'
 
+const DEMO_ENABLED =
+  (import.meta.env.VITE_ENABLE_DEMO_LOGIN as string | undefined) === 'true'
 const DEMO_EMAIL =
-  (import.meta.env.VITE_DEMO_OWNER_EMAIL as string | undefined) ||
-  'demo-juri@ledgino'
+  (import.meta.env.VITE_DEMO_OWNER_EMAIL as string | undefined)?.trim() ?? ''
 const DEMO_PASSWORD =
-  (import.meta.env.VITE_DEMO_OWNER_PASSWORD as string | undefined) ||
-  'demo-juri-ledgino'
+  (import.meta.env.VITE_DEMO_OWNER_PASSWORD as string | undefined) ?? ''
+const CAN_AUTOFILL_DEMO =
+  DEMO_ENABLED && DEMO_EMAIL.length > 0 && DEMO_PASSWORD.length > 0
 
 interface LoginFormProps {
   fromPath?: string
@@ -81,19 +84,20 @@ export function LoginForm({
       setToken(data.token, data.expires_at)
       const target = needsOnboarding
         ? '/onboarding'
-        : fromPath && fromPath !== '/login'
-          ? fromPath
-          : '/dashboard'
+        : sanitizeRedirectPath(fromPath)
       navigate(target, { replace: true })
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         onError(
-          'Email atau kata sandi tidak sesuai. Tekan "Pakai Kredensial Demo" di bawah untuk mengisi akun demo.',
+          CAN_AUTOFILL_DEMO
+            ? 'Email atau kata sandi tidak sesuai. Tekan "Pakai Kredensial Demo" di bawah untuk mengisi akun demo.'
+            : 'Email atau kata sandi tidak sesuai. Periksa kembali kredensial Anda.',
         )
       } else if (err instanceof ApiError && err.status === 429) {
         onError(err.message)
       } else if (isAuthGuardBypassed()) {
         const isDemoAccount =
+          DEMO_EMAIL.length > 0 &&
           email.trim().toLowerCase() === DEMO_EMAIL.toLowerCase()
         setSessionAccountMode(isDemoAccount)
         if (rememberAccount) markAccountCreated()
@@ -106,9 +110,7 @@ export function LoginForm({
         setToken(isDemoAccount ? 'offline-demo-session' : 'local-owner-session')
         const target = needsOnboarding
           ? '/onboarding'
-          : fromPath && fromPath !== '/login'
-            ? fromPath
-            : '/dashboard'
+          : sanitizeRedirectPath(fromPath)
         navigate(target, { replace: true })
         return
       } else {
@@ -216,7 +218,7 @@ export function LoginForm({
           data-auth-field=""
           className="flex items-center justify-between gap-3 pt-0.5 text-xs"
         >
-          <label className="inline-flex items-center gap-2 text-ink-muted">
+          <label className="inline-flex min-h-11 items-center gap-2 text-ink-muted">
             <input
               type="checkbox"
               checked={rememberAccount}
@@ -245,28 +247,30 @@ export function LoginForm({
         </div>
       </form>
 
-      <div className="space-y-3">
-        <div className="flex items-center gap-3 text-xs text-ink-muted">
-          <span className="h-px flex-1 bg-hairline" aria-hidden="true" />
-          <span>Atau coba cepat</span>
-          <span className="h-px flex-1 bg-hairline" aria-hidden="true" />
-        </div>
+      {CAN_AUTOFILL_DEMO && (
+        <div className="space-y-3">
+          <div className="flex items-center gap-3 text-xs text-ink-muted">
+            <span className="h-px flex-1 bg-hairline" aria-hidden="true" />
+            <span>Atau coba cepat</span>
+            <span className="h-px flex-1 bg-hairline" aria-hidden="true" />
+          </div>
 
-        <button
-          type="button"
-          onClick={handleAutoFillDemo}
-          className="nav-btn-wipe nav-btn-wipe-soft t-press inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-hairline bg-canvas px-4 text-xs font-semibold text-ink hover:border-accent/40"
-        >
-          <span>Pakai Kredensial Demo ({DEMO_EMAIL})</span>
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={handleAutoFillDemo}
+            className="nav-btn-wipe nav-btn-wipe-soft t-press inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-hairline bg-canvas px-4 text-xs font-semibold text-ink hover:border-accent/40"
+          >
+            <span>Pakai Kredensial Demo ({DEMO_EMAIL})</span>
+          </button>
+        </div>
+      )}
 
       <p className="text-center text-xs text-ink-muted">
         Belum punya akun?{' '}
         <button
           type="button"
           onClick={onSwitchToRegister}
-          className="font-semibold text-accent transition-colors hover:text-accent-hover hover:underline"
+          className="inline-flex min-h-11 items-center px-1 font-semibold text-accent transition-colors hover:text-accent-hover hover:underline"
         >
           Daftar Akun
         </button>

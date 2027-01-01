@@ -1,4 +1,5 @@
 import { resetTourSeen } from '@/data/dashboard/onboardingTourSteps'
+import { isAuthGuardBypassed } from '@/lib/auth'
 import { ApiError } from '@/lib/http'
 import { appendCustomStocks, createStockApi } from '@/lib/stockTemplates'
 import {
@@ -19,11 +20,19 @@ export async function persistOnboardingData(
   profile: UmkmSetupProfile,
   addedStocks: KitchenStock[],
 ): Promise<PersistOnboardingResult> {
+  const allowOfflineFallback = isAuthGuardBypassed()
+
   try {
     await syncUmkmProfileToApi(profile)
   } catch (err) {
-    if (err instanceof ApiError && err.status === 400) {
-      return { error: err.message, wasInitialOnboarding: false }
+    if (err instanceof ApiError || !allowOfflineFallback) {
+      return {
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Gagal menyimpan profil usaha ke server. Coba lagi.',
+        wasInitialOnboarding: false,
+      }
     }
     saveUmkmProfile(profile)
   }
@@ -35,6 +44,15 @@ export async function persistOnboardingData(
         await createStockApi(item)
       } catch (err) {
         if (err instanceof ApiError && err.status === 409) continue
+        if (err instanceof ApiError || !allowOfflineFallback) {
+          return {
+            error:
+              err instanceof Error
+                ? `Gagal menyimpan stok ${item.menu_name}: ${err.message}`
+                : `Gagal menyimpan stok ${item.menu_name} ke server.`,
+            wasInitialOnboarding: false,
+          }
+        }
         offlinePending.push(item)
       }
     }

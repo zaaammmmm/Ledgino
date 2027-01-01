@@ -11,4 +11,16 @@ export default defineConfig({
       '@': path.resolve(import.meta.dirname, './src'),
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'vendor-three', test: /node_modules[\\/]three/ },
+            { name: 'vendor-motion', test: /node_modules[\\/](gsap|lenis)/ },
+          ],
+        },
+      },
+    },
+  },
 })

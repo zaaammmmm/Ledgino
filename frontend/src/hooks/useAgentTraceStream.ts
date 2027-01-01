@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ApiError } from '@/lib/http'
 import { mergeTraceEvents, streamAgentTrace } from '@/lib/sse'
 import type { AgentTraceEvent, RunStatus } from '@/types/api'
 
@@ -19,6 +20,16 @@ export interface UseAgentTraceStreamOptions {
 }
 
 const MAX_AUTO_RETRIES = 3
+
+export function isNonRetryableStreamError(err: unknown): boolean {
+  return (
+    err instanceof ApiError &&
+    (err.status === 401 ||
+      err.status === 403 ||
+      err.status === 404 ||
+      err.status === 429)
+  )
+}
 
 function isTerminalEvent(event: AgentTraceEvent): boolean {
   return event.event_type === 'RUN_FINISHED' || event.event_type === 'RUN_FAILED'
@@ -106,7 +117,6 @@ export function useAgentTraceStream({
           lastEventId: lastEventIdRef.current,
           signal: controller.signal,
           onOpen: () => {
-            retryCount = 0
             setStreamState((prev) => ({
               runId: activeRunId,
               events: prev.runId === activeRunId ? prev.events : [],
@@ -116,6 +126,7 @@ export function useAgentTraceStream({
             }))
           },
           onEvent: (event, eventId) => {
+            retryCount = 0
             if (eventId) {
               lastEventIdRef.current = eventId
             }
@@ -162,7 +173,7 @@ export function useAgentTraceStream({
         }
       } catch (err) {
         if (controller.signal.aborted) return
-        if (retryCount < MAX_AUTO_RETRIES) {
+        if (!isNonRetryableStreamError(err) && retryCount < MAX_AUTO_RETRIES) {
           retryCount += 1
           setStreamState((prev) => ({
             runId: activeRunId,

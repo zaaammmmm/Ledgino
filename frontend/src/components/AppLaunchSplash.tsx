@@ -22,6 +22,7 @@ const HOOK_CENTERLINE =
 
 function shouldPlayLaunchSplash(): boolean {
   if (typeof window === 'undefined') return false
+  if (window.location.pathname === '/preview') return false
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     return false
   }

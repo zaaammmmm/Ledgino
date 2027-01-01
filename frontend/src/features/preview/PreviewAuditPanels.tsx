@@ -119,7 +119,7 @@ export function PreviewAuditPanels({
               <button
                 type="button"
                 onClick={onReplayReasoning}
-                className="t-press inline-flex min-h-8 items-center gap-1.5 rounded-full border border-hairline bg-surface px-3 text-[11px] font-semibold text-ink hover:border-ink"
+                className="t-press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-hairline bg-surface px-3.5 text-xs font-semibold text-ink hover:border-ink"
               >
                 <RotateCcw
                   className={`size-3 shrink-0 ${isStreamingReasoning ? 'animate-spin' : ''}`}

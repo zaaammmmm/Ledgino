@@ -83,10 +83,21 @@ export function OutboxLogTab({
         ...prev,
         [auditId]: res.outbound_delivery_status,
       }))
-      setFeedback({
-        type: 'success',
-        message: 'Pesan balasan berhasil dikirim ulang.',
-      })
+      const delivered =
+        res.outbound_delivery_status === 'SENT' ||
+        res.outbound_delivery_status === 'SIMULATOR_LOGGED'
+      setFeedback(
+        delivered
+          ? {
+              type: 'success',
+              message: 'Pesan balasan berhasil dikirim ulang.',
+            }
+          : {
+              type: 'error',
+              message:
+                'Pengiriman ulang gagal. Periksa koneksi WhatsApp lalu coba lagi.',
+            },
+      )
       onRefreshWorkspace?.()
     } catch (err) {
       setFeedback({

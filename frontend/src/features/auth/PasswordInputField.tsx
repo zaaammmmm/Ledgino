@@ -64,7 +64,7 @@ export function PasswordInputField({
           onClick={onToggleVisible}
           aria-pressed={visible}
           aria-label={visible ? hideLabel : showLabel}
-          className="absolute right-1.5 inline-flex size-9 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-subtle hover:text-ink"
+          className="absolute right-0.5 inline-flex size-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-subtle hover:text-ink"
         >
           {visible ? (
             <EyeOff className="size-4" strokeWidth={1.8} aria-hidden="true" />

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { scrollToSection, scrollToTop } from '../hooks/useLenisScroll'
-import { clearJudgeCode, clearToken, getViewerAuthState } from '../lib/auth'
+import { getViewerAuthState, logoutSession } from '../lib/auth'
 import { BrandMark } from './BrandMark'
 import { PublicHeaderAvatarMenu } from './PublicHeaderAvatarMenu'
 import {
@@ -26,6 +26,7 @@ export function PublicHeader() {
   const [, setAuthTick] = useState(0)
   const scrollLockedRef = useRef(false)
   const scrollLockTimerRef = useRef<number | null>(null)
+  const menuToggleBtnRef = useRef<HTMLButtonElement | null>(null)
 
   useEffect(() => {
     let lastY = window.scrollY
@@ -118,9 +119,8 @@ export function PublicHeader() {
     }
   }
 
-  function handleLogout() {
-    clearToken()
-    clearJudgeCode()
+  async function handleLogout() {
+    await logoutSession()
     setMenuOpen(false)
     setAuthTick((n) => n + 1)
   }
@@ -206,6 +206,7 @@ export function PublicHeader() {
 
             <div className="col-span-2 flex justify-end lg:hidden">
               <button
+                ref={menuToggleBtnRef}
                 type="button"
                 aria-expanded={menuOpen}
                 aria-controls="mobile-nav-drawer"
@@ -244,8 +245,9 @@ export function PublicHeader() {
         viewerState={viewerState}
         primaryNavCta={primaryNavCta}
         sectionLinks={SECTION_LINKS}
+        triggerRef={menuToggleBtnRef}
         onSectionClick={handleSectionClick}
-        onLogout={handleLogout}
+        onLogout={() => void handleLogout()}
         onClose={() => setMenuOpen(false)}
       />
     </>

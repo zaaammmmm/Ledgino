@@ -85,9 +85,15 @@
   box-shadow: 0 0 0 2px var(--surface-night), 0 0 0 4px var(--focus-dark);
 }
 
-.onboarding-underline-input:focus,
-.onboarding-underline-input:focus-visible {
+.onboarding-underline-input:focus {
   outline: none;
+  box-shadow: none;
+}
+
+.onboarding-underline-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
   box-shadow: none;
 }
 

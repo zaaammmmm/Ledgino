@@ -4,7 +4,7 @@ import { ArrowRight, ChevronDown, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { BrandMark } from '@/components/BrandMark'
 import { FALLBACK_SHOWCASE } from '@/data/previewMock'
-import { apiFetch } from '@/lib/http'
+import { ApiError, apiFetch } from '@/lib/http'
 import type { PreviewShowcaseResponse } from '@/types/api'
 import { PreviewAuditPanels } from './PreviewAuditPanels'
 import { PreviewHeroBento } from './PreviewHeroBento'
@@ -14,6 +14,7 @@ export function PreviewPage() {
   const [liveData, setLiveData] = useState<PreviewShowcaseResponse | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isOffline, setIsOffline] = useState(false)
+  const [offlineReason, setOfflineReason] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [techDrawerOpen, setTechDrawerOpen] = useState(false)
 
@@ -45,6 +46,7 @@ export function PreviewPage() {
   function handleRetry() {
     setIsLoading(true)
     setIsOffline(false)
+    setOfflineReason(null)
     setReloadKey((k) => k + 1)
   }
 
@@ -57,11 +59,17 @@ export function PreviewPage() {
         if (cancelled) return
         setLiveData(res)
         setIsOffline(false)
+        setOfflineReason(null)
       })
-      .catch(() => {
+      .catch((err) => {
         if (cancelled) return
         setLiveData(null)
         setIsOffline(true)
+        setOfflineReason(
+          err instanceof ApiError && err.status === 429
+            ? 'Batas permintaan sementara tercapai (HTTP 429). Menampilkan data contoh lokal.'
+            : 'Server tinjauan tidak terjangkau saat ini. Menampilkan data contoh lokal.',
+        )
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false)
@@ -164,11 +172,12 @@ export function PreviewPage() {
             {!isLoading && isOffline && (
               <button
                 type="button"
+                aria-label="Perbarui data tinjauan"
                 onClick={handleRetry}
-                className="t-press inline-flex min-h-11 items-center gap-2 rounded-full border border-hairline bg-surface px-4 text-xs sm:text-sm font-semibold text-ink hover:border-ink"
+                className="t-press inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-hairline bg-surface px-3 sm:px-4 text-xs sm:text-sm font-semibold text-ink hover:border-ink"
               >
                 <RefreshCw className="size-3.5 shrink-0" strokeWidth={1.85} aria-hidden="true" />
-                <span className="hidden sm:inline">Perbarui</span>
+                <span className="sr-only sm:not-sr-only">Perbarui</span>
               </button>
             )}
 
@@ -183,7 +192,39 @@ export function PreviewPage() {
         </div>
       </header>
 
-      <main className="t-page-enter mx-auto w-full max-w-6xl flex-1 space-y-4 px-4 py-5 sm:px-6 sm:py-6 lg:space-y-6 lg:px-8 lg:py-8">
+      <main
+        aria-busy={isLoading}
+        className="t-page-enter mx-auto w-full max-w-6xl flex-1 space-y-4 px-4 py-5 sm:px-6 sm:py-6 lg:space-y-6 lg:px-8 lg:py-8"
+      >
+        {isLoading && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center gap-2.5 rounded-[14px] border border-hairline bg-surface px-4 py-3 text-xs font-medium text-ink-muted"
+          >
+            <RefreshCw className="size-3.5 animate-spin text-accent" aria-hidden="true" />
+            <span>Memuat cuplikan tinjauan terbaru dari server...</span>
+          </div>
+        )}
+
+        {!isLoading && isOffline && offlineReason && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-wait-border bg-wait-bg px-4 py-3 text-xs font-medium text-wait"
+          >
+            <span>{offlineReason}</span>
+            <button
+              type="button"
+              onClick={handleRetry}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-wait-border bg-surface px-3.5 text-xs font-semibold text-ink hover:border-ink"
+            >
+              <RefreshCw className="size-3.5" aria-hidden="true" />
+              <span>Coba Muat Ulang</span>
+            </button>
+          </div>
+        )}
+
         <PreviewHeroBento
           data={data}
           quotaTotal={quotaTotal}

@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useRef, type CSSProperties, type RefObject } from 'react'
 import { ArrowRight, LayoutGrid, LogOut, UserRound } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { ViewerAuthState } from '../lib/auth'
@@ -21,6 +21,7 @@ interface PublicHeaderMobileDrawerProps {
   viewerState: ViewerAuthState
   primaryNavCta: { to: string; label: string }
   sectionLinks: readonly PublicHeaderSectionLink[]
+  triggerRef: RefObject<HTMLButtonElement | null>
   onSectionClick: (sectionId: string) => void
   onLogout: () => void
   onClose: () => void
@@ -33,13 +34,61 @@ export function PublicHeaderMobileDrawer({
   viewerState,
   primaryNavCta,
   sectionLinks,
+  triggerRef,
   onSectionClick,
   onLogout,
   onClose,
 }: PublicHeaderMobileDrawerProps) {
   const drawerTabIndex = menuOpen ? 0 : -1
+  const asideRef = useRef<HTMLElement | null>(null)
+  const wasOpenRef = useRef(false)
   const profile = loadUmkmProfile() ?? DEFAULT_UMKM_PROFILE
   const initials = getBusinessInitials(profile.businessName)
+
+  useEffect(() => {
+    const aside = asideRef.current
+    if (!menuOpen) {
+      if (wasOpenRef.current) {
+        wasOpenRef.current = false
+        triggerRef.current?.focus()
+      }
+      return
+    }
+    wasOpenRef.current = true
+    if (!aside) return
+
+    const getFocusable = () =>
+      Array.from(
+        aside.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      )
+
+    const rafId = window.requestAnimationFrame(() => {
+      getFocusable()[0]?.focus()
+    })
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return
+      const focusable = getFocusable()
+      if (focusable.length === 0) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+
+    aside.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.cancelAnimationFrame(rafId)
+      aside.removeEventListener('keydown', onKeyDown)
+    }
+  }, [menuOpen, triggerRef])
 
   return (
     <div
@@ -59,7 +108,11 @@ export function PublicHeaderMobileDrawer({
       />
 
       <aside
+        ref={asideRef}
         id="mobile-nav-drawer"
+        role={menuOpen ? 'dialog' : undefined}
+        aria-modal={menuOpen ? true : undefined}
+        aria-label="Menu navigasi mobile"
         className="sm-panel absolute inset-0 flex flex-col justify-between overflow-y-auto bg-canvas px-4 pt-4 pb-6"
       >
         <div className="divide-y divide-hairline overflow-hidden rounded-[20px] border border-hairline bg-surface px-4">

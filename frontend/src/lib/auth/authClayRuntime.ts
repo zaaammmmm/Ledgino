@@ -28,6 +28,7 @@ export interface AuthClaySharedRefs {
 export interface MountedAuthClayStage {
   stageGroup: THREE.Group
   refs: ClaySceneRefs
+  renderOnce: () => void
   dispose: () => void
 }
 
@@ -58,6 +59,7 @@ export function mountAuthClayStage(
   const width = container.clientWidth || 420
   const height = container.clientHeight || 300
   renderer.setSize(width, height)
+  renderer.domElement.setAttribute('aria-hidden', 'true')
   container.innerHTML = ''
   container.appendChild(renderer.domElement)
 
@@ -143,6 +145,7 @@ export function mountAuthClayStage(
       camera.bottom = -f / 2
       camera.updateProjectionMatrix()
       renderer.setSize(w, h)
+      renderer.render(scene, camera)
     }
   })
   resizeObserver.observe(container)
@@ -203,6 +206,26 @@ export function mountAuthClayStage(
   } else {
     rafId = window.requestAnimationFrame(animate)
   }
+
+  const onContextLost = (e: Event) => {
+    e.preventDefault()
+    window.cancelAnimationFrame(rafId)
+  }
+
+  const onContextRestored = () => {
+    if (reducedMotion) {
+      renderer.render(scene, camera)
+    } else {
+      window.cancelAnimationFrame(rafId)
+      rafId = window.requestAnimationFrame(animate)
+    }
+  }
+
+  renderer.domElement.addEventListener('webglcontextlost', onContextLost)
+  renderer.domElement.addEventListener(
+    'webglcontextrestored',
+    onContextRestored,
+  )
 
   const onPointerDown = (e: PointerEvent) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return
@@ -267,9 +290,15 @@ export function mountAuthClayStage(
   return {
     stageGroup,
     refs,
+    renderOnce: () => renderer.render(scene, camera),
     dispose: () => {
       window.cancelAnimationFrame(rafId)
       resizeObserver.disconnect()
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost)
+      renderer.domElement.removeEventListener(
+        'webglcontextrestored',
+        onContextRestored,
+      )
       container.removeEventListener('pointerdown', onPointerDown)
       container.removeEventListener('pointermove', onPointerMove)
       container.removeEventListener('pointerup', endDrag)

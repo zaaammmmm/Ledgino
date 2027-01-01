@@ -1,3 +1,7 @@
+import type { LogoutResponse } from '../types/api'
+import { apiFetch } from './http'
+import { clearOnboardingPending, clearUmkmProfile } from './umkmProfile'
+
 const TOKEN_KEY = 'ledgino_token'
 const EXPIRES_KEY = 'ledgino_token_expires_at'
 const JUDGE_CODE_KEY = 'ledgino_judge_code'
@@ -10,11 +14,35 @@ const DEMO_OWNER_EMAIL =
 
 export type ViewerAuthState = 'authenticated' | 'returning' | 'visitor'
 
+function safeSessionGet(key: string): string | null {
+  try {
+    return sessionStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function safeSessionSet(key: string, value: string): void {
+  try {
+    sessionStorage.setItem(key, value)
+  } catch {
+    // Ignore restricted storage or quota errors
+  }
+}
+
+function safeSessionRemove(key: string): void {
+  try {
+    sessionStorage.removeItem(key)
+  } catch {
+    // Ignore restricted storage errors
+  }
+}
+
 export function getToken(): string | null {
-  const token = sessionStorage.getItem(TOKEN_KEY)
+  const token = safeSessionGet(TOKEN_KEY)
   if (!token) return null
 
-  const expiresAt = sessionStorage.getItem(EXPIRES_KEY)
+  const expiresAt = safeSessionGet(EXPIRES_KEY)
   if (expiresAt && Date.parse(expiresAt) <= Date.now()) {
     clearToken()
     return null
@@ -23,26 +51,26 @@ export function getToken(): string | null {
 }
 
 export function setToken(token: string, expiresAt?: string): void {
-  sessionStorage.setItem(TOKEN_KEY, token)
+  safeSessionSet(TOKEN_KEY, token)
   if (expiresAt) {
-    sessionStorage.setItem(EXPIRES_KEY, expiresAt)
+    safeSessionSet(EXPIRES_KEY, expiresAt)
   } else {
-    sessionStorage.removeItem(EXPIRES_KEY)
+    safeSessionRemove(EXPIRES_KEY)
   }
 }
 
 export function clearToken(): void {
-  sessionStorage.removeItem(TOKEN_KEY)
-  sessionStorage.removeItem(EXPIRES_KEY)
-  sessionStorage.removeItem(IS_DEMO_SESSION_KEY)
+  safeSessionRemove(TOKEN_KEY)
+  safeSessionRemove(EXPIRES_KEY)
+  safeSessionRemove(IS_DEMO_SESSION_KEY)
 }
 
 export function setSessionAccountMode(isDemo: boolean): void {
-  sessionStorage.setItem(IS_DEMO_SESSION_KEY, isDemo ? 'true' : 'false')
+  safeSessionSet(IS_DEMO_SESSION_KEY, isDemo ? 'true' : 'false')
 }
 
 export function isDemoSession(): boolean {
-  const flag = sessionStorage.getItem(IS_DEMO_SESSION_KEY)
+  const flag = safeSessionGet(IS_DEMO_SESSION_KEY)
   if (flag === 'true') return true
   if (flag === 'false') return false
   // Unauthenticated preview bypass (no token) defaults to demo mode; authenticated sessions default to non-demo unless marked.
@@ -78,28 +106,59 @@ export function getViewerAuthState(): ViewerAuthState {
   return 'visitor'
 }
 
-// ponytail: temporary auth guard bypass for dashboard preview without backend; restore `import.meta.env.DEV &&` or set VITE_ENABLE_AUTH_GUARD=true before production release
+export function computeAuthGuardBypassed(
+  isDev: boolean,
+  guardFlag: string | undefined,
+): boolean {
+  return isDev && guardFlag !== 'true'
+}
+
 export function isAuthGuardBypassed(): boolean {
-  return (
-    (import.meta.env.VITE_ENABLE_AUTH_GUARD as string | undefined) !== 'true'
+  return computeAuthGuardBypassed(
+    import.meta.env.DEV,
+    import.meta.env.VITE_ENABLE_AUTH_GUARD as string | undefined,
   )
 }
 
 export function getJudgeCode(): string | null {
-  return sessionStorage.getItem(JUDGE_CODE_KEY)
+  return safeSessionGet(JUDGE_CODE_KEY)
 }
 
 export function setJudgeCode(code: string): void {
   const trimmed = code.trim()
   if (trimmed) {
-    sessionStorage.setItem(JUDGE_CODE_KEY, trimmed)
+    safeSessionSet(JUDGE_CODE_KEY, trimmed)
   } else {
-    sessionStorage.removeItem(JUDGE_CODE_KEY)
+    safeSessionRemove(JUDGE_CODE_KEY)
   }
 }
 
 export function clearJudgeCode(): void {
-  sessionStorage.removeItem(JUDGE_CODE_KEY)
+  safeSessionRemove(JUDGE_CODE_KEY)
+}
+
+export function sanitizeRedirectPath(fromPath?: string): string {
+  if (
+    typeof fromPath === 'string' &&
+    fromPath.startsWith('/') &&
+    !fromPath.startsWith('//') &&
+    fromPath !== '/login'
+  ) {
+    return fromPath
+  }
+  return '/dashboard'
+}
+
+export async function logoutSession(): Promise<void> {
+  if (isAuthenticated()) {
+    await apiFetch<LogoutResponse>('/api/auth/logout', {
+      method: 'POST',
+    }).catch(() => undefined)
+  }
+  clearToken()
+  clearJudgeCode()
+  clearOnboardingPending()
+  clearUmkmProfile()
 }
 
 export function getSessionEmail(): string | null {
@@ -123,7 +182,7 @@ export function getSessionEmail(): string | null {
 
 export function isJurySession(): boolean {
   if (getJudgeCode()) return true
-  const demoFlag = sessionStorage.getItem(IS_DEMO_SESSION_KEY)
+  const demoFlag = safeSessionGet(IS_DEMO_SESSION_KEY)
   if (demoFlag === 'true') return true
   if (demoFlag === 'false') return false
   const token = getToken()

@@ -12,6 +12,7 @@ interface SlideSwapContext {
   baseYaw: { value: number }
   shownSlideRef: { current: number }
   swapTlRef: { current: gsap.core.Timeline | null }
+  renderOnce?: () => void
 }
 
 // Sequential GSAP diorama swap while preserving the user's last rotated angle
@@ -24,6 +25,7 @@ export function applyAuthClaySlideSwap({
   baseYaw,
   shownSlideRef,
   swapTlRef,
+  renderOnce,
 }: SlideSwapContext) {
   refs.updateMode(mode, activeSlide)
 
@@ -43,6 +45,7 @@ export function applyAuthClaySlideSwap({
       g.position.set(0, 0, 0)
       g.rotation.set(0, 0, 0)
     })
+    renderOnce?.()
     return
   }
 

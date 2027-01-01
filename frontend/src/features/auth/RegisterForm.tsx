@@ -264,7 +264,7 @@ export function RegisterForm({
         </div>
 
         <div data-auth-field="" className="pt-0.5">
-          <label className="flex items-start gap-2.5 text-xs leading-relaxed text-ink-muted">
+          <label className="flex min-h-11 items-center gap-2.5 text-xs leading-relaxed text-ink-muted">
             <input
               id="register-terms"
               name="acceptedTerms"
@@ -274,7 +274,7 @@ export function RegisterForm({
                 setAcceptedTerms(e.target.checked)
                 if (errorMessage) onError(null)
               }}
-              className="mt-0.5 size-4 shrink-0 rounded border-input-border accent-accent"
+              className="size-4 shrink-0 rounded border-input-border accent-accent"
             />
             <span>
               Saya menyetujui{' '}
@@ -313,7 +313,7 @@ export function RegisterForm({
         <button
           type="button"
           onClick={onSwitchToLogin}
-          className="font-semibold text-accent transition-colors hover:text-accent-hover hover:underline"
+          className="inline-flex min-h-11 items-center px-1 font-semibold text-accent transition-colors hover:text-accent-hover hover:underline"
         >
           Masuk
         </button>

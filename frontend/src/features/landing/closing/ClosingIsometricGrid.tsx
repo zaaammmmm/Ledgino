@@ -313,7 +313,7 @@ export function ClosingIsometricGrid({
                     onSelect(idx)
                   }
                 }}
-                className="cursor-pointer outline-none"
+                className="cursor-pointer outline-none focus-visible:stroke-[#7dd3fc] focus-visible:stroke-[2.5]"
               />
             </g>
           )

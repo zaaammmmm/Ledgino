@@ -1,11 +1,6 @@
 import type { AgentTraceEvent } from '../types/api'
 import { getJudgeCode, getToken } from './auth'
-import { ApiError, notifyUnauthorized } from './http'
-
-const API_BASE_URL = (
-  (import.meta.env.VITE_API_BASE_URL as string | undefined) ??
-  'http://localhost:8080'
-).replace(/\/+$/, '')
+import { API_BASE_URL, ApiError, notifyUnauthorized } from './http'
 
 export interface RawSseFrame {
   id: string | null
@@ -131,10 +126,12 @@ export async function streamAgentTrace(
   try {
     while (true) {
       const { value, done } = await reader.read()
-      if (done) break
-
-      buffer += decoder.decode(value, { stream: true })
-      const { frames, remainder } = extractSseFrames(buffer)
+      buffer += done
+        ? decoder.decode()
+        : decoder.decode(value, { stream: true })
+      const { frames, remainder } = extractSseFrames(
+        done && buffer.trim() ? `${buffer}\n\n` : buffer,
+      )
       buffer = remainder
 
       for (const frame of frames) {
@@ -147,6 +144,8 @@ export async function streamAgentTrace(
           // Abaikan frame non-JSON agar stream tetap berjalan.
         }
       }
+
+      if (done) break
     }
   } finally {
     reader.releaseLock()

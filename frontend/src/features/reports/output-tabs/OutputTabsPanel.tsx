@@ -185,7 +185,10 @@ export function OutputTabsPanel({
     setActionFeedback(null)
     try {
       const res = await retryOutboundMessage(auditId)
-      if (res.outbound_delivery_status === 'SENT') {
+      const delivered =
+        res.outbound_delivery_status === 'SENT' ||
+        res.outbound_delivery_status === 'SIMULATOR_LOGGED'
+      if (delivered) {
         setActionFeedback({
           type: 'success',
           text: 'Pesan balasan berhasil dikirim ulang.',
