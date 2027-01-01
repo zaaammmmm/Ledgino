@@ -455,6 +455,8 @@ struct RunState {
     names: HashMap<Uuid, String>,
     payments: HashMap<Uuid, PaymentCheck>,
     has_unseen_chats: bool,
+    /// `get_pending_chats` has answered at least once.
+    queue_read: bool,
     proposals: Vec<FunctionCall>,
 }
 
@@ -488,10 +490,16 @@ impl RunState {
             && self.chats_without_proposal().is_empty()
     }
 
+    /// The queue was read and holds no chat that still needs a proposal.
+    fn nothing_left_to_do(&self) -> bool {
+        self.queue_read && !self.has_unseen_chats && self.chats_without_proposal().is_empty()
+    }
+
     /// Learns from a finished read tool: which chats exist and whether the plan changed.
     fn observe(&mut self, call: &FunctionCall, response: &Value) {
         match call.name.as_str() {
             "get_pending_chats" => {
+                self.queue_read |= response["chats"].is_array();
                 for chat in response["chats"].as_array().into_iter().flatten() {
                     if let Some(id) = uuid_field(chat, "chat_id") {
                         self.seen_chats.insert(id);
@@ -560,6 +568,9 @@ impl RunState {
     fn closing_summary(&self, model_text: &str) -> String {
         if self.proposals.is_empty() {
             return match model_text.trim() {
+                "" if self.seen_chats.is_empty() && !self.has_unseen_chats => {
+                    "Tidak ada pesanan baru yang cocok untuk diproses.".to_string()
+                }
                 "" => "Agen selesai tanpa usulan.".to_string(),
                 text => text.chars().take(MAX_SUMMARY_CHARS).collect(),
             };
@@ -637,7 +648,11 @@ fn result_summary(tool: &str, results: &[(&FunctionCall, &Value)], state: &RunSt
         "get_pending_chats" => {
             let chats = results.iter().filter_map(|(_, r)| r["chats"].as_array()).flatten();
             let names: Vec<String> = chats.map(|chat| display_name(&chat["sender"])).collect();
-            vec![format!("Ada {} pesanan: {}", names.len(), names.join(", "))]
+            if names.is_empty() {
+                vec!["Tidak ada pesanan baru yang cocok".to_string()]
+            } else {
+                vec![format!("Ada {} pesanan: {}", names.len(), names.join(", "))]
+            }
         }
         "inspect_receipt_image" => {
             let read = results.iter().filter(|(_, r)| r["has_receipt"] == true).count();
@@ -707,7 +722,15 @@ async fn run_loop(
     trace::append(db, run_id, trace::event("RUN_STARTED", 1, None, started, None)).await?;
 
     while state.steps < MAX_STEPS && state.tool_calls < MAX_TOOL_CALLS {
-        let turn = gemini.generate(SYSTEM_PROMPT, &contents, &declarations).await?;
+        let turn = match gemini.generate(SYSTEM_PROMPT, &contents, &declarations).await {
+            // Nothing is left to do, so only the closing words are missing. Not a failure.
+            Err(GeminiError::EmptyResponse { reason }) if state.nothing_left_to_do() => {
+                tracing::warn!(%run_id, %reason, "Gemini gave no closing text");
+                model_finished = true;
+                break;
+            }
+            result => result?,
+        };
         state.steps += 1;
         state.add_usage(turn.usage);
         contents.push(turn.content);
@@ -1140,6 +1163,55 @@ mod tests {
         assert_eq!(result["wamid.demo.a2"].name, HOLD);
         assert_eq!(result["wamid.demo.a2"].args["anomaly_category"], "AMOUNT_DISCREPANCY");
         assert_eq!(result["sim.demo.a3"].name, ALLOCATE);
+    }
+
+    /// The owner presses the button again when everything already has a proposal.
+    #[tokio::test]
+    #[ignore]
+    async fn live_agent_loop_without_new_orders() {
+        let (_guard, state) = test_state().await;
+        reset(&state, ScenarioTag::ScenarioA).await;
+        sqlx::query("UPDATE incoming_chats SET processing_status = 'AWAITING_APPROVAL'")
+            .persistent(false)
+            .execute(&state.db)
+            .await
+            .unwrap();
+        let gemini = GeminiClient::new(
+            state.http.clone(),
+            &state.config.gemini_api_key,
+            &state.config.gemini_model,
+        );
+        let run_id = new_run(&state).await;
+        let goal = "Rekonsiliasi seluruh pesanan kloter SABTU_PAGI: periksa bukti transfer terhadap \
+                    mutasi e-wallet, cegah struk tidak cocok memotong kuota, lalu ajukan alokasi yang valid.";
+        let report = run_loop(&state.db, &gemini, TEST_OWNER, run_id, goal).await.unwrap();
+        println!("langkah {} ringkasan: {}", report.steps, report.summary);
+        assert_eq!(report.status, "COMPLETED");
+    }
+
+    /// Gemini sometimes garbles its closing words when the queue is empty.
+    #[tokio::test]
+    #[ignore]
+    async fn agent_loop_finishes_without_closing_words_only_when_done() {
+        let (_guard, state) = test_state().await;
+        for (chat_status, finishes) in [("AWAITING_APPROVAL", true), ("UNPROCESSED", false)] {
+            reset(&state, ScenarioTag::ScenarioA).await;
+            sqlx::query("UPDATE incoming_chats SET processing_status = $1")
+                .persistent(false)
+                .bind(chat_status)
+                .execute(&state.db)
+                .await
+                .unwrap();
+            let turns = vec![json!([call("get_pending_chats", json!({}))]), json!([])];
+            let (gemini, _) = scripted_gemini(turns).await;
+            let run_id = new_run(&state).await;
+            let result = run_loop(&state.db, &gemini, TEST_OWNER, run_id, "tes").await;
+            assert_eq!(result.is_ok(), finishes);
+            if let Ok(report) = result {
+                assert_eq!(report.status, "COMPLETED");
+                assert!(report.summary.starts_with("Tidak ada pesanan baru"));
+            }
+        }
     }
 
     /// T-06: 20 paid boxes, 15 in stock; the last 5 are offered the next slot.
