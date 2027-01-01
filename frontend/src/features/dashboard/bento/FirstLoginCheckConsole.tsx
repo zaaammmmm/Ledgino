@@ -1,15 +1,15 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
-  ArrowUp,
   CheckCircle2,
   ChevronDown,
   KeyRound,
   Loader2,
   RefreshCw,
   RotateCcw,
+  SendHorizontal,
   SlidersHorizontal,
   Wrench,
 } from 'lucide-react'
@@ -190,6 +190,13 @@ export function FirstLoginCheckConsole({
 }: FirstLoginCheckConsoleProps) {
   const [techControlsOpen, setTechControlsOpen] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    const el = textareaRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`
+  }, [goalPrompt])
 
   const hasConversation = Boolean(run || events.length > 0)
   const badge = STREAM_BADGE[connectionState]
@@ -720,58 +727,69 @@ export function FirstLoginCheckConsole({
           </div>
         )}
 
-        {/* 3. Prompt-Kit PromptInput Composer (anchored at bottom of the SAME container) */}
+        {/* 3. WhatsApp-style Inline Chat Composer */}
         <form
           onSubmit={(e) => {
             e.preventDefault()
             if (!isBusy) onSubmitCheck()
           }}
-          className="rounded-[16px] sm:rounded-[18px] border border-input-border bg-canvas p-3 transition-colors focus-within:border-ink focus-within:bg-surface focus-within:ring-2 focus-within:ring-ink/20"
+          className="space-y-1.5"
         >
-          <label htmlFor="custom-check-prompt" className="sr-only">
-            Perintah pemeriksaan pesanan untuk asisten
-          </label>
-          <textarea
-            ref={textareaRef}
-            id="custom-check-prompt"
-            rows={2}
-            value={goalPrompt}
-            onChange={(e) => onGoalPromptChange(e.target.value)}
-            onKeyDown={handleComposerKeyDown}
-            disabled={isBusy}
-            placeholder="Tulis perintah di sini, atau pilih dari daftar di atas..."
-            className="w-full resize-none bg-transparent px-1 py-1 text-base sm:text-sm font-medium leading-relaxed text-ink placeholder:text-ink-muted/85 focus:outline-none disabled:opacity-60"
-          />
-
-          <div className="mt-2.5 flex flex-col gap-2 border-t border-hairline/70 pt-2.5 sm:flex-row sm:items-center sm:justify-between">
-            <span
-              className={`text-xs sm:text-[11px] font-medium text-ink-muted ${
-                isBusy ? 'block' : 'hidden sm:inline'
-              }`}
-            >
-              {isBusy
-                ? 'Asisten sedang memeriksa, mohon tunggu sebentar...'
-                : 'Tekan Enter untuk mengirim, Shift+Enter untuk baris baru.'}
-            </span>
+          <div className="flex items-end gap-2 rounded-[24px] border border-input-border bg-canvas py-1.5 pl-4 pr-1.5 transition-colors focus-within:border-ink focus-within:bg-surface focus-within:ring-2 focus-within:ring-ink/15">
+            <label htmlFor="custom-check-prompt" className="sr-only">
+              Perintah pemeriksaan pesanan untuk asisten
+            </label>
+            <textarea
+              ref={textareaRef}
+              id="custom-check-prompt"
+              rows={1}
+              spellCheck={false}
+              value={goalPrompt}
+              onChange={(e) => onGoalPromptChange(e.target.value)}
+              onKeyDown={handleComposerKeyDown}
+              disabled={isBusy}
+              placeholder="Tulis perintah periksa bukti transfer..."
+              className="max-h-[120px] min-h-[44px] w-full flex-1 resize-none bg-transparent py-2.5 text-sm font-normal leading-relaxed text-ink placeholder:text-ink-muted focus:outline-none disabled:opacity-60"
+            />
 
             <button
               type="submit"
               disabled={isBusy}
-              className="t-press inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white hover:bg-ink-hover disabled:opacity-55 whitespace-nowrap sm:min-h-11 sm:w-auto sm:px-4 sm:py-2"
+              aria-label={isBusy ? 'Sedang memeriksa bukti transfer' : 'Kirim perintah periksa bukti transfer'}
+              title={isBusy ? 'Sedang memeriksa...' : 'Periksa Struk'}
+              className="t-press inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-ink text-white transition-colors hover:bg-ink-hover disabled:opacity-55 sm:h-11 sm:w-auto sm:gap-1.5 sm:px-4"
             >
               {isBusy ? (
                 <>
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  <span>Sedang Memeriksa...</span>
+                  <span className="hidden text-xs font-semibold sm:inline">
+                    Memeriksa...
+                  </span>
                 </>
               ) : (
                 <>
-                  <span>Periksa Struk</span>
-                  <ArrowUp className="size-4" strokeWidth={2} aria-hidden="true" />
+                  <span className="hidden text-xs font-semibold sm:inline">
+                    Periksa
+                  </span>
+                  <SendHorizontal
+                    className="size-[18px] translate-x-px sm:size-4"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
                 </>
               )}
             </button>
           </div>
+
+          <p
+            className={`px-2 text-[11px] font-normal text-ink-muted ${
+              isBusy ? 'block' : 'hidden sm:block'
+            }`}
+          >
+            {isBusy
+              ? 'Asisten sedang memeriksa bukti transfer, mohon tunggu sebentar...'
+              : 'Tekan Enter untuk mengirim, Shift+Enter untuk baris baru.'}
+          </p>
         </form>
       </div>
     </div>
