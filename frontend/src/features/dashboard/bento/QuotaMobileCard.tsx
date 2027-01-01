@@ -38,7 +38,7 @@ export function QuotaMobileCard({
         <h2 className="text-sm font-bold text-ink">Kapasitas Loyang</h2>
         <Link
           to="/stok"
-          className="text-xs font-semibold text-accent underline no-underline hover:underline"
+          className="inline-flex min-h-11 items-center px-1 text-xs font-semibold text-accent underline no-underline hover:underline"
         >
           Semua jadwal
         </Link>

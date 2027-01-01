@@ -81,7 +81,7 @@ export function StockCalendarWeekView({
       </header>
 
       <div
-        role="list"
+        role="group"
         aria-label="Kalender mingguan kuota dapur"
         className="t-scroll-strip -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 snap-x snap-mandatory sm:mx-0 sm:grid sm:grid-cols-4 sm:gap-2.5 sm:overflow-visible sm:px-0 sm:pb-0 md:grid-cols-7"
       >

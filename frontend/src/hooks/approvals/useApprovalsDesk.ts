@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { readNumber, readString } from '@/lib/approvalHelpers'
 import type { MediumEditState } from '@/lib/approvalHelpers'
@@ -26,6 +26,7 @@ export function useApprovalsDesk() {
   const [busyId, setBusyId] = useState<string | null>(null)
   const [batchBusy, setBatchBusy] = useState(false)
   const [feedback, setFeedback] = useState<ApprovalFeedback | null>(null)
+  const submittingRef = useRef(false)
 
   const chatsById = useMemo(
     () => new Map((workspace?.chats ?? []).map((c) => [c.id, c])),
@@ -107,7 +108,8 @@ export function useApprovalsDesk() {
     item: PendingApproval,
     action: HighApprovalDecisionRequest['action'],
   ) {
-    if (busyId) return
+    if (submittingRef.current || busyId !== null || batchBusy) return
+    submittingRef.current = true
     setBusyId(item.id)
     setFeedback(null)
 
@@ -121,6 +123,7 @@ export function useApprovalsDesk() {
             : 'Saran penahanan diabaikan. Kuota dapur tidak berubah.',
       })
       setBusyId(null)
+      submittingRef.current = false
       return
     }
 
@@ -153,11 +156,12 @@ export function useApprovalsDesk() {
       })
     } finally {
       setBusyId(null)
+      submittingRef.current = false
     }
   }
 
   async function decideMediumBatch(action: 'APPROVE' | 'REJECT') {
-    if (batchBusy) return
+    if (submittingRef.current || busyId !== null || batchBusy) return
     const selectedItems = mediumRiskItems.filter(
       (item) => getMediumEdit(item).selected,
     )
@@ -169,6 +173,7 @@ export function useApprovalsDesk() {
       return
     }
 
+    submittingRef.current = true
     setBatchBusy(true)
     setFeedback(null)
 
@@ -185,6 +190,7 @@ export function useApprovalsDesk() {
             : `${selectedItems.length} pesanan ditolak. Kuota dapur tetap utuh.`,
       })
       setBatchBusy(false)
+      submittingRef.current = false
       return
     }
 
@@ -225,6 +231,7 @@ export function useApprovalsDesk() {
       })
     } finally {
       setBatchBusy(false)
+      submittingRef.current = false
     }
   }
 
@@ -256,6 +263,7 @@ export function useApprovalsDesk() {
     mediumRiskItems,
     busyId,
     batchBusy,
+    isSubmitting: busyId !== null || batchBusy,
     feedback,
     selectedMediumCount,
     totalRemainingQuota,

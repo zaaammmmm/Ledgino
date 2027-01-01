@@ -119,9 +119,6 @@ export function DashboardPage() {
             errorMessage={errorMessage}
             actionMessage={actionMessage}
             selectedScenario={selectedScenario}
-            judgeCodeDraft={judgeCodeDraft}
-            onJudgeCodeDraftChange={setJudgeCodeDraft}
-            onSaveJudgeCode={handleSaveJudgeCode}
             onEnableMockMode={enableMockMode}
             onRefreshWorkspace={refreshWorkspace}
           />

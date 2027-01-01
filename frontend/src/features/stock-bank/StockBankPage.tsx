@@ -95,9 +95,9 @@ export function StockBankPage() {
             type="button"
             onClick={() => s.setStockFeedback(null)}
             aria-label="Tutup pemberitahuan"
-            className="inline-flex size-8 items-center justify-center rounded-full hover:bg-safe/10"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-safe/10"
           >
-            <X className="size-3.5" aria-hidden="true" />
+            <X className="size-4" aria-hidden="true" />
           </button>
         </div>
       )}

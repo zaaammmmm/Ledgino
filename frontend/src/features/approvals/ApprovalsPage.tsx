@@ -19,6 +19,7 @@ export function ApprovalsPage() {
     mediumRiskItems,
     busyId,
     batchBusy,
+    isSubmitting,
     feedback,
     selectedMediumCount,
     totalRemainingQuota,
@@ -137,7 +138,7 @@ export function ApprovalsPage() {
 
           {feedback && (
             <div
-              role="status"
+              role={feedback.type === 'error' ? 'alert' : 'status'}
               className={`rounded-[16px] border px-4 py-3 text-sm font-semibold ${
                 feedback.type === 'success'
                   ? 'border-safe-border bg-safe-bg text-safe'
@@ -171,6 +172,7 @@ export function ApprovalsPage() {
                 items={highRiskItems}
                 chatsById={chatsById}
                 busyId={busyId}
+                isAnyBusy={isSubmitting}
                 getHighReply={getHighReply}
                 onReplyChange={setHighReply}
                 onDecide={(item, decision) => void decideHighRisk(item, decision)}
@@ -184,6 +186,7 @@ export function ApprovalsPage() {
                 mutationsById={mutationsById}
                 selectedCount={selectedMediumCount}
                 batchBusy={batchBusy}
+                isAnyBusy={isSubmitting}
                 getMediumEdit={getMediumEdit}
                 onUpdateEdit={updateMediumEdit}
                 onDecideBatch={(decision) => void decideMediumBatch(decision)}

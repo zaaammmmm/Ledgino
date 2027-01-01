@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { HelpCircle, RefreshCw } from 'lucide-react'
+import { AlertTriangle, HelpCircle, RefreshCw } from 'lucide-react'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { ONBOARDING_STORAGE_KEY } from '@/data/dashboard/onboardingTourSteps'
 import { WorkspaceProvider } from '@/context/WorkspaceContext'
@@ -28,7 +28,16 @@ function AppShellInner() {
     },
     [navigate],
   )
-  const { workspace, isLoading, isDemoAccount, refreshWorkspace } = useWorkspace()
+  const {
+    workspace,
+    isLoading,
+    isDemoAccount,
+    actionMessage,
+    judgeCode,
+    saveJudgeCode,
+    refreshWorkspace,
+  } = useWorkspace()
+  const [rateLimitJudgeCode, setRateLimitJudgeCode] = useState(judgeCode)
 
   const [umkmProfile, setUmkmProfile] = useState<UmkmSetupProfile | null>(() =>
     loadUmkmProfile(),
@@ -241,6 +250,45 @@ function AppShellInner() {
         key={pathname}
         className="t-page-enter mx-auto w-full max-w-6xl flex-1 px-4 py-4 pb-[calc(6.25rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-6 lg:pl-28 lg:pr-8 lg:py-8 lg:pb-12"
       >
+        {actionMessage?.type === 'rate_limit' && (
+          <div
+            role="alert"
+            aria-live="polite"
+            className="mb-4 rounded-[14px] border border-wait-border bg-wait-bg px-4 py-3.5 text-sm text-wait space-y-3 text-left"
+          >
+            <p className="flex items-start gap-2 font-medium">
+              <AlertTriangle
+                className="mt-0.5 size-4 shrink-0"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>{actionMessage.text}</span>
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor="shell-rate-limit-judge-code" className="sr-only">
+                Kode Akses Juri
+              </label>
+              <input
+                id="shell-rate-limit-judge-code"
+                type="password"
+                value={rateLimitJudgeCode}
+                onChange={(e) => setRateLimitJudgeCode(e.target.value)}
+                placeholder="Masukkan JUDGE_ACCESS_CODE"
+                className="min-h-11 flex-1 min-w-52 rounded-[10px] border border-input-border bg-surface px-3.5 py-2 text-sm text-ink"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  saveJudgeCode(rateLimitJudgeCode)
+                  refreshWorkspace()
+                }}
+                className="t-press min-h-11 rounded-[10px] bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
+              >
+                Simpan Kode Juri
+              </button>
+            </div>
+          </div>
+        )}
         <Outlet />
       </main>
 

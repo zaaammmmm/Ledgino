@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { CSSProperties, FormEvent } from 'react'
 import { Plus, X } from 'lucide-react'
+import { useDialogFocus } from '@/hooks/useDialogFocus'
 import { formatSlotLabel } from '@/lib/formatters'
 import {
   buildKitchenStock,
@@ -41,15 +42,9 @@ export function AddStockDrawer({
   const [stockUnitPrice, setStockUnitPrice] = useState('45000')
   const [formError, setFormError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const dialogRef = useRef<HTMLElement>(null)
 
-  useEffect(() => {
-    if (!isOpen) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isOpen, onClose])
+  useDialogFocus(isOpen, dialogRef, onClose)
 
   if (!isOpen) return null
 
@@ -120,6 +115,10 @@ export function AddStockDrawer({
       onClick={onClose}
     >
       <section
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        tabIndex={-1}
         data-surface="dark"
         aria-label="Form Tambah Stok Produk"
         onClick={(e) => e.stopPropagation()}

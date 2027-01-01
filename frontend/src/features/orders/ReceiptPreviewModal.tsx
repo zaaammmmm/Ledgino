@@ -1,6 +1,7 @@
-import type { RefObject } from 'react'
+import { useRef, type RefObject } from 'react'
 import { X } from 'lucide-react'
 import { ReceiptModalSkeleton } from '@/components/ui/SectionSkeletons'
+import { useDialogFocus } from '@/hooks/useDialogFocus'
 import { formatIdr } from '@/lib/formatters'
 import type { ChatReceiptResponse } from '@/types/api'
 
@@ -23,6 +24,9 @@ export function ReceiptPreviewModal({
   onClose,
   onRetry,
 }: ReceiptPreviewModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogFocus(Boolean(chatId), dialogRef, onClose, closeBtnRef)
+
   if (!chatId) return null
 
   return (
@@ -31,8 +35,10 @@ export function ReceiptPreviewModal({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-labelledby="receipt-modal-title"
         onClick={(e) => e.stopPropagation()}
         className="t-modal-surface w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-[22px] border border-hairline bg-surface shadow-modal text-left"

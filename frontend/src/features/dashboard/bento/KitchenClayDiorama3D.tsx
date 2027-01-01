@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { ChefHat } from 'lucide-react'
 import * as THREE from 'three'
 import { buildKitchenDiorama } from '@/lib/dashboard/kitchenDioramaScene'
 
@@ -13,6 +14,7 @@ export function KitchenClayDiorama3D({
 }: KitchenClayDiorama3DProps) {
   const mountRef = useRef<HTMLDivElement>(null)
   const stateRef = useRef({ fillRatio, isBusy })
+  const [webglUnavailable, setWebglUnavailable] = useState(false)
 
   useEffect(() => {
     stateRef.current = { fillRatio, isBusy }
@@ -30,6 +32,7 @@ export function KitchenClayDiorama3D({
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
     } catch {
+      queueMicrotask(() => setWebglUnavailable(true))
       return
     }
 
@@ -43,6 +46,7 @@ export function KitchenClayDiorama3D({
     const height = container.clientHeight || 320
     renderer.setSize(width, height)
     container.innerHTML = ''
+    renderer.domElement.setAttribute('aria-hidden', 'true')
     container.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
@@ -107,8 +111,18 @@ export function KitchenClayDiorama3D({
 
     const clock = new THREE.Clock()
     let rafId = 0
+    let contextLost = false
+    let isVisible = true
 
-    const animate = () => {
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId)
+        rafId = 0
+      }
+    }
+
+    const renderFrame = () => {
+      if (contextLost) return
       const t = clock.getElapsedTime()
       const { fillRatio: ratio, isBusy: busy } = stateRef.current
 
@@ -132,9 +146,59 @@ export function KitchenClayDiorama3D({
       }
 
       renderer.render(scene, camera)
+    }
+
+    const animate = () => {
+      if (contextLost || !isVisible || reducedMotion) {
+        rafId = 0
+        return
+      }
+      renderFrame()
       rafId = window.requestAnimationFrame(animate)
     }
-    animate()
+
+    const startLoop = () => {
+      if (contextLost || !isVisible) return
+      if (reducedMotion) {
+        renderFrame()
+        return
+      }
+      if (rafId === 0) {
+        rafId = window.requestAnimationFrame(animate)
+      }
+    }
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault()
+      contextLost = true
+      stopLoop()
+      setWebglUnavailable(true)
+    }
+    const onContextRestored = () => {
+      contextLost = false
+      setWebglUnavailable(false)
+      startLoop()
+    }
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost)
+    renderer.domElement.addEventListener(
+      'webglcontextrestored',
+      onContextRestored,
+    )
+
+    const intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        isVisible = entries[0]?.isIntersecting ?? true
+        if (isVisible) {
+          startLoop()
+        } else {
+          stopLoop()
+        }
+      },
+      { threshold: 0.05 },
+    )
+    intersectionObserver.observe(container)
+
+    startLoop()
 
     const resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0]
@@ -149,12 +213,21 @@ export function KitchenClayDiorama3D({
       camera.bottom = -nextFrustum / 2
       camera.updateProjectionMatrix()
       renderer.setSize(w, h)
+      if (reducedMotion && !contextLost) {
+        renderer.render(scene, camera)
+      }
     })
     resizeObserver.observe(container)
 
     return () => {
-      window.cancelAnimationFrame(rafId)
+      stopLoop()
+      intersectionObserver.disconnect()
       resizeObserver.disconnect()
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost)
+      renderer.domElement.removeEventListener(
+        'webglcontextrestored',
+        onContextRestored,
+      )
       window.removeEventListener('pointermove', onPointerMove)
       disposables.forEach((d) => d.dispose())
       renderer.dispose()
@@ -162,11 +235,49 @@ export function KitchenClayDiorama3D({
     }
   }, [])
 
+  const fillPct = Math.min(100, Math.max(0, Math.round(fillRatio * 100)))
+
   return (
-    <div
-      ref={mountRef}
-      aria-hidden="true"
-      className="h-[220px] sm:h-[280px] lg:h-[330px] w-full select-none pointer-events-none"
-    />
+    <div className="relative h-[220px] sm:h-[280px] lg:h-[330px] w-full">
+      <div
+        ref={mountRef}
+        aria-hidden="true"
+        className={`h-full w-full select-none pointer-events-none ${
+          webglUnavailable ? 'hidden' : 'block'
+        }`}
+      />
+      {webglUnavailable && (
+        <div
+          role="img"
+          aria-label={`Ilustrasi statis status dapur: ${fillPct}% kuota terisi`}
+          className="flex h-full w-full flex-col justify-between rounded-[20px] border border-hairline bg-canvas p-6 text-left"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <span className="inline-flex size-11 items-center justify-center rounded-[14px] border border-accent/25 bg-accent-soft text-accent">
+              <ChefHat className="size-5" strokeWidth={1.9} aria-hidden="true" />
+            </span>
+            <span className="rounded-full border border-hairline bg-surface px-3 py-1 text-xs font-semibold text-ink">
+              {isBusy ? 'Agen memeriksa pesanan' : 'Dapur siap menerima PO'}
+            </span>
+          </div>
+          <div className="space-y-2 tabular-nums">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs font-semibold text-ink-muted">
+                Kapasitas Loyang Terisi
+              </span>
+              <span className="font-sans text-2xl font-bold text-ink">
+                {fillPct}%
+              </span>
+            </div>
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-surface border border-hairline">
+              <div
+                style={{ width: `${fillPct}%` }}
+                className="h-full rounded-full bg-accent transition-[width] duration-300"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   )
 }

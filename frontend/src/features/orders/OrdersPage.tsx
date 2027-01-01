@@ -36,27 +36,27 @@ export function OrdersPage() {
   const [modalLoading, setModalLoading] = useState(false)
   const [modalError, setModalError] = useState<string | null>(null)
   const closeBtnRef = useRef<HTMLButtonElement>(null)
+  const receiptAbortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
     document.title = 'Pesanan Masuk | Ledgino'
     return () => {
       document.title = 'Ledgino'
+      receiptAbortRef.current?.abort()
     }
   }, [])
 
-  useEffect(() => {
-    if (!modalChatId) return
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        setModalChatId(null)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    queueMicrotask(() => closeBtnRef.current?.focus())
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [modalChatId])
+  function closeReceiptModal() {
+    receiptAbortRef.current?.abort()
+    receiptAbortRef.current = null
+    setModalChatId(null)
+  }
 
   async function openReceiptModal(chatId: string) {
+    receiptAbortRef.current?.abort()
+    const controller = new AbortController()
+    receiptAbortRef.current = controller
+
     setModalChatId(chatId)
     setModalReceipt(null)
     setModalError(null)
@@ -77,16 +77,22 @@ export function OrdersPage() {
     try {
       const data = await apiFetch<ChatReceiptResponse>(
         `/api/chats/${encodeURIComponent(chatId)}/receipt`,
+        { signal: controller.signal },
       )
+      if (controller.signal.aborted) return
       setModalReceipt(data)
     } catch (err) {
+      if (controller.signal.aborted) return
+      if (err instanceof DOMException && err.name === 'AbortError') return
       setModalError(
         err instanceof Error
           ? `Gagal memuat foto struk: ${err.message}`
           : 'Gagal memuat foto struk dari server.',
       )
     } finally {
-      setModalLoading(false)
+      if (!controller.signal.aborted) {
+        setModalLoading(false)
+      }
     }
   }
 
@@ -216,7 +222,7 @@ export function OrdersPage() {
         error={modalError}
         receipt={modalReceipt}
         closeBtnRef={closeBtnRef}
-        onClose={() => setModalChatId(null)}
+        onClose={closeReceiptModal}
         onRetry={(id) => void openReceiptModal(id)}
       />
 

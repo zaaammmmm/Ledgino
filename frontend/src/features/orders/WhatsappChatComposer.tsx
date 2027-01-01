@@ -64,9 +64,9 @@ export function WhatsappChatComposer({
             type="button"
             onClick={onClearReceipt}
             aria-label="Hapus lampiran foto struk"
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-[#b91c1c] hover:bg-red-50"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[#b91c1c] hover:bg-red-50"
           >
-            <Trash2 className="size-3.5" aria-hidden="true" />
+            <Trash2 className="size-4" aria-hidden="true" />
           </button>
         </div>
       )}
@@ -93,6 +93,9 @@ export function WhatsappChatComposer({
         />
 
         <div className="flex min-w-0 flex-1 items-end rounded-[22px] border border-[#d1d7db] bg-white px-3.5 py-2 focus-within:border-[#00a884]">
+          <label htmlFor="sim-message-text" className="sr-only">
+            Isi pesan uji ke inbox agen
+          </label>
           <textarea
             ref={textareaRef}
             id="sim-message-text"
@@ -103,9 +106,9 @@ export function WhatsappChatComposer({
             onChange={(e) => onMessageChange(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Ketik balasan ke pembeli..."
-            className="no-scrollbar max-h-28 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent text-[13px] leading-snug text-[#111b21] placeholder:text-[#8696a0] focus:outline-none"
+            className="no-scrollbar max-h-28 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent text-[13px] leading-snug text-[#111b21] placeholder:text-[#54656f] focus:outline-none"
           />
-          <span className="ml-2 shrink-0 pb-0.5 font-mono text-[10px] text-[#8696a0] tabular-nums">
+          <span className="ml-2 shrink-0 pb-0.5 font-mono text-[10px] text-[#54656f] tabular-nums">
             {messageText.length}/{maxMessageChars}
           </span>
         </div>

@@ -12,9 +12,6 @@ interface DashboardStatusBannersProps {
   errorMessage: string | null
   actionMessage: ActionMessage | null
   selectedScenario: ScenarioTag
-  judgeCodeDraft: string
-  onJudgeCodeDraftChange: (value: string) => void
-  onSaveJudgeCode: () => void
   onEnableMockMode: (scenario: ScenarioTag) => void
   onRefreshWorkspace: () => void
 }
@@ -25,9 +22,6 @@ export function DashboardStatusBanners({
   errorMessage,
   actionMessage,
   selectedScenario,
-  judgeCodeDraft,
-  onJudgeCodeDraftChange,
-  onSaveJudgeCode,
   onEnableMockMode,
   onRefreshWorkspace,
 }: DashboardStatusBannersProps) {
@@ -85,16 +79,14 @@ export function DashboardStatusBanners({
         </div>
       )}
 
-      {actionMessage && (
+      {actionMessage && actionMessage.type !== 'rate_limit' && (
         <div
           role={actionMessage.type === 'success' ? 'status' : 'alert'}
           aria-live="polite"
           className={`rounded-[14px] border px-4 py-3.5 text-sm space-y-3 ${
             actionMessage.type === 'success'
               ? 'border-safe-border bg-safe-bg text-safe'
-              : actionMessage.type === 'rate_limit'
-                ? 'border-wait-border bg-wait-bg text-wait'
-                : 'border-risk-border bg-risk-bg text-risk'
+              : 'border-risk-border bg-risk-bg text-risk'
           }`}
         >
           <p className="flex items-start gap-2 font-medium">
@@ -113,29 +105,6 @@ export function DashboardStatusBanners({
             )}
             <span>{actionMessage.text}</span>
           </p>
-
-          {actionMessage.type === 'rate_limit' && (
-            <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor="rate-limit-judge-code" className="sr-only">
-                Kode Akses Juri
-              </label>
-              <input
-                id="rate-limit-judge-code"
-                type="password"
-                value={judgeCodeDraft}
-                onChange={(e) => onJudgeCodeDraftChange(e.target.value)}
-                placeholder="Masukkan JUDGE_ACCESS_CODE"
-                className="min-h-11 flex-1 min-w-52 rounded-[10px] border border-input-border bg-surface px-3.5 py-2 text-sm text-ink"
-              />
-              <button
-                type="button"
-                onClick={onSaveJudgeCode}
-                className="min-h-11 rounded-[10px] bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
-              >
-                Simpan Kode Juri
-              </button>
-            </div>
-          )}
         </div>
       )}
     </>

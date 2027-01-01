@@ -37,11 +37,16 @@ export function QuotaSteppedPie({
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (reduced || !pieGroupRef.current) return
 
-    gsap.fromTo(
-      pieGroupRef.current,
-      { scale: 0.9, opacity: 0.4, transformOrigin: '130px 130px' },
-      { scale: 1, opacity: 1, duration: 0.55, ease: 'power3.out' },
-    )
+    const ctx = gsap.context(() => {
+      if (!pieGroupRef.current) return
+      gsap.fromTo(
+        pieGroupRef.current,
+        { scale: 0.9, opacity: 0.4, transformOrigin: '130px 130px' },
+        { scale: 1, opacity: 1, duration: 0.55, ease: 'power3.out' },
+      )
+    }, pieGroupRef)
+
+    return () => ctx.revert()
   }, [activeStock.id])
 
   const {

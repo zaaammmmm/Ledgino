@@ -58,6 +58,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     text: string
   } | null>(null)
   const [reloadTick, setReloadTick] = useState(0)
+  const [pollPaused, setPollPaused] = useState(false)
+  const pollFailuresRef = useRef(0)
 
   const [selectedScenario, setSelectedScenarioState] =
     useState<ScenarioTag>('SCENARIO_A')
@@ -72,6 +74,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   )
 
   const refreshWorkspace = useCallback(() => {
+    pollFailuresRef.current = 0
+    setPollPaused(false)
     setIsLoading(true)
     setIsMockMode(false)
     setErrorMessage(null)
@@ -79,7 +83,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const silentRefreshWorkspace = useCallback(() => {
-    setErrorMessage(null)
     setReloadTick((prev) => prev + 1)
   }, [])
 
@@ -108,6 +111,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setJudgeCodeState(trimmed)
     if (trimmed) {
       setJudgeCode(trimmed)
+      pollFailuresRef.current = 0
+      setPollPaused(false)
+      setActionMessage((prev) => (prev?.type === 'rate_limit' ? null : prev))
     } else {
       clearJudgeCode()
     }
@@ -118,11 +124,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    let cancelled = false
+    const controller = new AbortController()
 
-    apiFetch<WorkspaceStateResponse>('/api/workspace/state')
+    apiFetch<WorkspaceStateResponse>('/api/workspace/state', {
+      signal: controller.signal,
+    })
       .then((data) => {
-        if (cancelled) return
+        if (controller.signal.aborted) return
+        pollFailuresRef.current = 0
+        setPollPaused(false)
         if (typeof data.is_demo === 'boolean') {
           setSessionAccountMode(data.is_demo)
         }
@@ -137,12 +147,40 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         }
       })
       .catch(async (err: unknown) => {
-        if (cancelled) return
+        if (controller.signal.aborted) return
+        if (err instanceof DOMException && err.name === 'AbortError') return
+
         const isUnauthorized = err instanceof ApiError && err.status === 401
-        if (!isUnauthorized && (import.meta.env.DEV || isAuthGuardBypassed())) {
+        const isRateLimited = err instanceof ApiError && err.status === 429
+        const isServerError = err instanceof ApiError && err.status >= 500
+
+        if (isRateLimited) {
+          setPollPaused(true)
+          setActionMessage({
+            type: 'rate_limit',
+            text:
+              err.message ||
+              'Batas permintaan tercapai (HTTP 429). Masukkan Kode Akses Juri untuk melanjutkan.',
+          })
+          setErrorMessage(err.message)
+          return
+        }
+
+        if (isServerError) {
+          pollFailuresRef.current += 1
+          if (pollFailuresRef.current >= 2) {
+            setPollPaused(true)
+          }
+        }
+
+        if (
+          !isUnauthorized &&
+          !isServerError &&
+          (import.meta.env.DEV || isAuthGuardBypassed())
+        ) {
           // Brief 280ms settle in fallback so section skeletons never flash abruptly
           await new Promise((resolve) => window.setTimeout(resolve, 280))
-          if (cancelled) return
+          if (controller.signal.aborted) return
           if (isDemoSession()) {
             setIsMockMode(true)
             setWorkspace(getMockWorkspace(selectedScenarioRef.current))
@@ -162,35 +200,33 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         )
       })
       .finally(() => {
-        if (!cancelled) setIsLoading(false)
+        if (!controller.signal.aborted) setIsLoading(false)
       })
 
     return () => {
-      cancelled = true
+      controller.abort()
     }
   }, [reloadTick])
 
-  // Fast silent polling (3s) when Real-Time mode is ON and tab is visible; also refresh immediately on tab focus.
+  // Fast silent polling (3s) when Real-Time mode is ON, tab is visible, and not paused by 429/5xx.
   useEffect(() => {
-    if (!autoRunEnabled || isMockMode || isLoading) return
+    if (!autoRunEnabled || isMockMode || isLoading || pollPaused) return
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         silentRefreshWorkspace()
       }
     }, 3000)
-    const onVisibilityOrFocus = () => {
+    const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         silentRefreshWorkspace()
       }
     }
-    document.addEventListener('visibilitychange', onVisibilityOrFocus)
-    window.addEventListener('focus', onVisibilityOrFocus)
+    document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
       window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', onVisibilityOrFocus)
-      window.removeEventListener('focus', onVisibilityOrFocus)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [autoRunEnabled, isMockMode, isLoading, silentRefreshWorkspace])
+  }, [autoRunEnabled, isMockMode, isLoading, pollPaused, silentRefreshWorkspace])
 
   const setAutoRunEnabled = useCallback(
     async (enabled: boolean) => {
@@ -399,14 +435,21 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const workspace = useMemo<WorkspaceStateResponse | null>(() => {
     if (!rawWorkspace) return null
-    if (!isMockMode || customStocks.length === 0) return rawWorkspace
+    if (customStocks.length === 0) return rawWorkspace
+    const existingKeys = new Set(
+      rawWorkspace.stocks.map((s) => `${s.sku_code}::${s.po_slot}`),
+    )
     const existingIds = new Set(rawWorkspace.stocks.map((s) => s.id))
     const merged = [
       ...rawWorkspace.stocks,
-      ...customStocks.filter((s) => !existingIds.has(s.id)),
+      ...customStocks.filter(
+        (s) =>
+          !existingIds.has(s.id) &&
+          !existingKeys.has(`${s.sku_code}::${s.po_slot}`),
+      ),
     ]
     return { ...rawWorkspace, stocks: merged }
-  }, [rawWorkspace, isMockMode, customStocks])
+  }, [rawWorkspace, customStocks])
 
   const isDemoAccount = rawWorkspace?.is_demo ?? isDemoSession()
 

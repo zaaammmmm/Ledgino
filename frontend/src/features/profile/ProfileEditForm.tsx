@@ -10,6 +10,7 @@ import {
 
 interface ProfileEditFormProps {
   draft: UmkmSetupProfile
+  isSaving: boolean
   onChange: (patch: Partial<UmkmSetupProfile>) => void
   onCancel: () => void
   onSubmit: (e: FormEvent<HTMLFormElement>) => void
@@ -17,6 +18,7 @@ interface ProfileEditFormProps {
 
 export function ProfileEditForm({
   draft,
+  isSaving,
   onChange,
   onCancel,
   onSubmit,
@@ -171,17 +173,19 @@ export function ProfileEditForm({
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2">
         <button
           type="button"
+          disabled={isSaving}
           onClick={onCancel}
-          className="t-press inline-flex min-h-12 items-center justify-center rounded-full border border-hairline bg-surface px-5 text-sm font-semibold text-ink hover:border-ink/40 hover:bg-canvas"
+          className="t-press inline-flex min-h-12 items-center justify-center rounded-full border border-hairline bg-surface px-5 text-sm font-semibold text-ink hover:border-ink/40 hover:bg-canvas disabled:opacity-55"
         >
           Batal
         </button>
         <button
           type="submit"
-          className="t-press inline-flex min-h-12 flex-1 sm:flex-none items-center justify-center gap-2 rounded-full bg-ink px-6 text-sm font-semibold text-white shadow-[0_3px_0_rgba(2,6,23,0.28)] hover:bg-ink-hover active:shadow-none"
+          disabled={isSaving}
+          className="t-press inline-flex min-h-12 flex-1 sm:flex-none items-center justify-center gap-2 rounded-full bg-ink px-6 text-sm font-semibold text-white shadow-[0_3px_0_rgba(2,6,23,0.28)] hover:bg-ink-hover active:shadow-none disabled:opacity-55"
         >
           <Save className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-          <span>Simpan Perubahan</span>
+          <span>{isSaving ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
         </button>
       </div>
     </form>

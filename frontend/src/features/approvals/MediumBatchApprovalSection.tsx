@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { Check, Minus, Plus } from 'lucide-react'
 import { formatIdr, formatSlotLabel } from '@/lib/formatters'
 import type {
@@ -19,6 +19,7 @@ interface MediumBatchApprovalSectionProps {
   mutationsById: Map<string, BankMutation>
   selectedCount: number
   batchBusy: boolean
+  isAnyBusy: boolean
   getMediumEdit: (item: PendingApproval) => MediumEditState
   onUpdateEdit: (item: PendingApproval, patch: Partial<MediumEditState>) => void
   onDecideBatch: (decision: 'APPROVE' | 'REJECT') => void
@@ -32,10 +33,12 @@ export function MediumBatchApprovalSection({
   mutationsById,
   selectedCount,
   batchBusy,
+  isAnyBusy,
   getMediumEdit,
   onUpdateEdit,
   onDecideBatch,
 }: MediumBatchApprovalSectionProps) {
+  const [confirmReject, setConfirmReject] = useState(false)
   const pagination = usePagination(items, 5)
 
   if (items.length === 0) return null
@@ -76,6 +79,8 @@ export function MediumBatchApprovalSection({
               <div className="flex items-center justify-between gap-3 border-b border-safe-border/60 bg-safe-bg/65 px-4 py-3 sm:px-6">
                 <button
                   type="button"
+                  role="checkbox"
+                  aria-checked={edit.selected}
                   onClick={() => onUpdateEdit(item, { selected: !edit.selected })}
                   className="flex min-w-0 items-center gap-3 text-left"
                 >
@@ -209,18 +214,45 @@ export function MediumBatchApprovalSection({
         </p>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          {confirmReject ? (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={isAnyBusy || selectedCount === 0}
+                onClick={() => {
+                  setConfirmReject(false)
+                  onDecideBatch('REJECT')
+                }}
+                className="t-press inline-flex min-h-12 flex-1 sm:flex-none items-center justify-center rounded-full bg-risk px-5 py-2.5 text-sm font-semibold text-white hover:bg-risk-hover disabled:opacity-45 whitespace-nowrap"
+              >
+                Yakin Tolak ({selectedCount})?
+              </button>
+              <button
+                type="button"
+                disabled={isAnyBusy}
+                onClick={() => setConfirmReject(false)}
+                className="t-press inline-flex min-h-12 items-center justify-center rounded-full border border-hairline bg-surface px-4 py-2.5 text-sm font-semibold text-ink hover:border-ink/40 disabled:opacity-45 whitespace-nowrap"
+              >
+                Batal
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={isAnyBusy || selectedCount === 0}
+              onClick={() => setConfirmReject(true)}
+              className="t-press inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-full border border-hairline bg-surface px-5 py-2.5 text-sm font-semibold text-ink shadow-[0_2px_0_rgba(15,23,42,0.08)] hover:border-ink/40 hover:bg-canvas active:shadow-none disabled:opacity-45 whitespace-nowrap"
+            >
+              Tolak Pilihan
+            </button>
+          )}
           <button
             type="button"
-            disabled={batchBusy || selectedCount === 0}
-            onClick={() => onDecideBatch('REJECT')}
-            className="t-press inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-full border border-hairline bg-surface px-5 py-2.5 text-sm font-semibold text-ink shadow-[0_2px_0_rgba(15,23,42,0.08)] hover:border-ink/40 hover:bg-canvas active:shadow-none disabled:opacity-45 whitespace-nowrap"
-          >
-            Tolak Pilihan
-          </button>
-          <button
-            type="button"
-            disabled={batchBusy || selectedCount === 0}
-            onClick={() => onDecideBatch('APPROVE')}
+            disabled={isAnyBusy || selectedCount === 0}
+            onClick={() => {
+              setConfirmReject(false)
+              onDecideBatch('APPROVE')
+            }}
             className="t-press inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-full bg-accent px-6 py-2.5 text-sm font-bold text-white shadow-[0_3px_0_rgba(7,89,133,0.32)] hover:bg-accent-hover active:shadow-none disabled:opacity-45 whitespace-nowrap"
           >
             {batchBusy ? 'Menyimpan...' : `Setujui & Masak (${selectedCount})`}

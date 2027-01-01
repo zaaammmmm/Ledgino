@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { AlertTriangle, Building2, ReceiptText, ShieldAlert } from 'lucide-react'
 import { formatIdr } from '@/lib/formatters'
 import type { IncomingChatSummary, PendingApproval } from '@/types/api'
@@ -10,6 +10,7 @@ interface HighRiskReviewSectionProps {
   items: PendingApproval[]
   chatsById: Map<string, IncomingChatSummary>
   busyId: string | null
+  isAnyBusy: boolean
   getHighReply: (item: PendingApproval) => string
   onReplyChange: (itemId: string, value: string) => void
   onDecide: (item: PendingApproval, decision: 'APPROVE_HOLD' | 'REJECT') => void
@@ -19,10 +20,12 @@ export function HighRiskReviewSection({
   items,
   chatsById,
   busyId,
+  isAnyBusy,
   getHighReply,
   onReplyChange,
   onDecide,
 }: HighRiskReviewSectionProps) {
+  const [confirmRejectId, setConfirmRejectId] = useState<string | null>(null)
   const pagination = usePagination(items, 3)
 
   if (items.length === 0) return null
@@ -132,20 +135,47 @@ export function HighRiskReviewSection({
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <button
                     type="button"
-                    disabled={busyId !== null}
-                    onClick={() => onDecide(item, 'APPROVE_HOLD')}
+                    disabled={isAnyBusy}
+                    onClick={() => {
+                      setConfirmRejectId(null)
+                      onDecide(item, 'APPROVE_HOLD')
+                    }}
                     className="t-press inline-flex min-h-12 flex-1 items-center justify-center rounded-full bg-ink px-5 text-sm font-semibold text-white shadow-[0_3px_0_rgba(2,6,23,0.3)] hover:bg-ink-hover active:shadow-none disabled:opacity-55"
                   >
                     {isBusy ? 'Menyimpan...' : 'Tahan & Buat Bukti PDF'}
                   </button>
-                  <button
-                    type="button"
-                    disabled={busyId !== null}
-                    onClick={() => onDecide(item, 'REJECT')}
-                    className="t-press inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-full border border-hairline bg-surface px-5 text-sm font-semibold text-ink shadow-[0_2px_0_rgba(15,23,42,0.08)] hover:border-ink/40 hover:bg-canvas active:shadow-none disabled:opacity-55 whitespace-nowrap"
-                  >
-                    Abaikan
-                  </button>
+                  {confirmRejectId === item.id ? (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={isAnyBusy}
+                        onClick={() => {
+                          setConfirmRejectId(null)
+                          onDecide(item, 'REJECT')
+                        }}
+                        className="t-press inline-flex min-h-12 flex-1 sm:flex-none items-center justify-center rounded-full bg-risk px-5 text-sm font-semibold text-white hover:bg-risk-hover disabled:opacity-55 whitespace-nowrap"
+                      >
+                        Yakin Abaikan?
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isAnyBusy}
+                        onClick={() => setConfirmRejectId(null)}
+                        className="t-press inline-flex min-h-12 items-center justify-center rounded-full border border-hairline bg-surface px-4 text-sm font-semibold text-ink hover:border-ink/40 disabled:opacity-55 whitespace-nowrap"
+                      >
+                        Batal
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isAnyBusy}
+                      onClick={() => setConfirmRejectId(item.id)}
+                      className="t-press inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-full border border-hairline bg-surface px-5 text-sm font-semibold text-ink shadow-[0_2px_0_rgba(15,23,42,0.08)] hover:border-ink/40 hover:bg-canvas active:shadow-none disabled:opacity-55 whitespace-nowrap"
+                    >
+                      Abaikan
+                    </button>
+                  )}
                 </div>
               </div>
             </li>

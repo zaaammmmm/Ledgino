@@ -8,6 +8,7 @@ interface ProfileDetailsCardProps {
   savedProfile: UmkmSetupProfile
   draft: UmkmSetupProfile
   isEditing: boolean
+  isSaving: boolean
   savedNotice: string | null
   onStartEditing: () => void
   onCancelEditing: () => void
@@ -19,6 +20,7 @@ export function ProfileDetailsCard({
   savedProfile,
   draft,
   isEditing,
+  isSaving,
   savedNotice,
   onStartEditing,
   onCancelEditing,
@@ -96,7 +98,7 @@ export function ProfileDetailsCard({
               Nama Usaha (UMKM)
             </dt>
             <dd className="text-sm sm:text-base font-bold text-ink">
-              {savedProfile.businessName}
+              {savedProfile.businessName.trim() || 'Belum diisi'}
             </dd>
           </div>
 
@@ -149,6 +151,7 @@ export function ProfileDetailsCard({
         <ProfileEditForm
           key="edit-mode"
           draft={draft}
+          isSaving={isSaving}
           onChange={onChangeDraft}
           onCancel={onCancelEditing}
           onSubmit={onSubmit}

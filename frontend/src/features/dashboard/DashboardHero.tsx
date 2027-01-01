@@ -1,8 +1,14 @@
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { ArrowRight, ShieldAlert } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { CountUpNumber } from '@/components/ui/CountUpNumber'
-import { KitchenClayDiorama3D } from '@/features/dashboard/bento/KitchenClayDiorama3D'
 import { formatIdr } from '@/lib/formatters'
+
+const KitchenClayDiorama3D = lazy(() =>
+  import('@/features/dashboard/bento/KitchenClayDiorama3D').then((m) => ({
+    default: m.KitchenClayDiorama3D,
+  })),
+)
 
 interface DashboardHeroProps {
   greetingName: string
@@ -27,6 +33,19 @@ export function DashboardHero({
   highRiskCount,
   isAgentBusy,
 }: DashboardHeroProps) {
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(min-width: 1024px)').matches
+      : false,
+  )
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)')
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
   const filledBoxes = Math.max(0, totalQuota - remainingQuota)
   const fillPct =
     totalQuota > 0
@@ -262,7 +281,21 @@ export function DashboardHero({
         </div>
 
         <div className="lg:col-span-6">
-          <KitchenClayDiorama3D fillRatio={fillRatio} isBusy={isAgentBusy} />
+          {isDesktop && (
+            <Suspense
+              fallback={
+                <div
+                  className="min-h-[280px] w-full rounded-[22px] border border-hairline bg-canvas/60"
+                  aria-hidden="true"
+                />
+              }
+            >
+              <KitchenClayDiorama3D
+                fillRatio={fillRatio}
+                isBusy={isAgentBusy}
+              />
+            </Suspense>
+          )}
         </div>
       </section>
     </>

@@ -448,16 +448,16 @@ export function FirstLoginCheckConsole({
                 <span className="text-xs font-bold text-ink">
                   Asisten Ledgino
                 </span>
-                {isBusy && latestEvent && (
-                  <span
-                    aria-live="polite"
-                    className="text-[11px] font-medium text-accent truncate max-w-full"
-                  >
-                    {isJury
+                <span
+                  aria-live="polite"
+                  className="text-[11px] font-medium text-accent truncate max-w-full"
+                >
+                  {isBusy && latestEvent
+                    ? isJury
                       ? `Langkah ${latestEvent.step}/6 · ${latestEvent.summary}`
-                      : friendlyStepTitle(latestEvent)}
-                  </span>
-                )}
+                      : friendlyStepTitle(latestEvent)
+                    : ''}
+                </span>
               </div>
 
               {/* Prompt-Kit Collapsible Reasoning & Agent Process Timeline */}

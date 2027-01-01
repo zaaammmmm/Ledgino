@@ -33,23 +33,27 @@ export function CashflowDonutCard({
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (reduced || !donutRef.current) return
 
-    const arcs = donutRef.current.querySelectorAll<SVGCircleElement>(
-      '[data-donut-arc]',
-    )
-    arcs.forEach((arc, idx) => {
-      const target = Number(arc.dataset.targetOffset ?? 0)
-      const length = Number(arc.dataset.circumference ?? 0)
-      gsap.fromTo(
-        arc,
-        { strokeDashoffset: length },
-        {
-          strokeDashoffset: target,
-          duration: 0.8,
-          delay: idx * 0.1,
-          ease: 'power3.out',
-        },
+    const ctx = gsap.context(() => {
+      const arcs = donutRef.current?.querySelectorAll<SVGCircleElement>(
+        '[data-donut-arc]',
       )
-    })
+      arcs?.forEach((arc, idx) => {
+        const target = Number(arc.dataset.targetOffset ?? 0)
+        const length = Number(arc.dataset.circumference ?? 0)
+        gsap.fromTo(
+          arc,
+          { strokeDashoffset: length },
+          {
+            strokeDashoffset: target,
+            duration: 0.8,
+            delay: idx * 0.1,
+            ease: 'power3.out',
+          },
+        )
+      })
+    }, donutRef)
+
+    return () => ctx.revert()
   }, [verifiedRupiah, heldRupiah])
 
   const donutRadius = 66

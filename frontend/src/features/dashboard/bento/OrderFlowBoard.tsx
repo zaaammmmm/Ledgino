@@ -115,14 +115,17 @@ export function OrderFlowBoard({
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (reduced) return
 
-    const items = el.querySelectorAll('[data-priority-item]')
-    if (items.length === 0) return
+    const ctx = gsap.context(() => {
+      const items = el.querySelectorAll('[data-priority-item]')
+      if (items.length === 0) return
+      gsap.fromTo(
+        items,
+        { y: 10, opacity: 0.45 },
+        { y: 0, opacity: 1, duration: 0.42, stagger: 0.05, ease: 'power3.out' },
+      )
+    }, sectionRef)
 
-    gsap.fromTo(
-      items,
-      { y: 10, opacity: 0.45 },
-      { y: 0, opacity: 1, duration: 0.42, stagger: 0.05, ease: 'power3.out' },
-    )
+    return () => ctx.revert()
   }, [chats, events.length])
 
   function handleSubmitCheck() {
@@ -161,7 +164,7 @@ export function OrderFlowBoard({
             disabled={isUpdatingAutoRun}
             aria-pressed={!autoRunEnabled}
             onClick={() => onToggleAutoRun(false)}
-            className={`t-press min-h-8 rounded-full px-3 text-[11px] font-semibold disabled:opacity-60 ${
+            className={`t-press min-h-11 rounded-full px-3.5 text-xs font-semibold disabled:opacity-60 ${
               !autoRunEnabled
                 ? 'bg-ink text-white'
                 : 'text-ink-muted hover:text-ink'
@@ -174,7 +177,7 @@ export function OrderFlowBoard({
             disabled={isUpdatingAutoRun}
             aria-pressed={autoRunEnabled}
             onClick={() => onToggleAutoRun(true)}
-            className={`t-press min-h-8 rounded-full px-3 text-[11px] font-semibold disabled:opacity-60 ${
+            className={`t-press min-h-11 rounded-full px-3.5 text-xs font-semibold disabled:opacity-60 ${
               autoRunEnabled
                 ? 'bg-safe text-white'
                 : 'text-ink-muted hover:text-ink'

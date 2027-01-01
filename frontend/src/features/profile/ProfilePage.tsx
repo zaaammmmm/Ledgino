@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { LogOut, Store } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useWorkspace } from '@/hooks/useWorkspace'
-import { clearToken, isAuthenticated } from '@/lib/auth'
+import { clearToken, isAuthenticated, isAuthGuardBypassed } from '@/lib/auth'
 import { ApiError, apiFetch } from '@/lib/http'
 import {
   DEFAULT_UMKM_PROFILE,
@@ -21,7 +21,8 @@ import { ProfileIdentityCard } from './ProfileIdentityCard'
 
 export function ProfilePage() {
   const navigate = useNavigate()
-  const { workspace, isDemoAccount } = useWorkspace()
+  const { workspace, isDemoAccount, isLoading, errorMessage, refreshWorkspace } =
+    useWorkspace()
 
   const fallbackProfile = isDemoAccount
     ? DEFAULT_UMKM_PROFILE
@@ -32,6 +33,8 @@ export function ProfilePage() {
   )
   const [draft, setDraft] = useState<UmkmSetupProfile>(savedProfile)
   const [isEditing, setIsEditing] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const savingRef = useRef(false)
   const [savedNotice, setSavedNotice] = useState<string | null>(null)
   const [errorNotice, setErrorNotice] = useState<string | null>(null)
 
@@ -88,6 +91,7 @@ export function ProfilePage() {
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (savingRef.current || isSaving) return
     setErrorNotice(null)
     const cleanBusinessName = draft.businessName.trim()
     if (!cleanBusinessName) {
@@ -102,6 +106,8 @@ export function ProfilePage() {
       ewalletNumber: draft.ewalletNumber.trim(),
     }
 
+    savingRef.current = true
+    setIsSaving(true)
     try {
       const synced = await syncUmkmProfileToApi(nextProfile)
       setSavedProfile(synced)
@@ -109,15 +115,22 @@ export function ProfilePage() {
       setIsEditing(false)
       setSavedNotice('Profil usaha dan mutasi e-wallet berhasil disimpan ke server.')
     } catch (err) {
-      if (err instanceof ApiError && err.status === 400) {
-        setErrorNotice(err.message)
+      if (err instanceof ApiError || !isAuthGuardBypassed()) {
+        setErrorNotice(
+          err instanceof Error
+            ? `Gagal menyimpan profil usaha: ${err.message}`
+            : 'Gagal menyimpan profil usaha ke server.',
+        )
         return
       }
       saveUmkmProfile(nextProfile)
       setSavedProfile(nextProfile)
       setDraft(nextProfile)
       setIsEditing(false)
-      setSavedNotice('Profil usaha disimpan lokal (server tidak terjangkau).')
+      setSavedNotice('Profil usaha disimpan lokal (mode pratinjau tanpa server).')
+    } finally {
+      savingRef.current = false
+      setIsSaving(false)
     }
   }
 
@@ -173,6 +186,22 @@ export function ProfilePage() {
         </div>
       </header>
 
+      {errorMessage && (
+        <div
+          role="alert"
+          className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-[16px] border border-risk-border bg-risk-bg px-4 py-3 text-xs sm:text-sm font-semibold text-risk"
+        >
+          <span>{errorMessage}</span>
+          <button
+            type="button"
+            onClick={refreshWorkspace}
+            className="t-press min-h-11 w-full sm:w-auto rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-hover whitespace-nowrap"
+          >
+            Muat Ulang
+          </button>
+        </div>
+      )}
+
       {errorNotice && (
         <div
           role="alert"
@@ -182,29 +211,41 @@ export function ProfilePage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:gap-6 lg:grid-cols-12 lg:items-start">
-        <ProfileIdentityCard
-          displayName={activeDisplayName}
-          category={activeProfile.category}
-          ewalletProvider={activeProfile.ewalletProvider}
-          ewalletNumber={activeProfile.ewalletNumber}
-          whatsappNumber={activeProfile.whatsappNumber}
-          categoryCount={categoryCount}
-          remainingStockCount={remainingStockCount}
-          mutationCount={mutationCount}
-        />
+      {isLoading ? (
+        <div
+          role="status"
+          aria-label="Memuat data profil usaha"
+          className="grid grid-cols-1 gap-4 lg:gap-6 lg:grid-cols-12"
+        >
+          <div className="h-64 animate-pulse rounded-[22px] border border-hairline bg-surface lg:col-span-5" />
+          <div className="h-64 animate-pulse rounded-[22px] border border-hairline bg-surface lg:col-span-7" />
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 lg:gap-6 lg:grid-cols-12 lg:items-start">
+          <ProfileIdentityCard
+            displayName={activeDisplayName}
+            category={activeProfile.category}
+            ewalletProvider={activeProfile.ewalletProvider}
+            ewalletNumber={activeProfile.ewalletNumber}
+            whatsappNumber={activeProfile.whatsappNumber}
+            categoryCount={categoryCount}
+            remainingStockCount={remainingStockCount}
+            mutationCount={mutationCount}
+          />
 
-        <ProfileDetailsCard
-          savedProfile={savedProfile}
-          draft={draft}
-          isEditing={isEditing}
-          savedNotice={savedNotice}
-          onStartEditing={startEditing}
-          onCancelEditing={cancelEditing}
-          onChangeDraft={handleChangeDraft}
-          onSubmit={handleSubmit}
-        />
-      </div>
+          <ProfileDetailsCard
+            savedProfile={savedProfile}
+            draft={draft}
+            isEditing={isEditing}
+            isSaving={isSaving}
+            savedNotice={savedNotice}
+            onStartEditing={startEditing}
+            onCancelEditing={cancelEditing}
+            onChangeDraft={handleChangeDraft}
+            onSubmit={handleSubmit}
+          />
+        </div>
+      )}
     </div>
   )
 }

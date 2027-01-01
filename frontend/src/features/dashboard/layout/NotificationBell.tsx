@@ -10,6 +10,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { useDialogFocus } from '@/hooks/useDialogFocus'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import {
   buildWorkspaceNotifications,
@@ -60,6 +61,9 @@ export function NotificationBell() {
     loadReadNotificationIds(),
   )
   const containerRef = useRef<HTMLDivElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+
+  useDialogFocus(open, dialogRef, () => setOpen(false))
 
   useEffect(() => {
     if (!open) return
@@ -68,14 +72,9 @@ export function NotificationBell() {
         setOpen(false)
       }
     }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
     document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
     }
   }, [open])
 
@@ -139,7 +138,10 @@ export function NotificationBell() {
 
       {open && (
         <div
+          ref={dialogRef}
           role="dialog"
+          aria-modal="true"
+          tabIndex={-1}
           aria-label="Daftar Notifikasi"
           style={{ '--t-origin': 'top right' } as CSSProperties}
           className="t-origin-menu fixed inset-x-3 top-[calc(4.25rem+env(safe-area-inset-top,0px))] z-50 overflow-hidden rounded-[20px] border border-hairline bg-surface text-left shadow-[0_20px_50px_rgba(15,23,42,0.2)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-[calc(100%+8px)] sm:w-[360px]"
@@ -162,7 +164,7 @@ export function NotificationBell() {
               <button
                 type="button"
                 onClick={markAllRead}
-                className="t-press inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold text-accent hover:bg-accent-soft/60"
+                className="t-press inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-xs font-semibold text-accent hover:bg-accent-soft/60"
               >
                 <CheckCheck className="size-3.5" aria-hidden="true" />
                 <span>Tandai dibaca</span>

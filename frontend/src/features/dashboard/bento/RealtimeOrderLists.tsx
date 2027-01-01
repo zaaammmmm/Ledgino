@@ -195,7 +195,7 @@ export function RealtimeOrderLists({
                   type="button"
                   disabled={isBusy}
                   onClick={onRunCheck}
-                  className="t-press inline-flex min-h-8 items-center rounded-full bg-accent px-3 py-1 text-[11px] font-semibold text-white hover:bg-accent-hover disabled:opacity-60"
+                  className="t-press inline-flex min-h-11 items-center rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-60"
                 >
                   {isBusy ? 'Memeriksa...' : 'Periksa Sekarang'}
                 </button>
@@ -204,7 +204,7 @@ export function RealtimeOrderLists({
           </div>
           <Link
             to="/pesanan"
-            className="inline-flex min-h-10 items-center text-xs font-semibold text-accent hover:text-accent-hover underline whitespace-nowrap"
+            className="inline-flex min-h-11 items-center px-1 text-xs font-semibold text-accent hover:text-accent-hover underline whitespace-nowrap"
           >
             Semua ({totalChatsCount})
           </Link>

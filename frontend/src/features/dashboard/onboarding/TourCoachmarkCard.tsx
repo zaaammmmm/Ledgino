@@ -76,15 +76,15 @@ export function TourCoachmarkCard({
             aria-label="Perkecil panduan"
             title="Perkecil panduan"
             onClick={onMinimize}
-            className="t-press inline-flex size-8 items-center justify-center rounded-full text-ink-muted hover:bg-canvas hover:text-ink"
+            className="t-press inline-flex size-11 items-center justify-center rounded-full text-ink-muted hover:bg-canvas hover:text-ink"
           >
-            <Minimize2 className="size-3.5" aria-hidden="true" />
+            <Minimize2 className="size-4" aria-hidden="true" />
           </button>
           <button
             type="button"
             aria-label="Tutup panduan"
             onClick={() => onFinish(false)}
-            className="t-press inline-flex size-8 items-center justify-center rounded-full text-ink-muted hover:bg-canvas hover:text-ink"
+            className="t-press inline-flex size-11 items-center justify-center rounded-full text-ink-muted hover:bg-canvas hover:text-ink"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
@@ -108,7 +108,7 @@ export function TourCoachmarkCard({
           <button
             type="button"
             onClick={onBack}
-            className="t-press inline-flex min-h-10 items-center gap-1 rounded-full border border-hairline bg-surface px-3.5 text-xs font-semibold text-ink hover:border-ink/40"
+            className="t-press inline-flex min-h-11 items-center gap-1 rounded-full border border-hairline bg-surface px-3.5 text-xs font-semibold text-ink hover:border-ink/40"
           >
             <ArrowLeft className="size-3.5" aria-hidden="true" />
             <span>Kembali</span>
@@ -117,7 +117,7 @@ export function TourCoachmarkCard({
           <button
             type="button"
             onClick={() => onFinish(false)}
-            className="t-press inline-flex min-h-10 items-center rounded-full px-2.5 text-xs font-semibold text-ink-muted hover:text-ink"
+            className="t-press inline-flex min-h-11 items-center rounded-full px-3 text-xs font-semibold text-ink-muted hover:text-ink"
           >
             Lewati
           </button>
@@ -127,7 +127,7 @@ export function TourCoachmarkCard({
           <button
             type="button"
             onClick={() => onFinish(true)}
-            className="t-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ink px-4 text-xs font-semibold text-white hover:bg-ink-hover"
+            className="t-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ink px-4 text-xs font-semibold text-white hover:bg-ink-hover"
           >
             <span>Mulai Pakai</span>
             <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -136,7 +136,7 @@ export function TourCoachmarkCard({
           <button
             type="button"
             onClick={onNext}
-            className="t-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ink px-4 text-xs font-semibold text-white hover:bg-ink-hover"
+            className="t-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ink px-4 text-xs font-semibold text-white hover:bg-ink-hover"
           >
             <span>Lanjut</span>
             <ArrowRight className="size-3.5" aria-hidden="true" />

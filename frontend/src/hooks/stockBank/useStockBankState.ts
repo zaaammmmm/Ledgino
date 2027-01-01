@@ -154,11 +154,15 @@ export function useStockBankState(
     ).matches
     if (reduced) return
 
-    gsap.fromTo(
-      el,
-      { opacity: 0, y: 8 },
-      { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' },
-    )
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        el,
+        { opacity: 0, y: 8 },
+        { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' },
+      )
+    }, scheduleContainerRef)
+
+    return () => ctx.revert()
   }, [selectedDayKey, activeDateInputValue, scheduleContainerRef])
 
   async function handleCreateStock(newStock: KitchenStock, feedback: string) {

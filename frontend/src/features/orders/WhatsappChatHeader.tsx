@@ -64,7 +64,7 @@ export function WhatsappChatHeader({
             type="button"
             aria-label="Tutup simulator"
             onClick={onClose}
-            className="t-press inline-flex size-9 items-center justify-center rounded-full text-[#54656f] hover:bg-[#e2e7ea] hover:text-[#111b21]"
+            className="t-press inline-flex size-11 items-center justify-center rounded-full text-[#54656f] hover:bg-[#e2e7ea] hover:text-[#111b21]"
           >
             <X className="size-4.5" strokeWidth={2} aria-hidden="true" />
           </button>
@@ -77,14 +77,14 @@ export function WhatsappChatHeader({
           <button
             type="button"
             onClick={() => onApplyPreset('VALID')}
-            className="t-press inline-flex min-h-8 items-center rounded-full border border-[#d1d7db] bg-white px-3 text-[11px] font-semibold text-[#111b21] hover:border-[#00a884] hover:text-[#008069]"
+            className="t-press inline-flex min-h-11 items-center rounded-full border border-[#d1d7db] bg-white px-3.5 text-xs font-semibold text-[#111b21] hover:border-[#00a884] hover:text-[#008069]"
           >
             Contoh Sah
           </button>
           <button
             type="button"
             onClick={() => onApplyPreset('MISMATCH')}
-            className="t-press inline-flex min-h-8 items-center rounded-full border border-[#d1d7db] bg-white px-3 text-[11px] font-semibold text-[#111b21] hover:border-[#d93025] hover:text-[#b91c1c]"
+            className="t-press inline-flex min-h-11 items-center rounded-full border border-[#d1d7db] bg-white px-3.5 text-xs font-semibold text-[#111b21] hover:border-[#d93025] hover:text-[#b91c1c]"
           >
             Contoh Selisih
           </button>

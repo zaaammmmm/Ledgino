@@ -80,20 +80,27 @@ export function OrdersAnalyticsBoard({
     ).matches
     if (reduced) return
 
-    if (!selectedDay && chartBarsRef.current) {
-      const cols = chartBarsRef.current.querySelectorAll('[data-bar-col]')
-      gsap.fromTo(
-        cols,
-        { scaleY: 0 },
-        { scaleY: 1, duration: 0.55, stagger: 0.045, ease: 'power3.out' },
-      )
-    } else if (selectedDay && detailRef.current) {
-      gsap.fromTo(
-        detailRef.current,
-        { opacity: 0, y: 10 },
-        { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' },
-      )
-    }
+    const scopeRef = !selectedDay ? chartBarsRef : detailRef
+    if (!scopeRef.current) return
+
+    const ctx = gsap.context(() => {
+      if (!selectedDay && chartBarsRef.current) {
+        const cols = chartBarsRef.current.querySelectorAll('[data-bar-col]')
+        gsap.fromTo(
+          cols,
+          { scaleY: 0 },
+          { scaleY: 1, duration: 0.55, stagger: 0.045, ease: 'power3.out' },
+        )
+      } else if (selectedDay && detailRef.current) {
+        gsap.fromTo(
+          detailRef.current,
+          { opacity: 0, y: 10 },
+          { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' },
+        )
+      }
+    }, scopeRef)
+
+    return () => ctx.revert()
   }, [selectedDay, activeDateInputValue, chats.length])
 
   return (
