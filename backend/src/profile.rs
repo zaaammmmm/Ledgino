@@ -51,6 +51,15 @@ fn empty_profile() -> UmkmProfileDto {
     }
 }
 
+pub(crate) fn normalize_wa_digits(raw: &str) -> String {
+    let digits: String = raw.chars().filter(|c| c.is_ascii_digit()).collect();
+    if digits.starts_with('0') {
+        format!("62{}", digits.trim_start_matches('0'))
+    } else {
+        digits
+    }
+}
+
 /// GET /api/profile
 pub async fn get_profile(
     session: AuthSession,
@@ -105,6 +114,17 @@ pub async fn update_profile(
             "whatsapp_number wajib diisi (maks 32 karakter).",
         ));
     }
+    let normalized_wa = normalize_wa_digits(whatsapp_number);
+    if normalized_wa.len() < 8 {
+        return Err(AppError::validation(
+            "whatsapp_number wajib berisi minimal 8 digit angka.",
+        ));
+    }
+    if !session.is_demo(&state.config) && normalized_wa == normalize_wa_digits(DEFAULT_WHATSAPP) {
+        return Err(AppError::conflict(
+            "Nomor WhatsApp tersebut dicadangkan untuk akun demo.",
+        ));
+    }
     let ewallet_provider = req.ewallet_provider.trim();
     if ewallet_provider.is_empty() || ewallet_provider.len() > 40 {
         return Err(AppError::validation(
@@ -145,9 +165,28 @@ pub async fn update_profile(
     .fetch_one(&state.db)
     .await
     .map_err(|err| {
+        if let sqlx::Error::Database(ref db_err) = err {
+            if db_err.code().as_deref() == Some("23505") {
+                return AppError::conflict(
+                    "Nomor WhatsApp tersebut sudah terdaftar pada akun lain.",
+                );
+            }
+        }
         tracing::error!(error = %err, "failed to upsert owner profile");
         AppError::internal("gagal menyimpan profil usaha")
     })?;
 
     Ok(Json(saved))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalizes_indonesian_whatsapp_numbers_consistently() {
+        assert_eq!(normalize_wa_digits("0812-3456-7890"), "6281234567890");
+        assert_eq!(normalize_wa_digits("+62 812 3456 7890"), "6281234567890");
+        assert_eq!(normalize_wa_digits(DEFAULT_WHATSAPP), "6281234567890");
+    }
 }

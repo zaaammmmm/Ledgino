@@ -12,8 +12,11 @@ mod rate_limit;
 mod webhooks;
 mod workspace;
 
-use axum::extract::State;
+use axum::extract::{Request, State};
+use axum::http::header::{self, HeaderName};
 use axum::http::{HeaderValue, Method, StatusCode};
+use axum::middleware::{self, Next};
+use axum::response::Response;
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use serde::Serialize;
@@ -21,7 +24,7 @@ use sqlx::PgPool;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
-use tower_http::cors::{Any, CorsLayer};
+use tower_http::cors::CorsLayer;
 use tower_http::limit::RequestBodyLimitLayer;
 use tower_http::trace::TraceLayer;
 use tracing_subscriber::EnvFilter;
@@ -77,14 +80,64 @@ fn build_cors(allowed_origins: &[String]) -> CorsLayer {
         .filter_map(|origin| HeaderValue::from_str(origin).ok())
         .collect();
 
-    let layer = CorsLayer::new()
-        .allow_methods([Method::GET, Method::POST, Method::PUT, Method::OPTIONS])
-        .allow_headers(Any);
+    let allowed_headers = [
+        header::AUTHORIZATION,
+        header::CONTENT_TYPE,
+        HeaderName::from_static("x-judge-code"),
+        HeaderName::from_static("last-event-id"),
+    ];
 
-    if origins.is_empty() {
-        layer.allow_origin(Any)
-    } else {
-        layer.allow_origin(origins)
+    CorsLayer::new()
+        .allow_methods([Method::GET, Method::POST, Method::PUT, Method::OPTIONS])
+        .allow_headers(allowed_headers)
+        .allow_origin(origins)
+}
+
+async fn security_headers(req: Request, next: Next) -> Response {
+    let path = req.uri().path().to_string();
+    let mut resp = next.run(req).await;
+    let headers = resp.headers_mut();
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    headers.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    headers.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("strict-origin-when-cross-origin"),
+    );
+    if path.starts_with("/api/auth/")
+        || path.ends_with("/receipt")
+        || path.ends_with("/iasc-bundle.pdf")
+    {
+        headers.insert(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("no-store"),
+        );
+    }
+    resp
+}
+
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+
+    #[cfg(unix)]
+    let terminate = async {
+        if let Ok(mut sig) =
+            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        {
+            sig.recv().await;
+        }
+    };
+
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+
+    tokio::select! {
+        _ = ctrl_c => tracing::info!("received Ctrl+C, starting graceful shutdown"),
+        _ = terminate => tracing::info!("received SIGTERM, starting graceful shutdown"),
     }
 }
 
@@ -126,6 +179,7 @@ fn build_router(state: AppState) -> Router {
             get(pdf::download_iasc_bundle),
         )
         .merge(agent::router())
+        .layer(middleware::from_fn(security_headers))
         .layer(RequestBodyLimitLayer::new(1024 * 1024)) // 1 MB hard ceiling
         .layer(cors)
         .layer(TraceLayer::new_for_http())
@@ -169,6 +223,49 @@ async fn main() {
         .await
         .expect("failed to bind TCP listener");
     axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown_signal())
         .await
         .expect("server terminated with error");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::routing::get;
+
+    #[tokio::test]
+    async fn attaches_security_headers_and_no_store_on_sensitive_paths() {
+        let app = Router::new()
+            .route("/api/health", get(|| async { "ok" }))
+            .route("/api/auth/login", get(|| async { "ok" }))
+            .layer(middleware::from_fn(security_headers));
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let health = client
+            .get(format!("http://{addr}/api/health"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(
+            health.headers().get("x-content-type-options").unwrap(),
+            "nosniff"
+        );
+        assert_eq!(health.headers().get("x-frame-options").unwrap(), "DENY");
+        assert!(health.headers().get("cache-control").is_none());
+
+        let login = client
+            .get(format!("http://{addr}/api/auth/login"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(login.headers().get("cache-control").unwrap(), "no-store");
+
+        server.abort();
+    }
 }

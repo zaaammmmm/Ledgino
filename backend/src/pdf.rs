@@ -132,7 +132,7 @@ pub fn render_iasc_pdf(data: &IascPdfData) -> Result<Vec<u8>, AppError> {
         Mm(297.0),
         "Layer 1",
     );
-    let layer = doc.get_page(page1).get_layer(layer1);
+    let mut layer = doc.get_page(page1).get_layer(layer1);
     let font_regular = doc
         .add_builtin_font(BuiltinFont::Helvetica)
         .map_err(|_| AppError::internal("gagal memuat font PDF Helvetica"))?;
@@ -143,16 +143,19 @@ pub fn render_iasc_pdf(data: &IascPdfData) -> Result<Vec<u8>, AppError> {
     let left_x = 15.0_f32;
     let mut y = 282.0_f32;
 
-    let write_block = |y: &mut f32,
-                       text: &str,
-                       size: f32,
-                       bold: bool,
-                       max_chars: usize,
-                       line_step: f32| {
+    let mut write_block = |y: &mut f32,
+                           text: &str,
+                           size: f32,
+                           bold: bool,
+                           max_chars: usize,
+                           line_step: f32| {
         let font = if bold { &font_bold } else { &font_regular };
         for line in wrap_text(text, max_chars) {
-            if *y < 18.0 {
-                break;
+            // REL-10: add a new A4 page instead of silently truncating long evidence/messages.
+            if *y < 20.0 {
+                let (next_page, next_layer) = doc.add_page(Mm(210.0), Mm(297.0), "Layer 1");
+                layer = doc.get_page(next_page).get_layer(next_layer);
+                *y = 282.0;
             }
             layer.use_text(line, size, Mm(left_x), Mm(*y), font);
             *y -= line_step;
@@ -462,7 +465,9 @@ pub async fn download_iasc_bundle(
         message_text: row.message_text,
     };
 
-    let pdf_bytes = render_iasc_pdf(&pdf_data)?;
+    let pdf_bytes = tokio::task::spawn_blocking(move || render_iasc_pdf(&pdf_data))
+        .await
+        .map_err(|_| AppError::internal("gagal merender PDF IASC"))??;
     let disposition = format!("attachment; filename=\"iasc-bundle-{}.pdf\"", row.id);
 
     let mut resp = (StatusCode::OK, pdf_bytes).into_response();
@@ -510,6 +515,37 @@ mod tests {
         assert!(bytes.len() > 500);
         assert_eq!(data.sender_phone_masked, "62812****0103");
         assert_eq!(format_idr(360_000), "Rp360.000");
+    }
+
+    #[test]
+    fn renders_multi_page_pdf_when_content_exceeds_single_a4_page() {
+        let long_text = "Bukti ketidaksesuaian pembayaran sangat panjang untuk menguji pagination. "
+            .repeat(60);
+        let data = IascPdfData {
+            approval_id: Uuid::new_v4(),
+            chat_id: Uuid::new_v4(),
+            approval_status: "APPROVED".to_string(),
+            source_channel: "WEB_SIMULATOR".to_string(),
+            sender_display_name: "Hendra Wijaya [DATA SINTETIS DEMO]".to_string(),
+            sender_phone_masked: mask_phone("6281200000103"),
+            received_at: Utc::now(),
+            decided_at: Some(Utc::now()),
+            created_at: Utc::now(),
+            receipt_sha256: "b".repeat(64),
+            anomaly_category: "UNVERIFIED_MUTATION".to_string(),
+            claimed_amount_idr: Some(360_000),
+            claimed_reference_code: "REF-LONG-001".to_string(),
+            claimed_sender_name: "Hendra Wijaya".to_string(),
+            mutation_summary: "NIHIL".to_string(),
+            discrepancy_evidence: long_text.clone(),
+            agent_reasoning: long_text.clone(),
+            message_text: long_text,
+        };
+        let bytes = render_iasc_pdf(&data).unwrap();
+        assert!(bytes.starts_with(b"%PDF-"));
+        let as_str = String::from_utf8_lossy(&bytes);
+        let page_boxes = as_str.matches("/MediaBox").count();
+        assert!(page_boxes >= 2, "expected >= 2 PDF pages, got {page_boxes}");
     }
 
     /// Live DB integration test for S3: post-COMMIT META_WA outbox resilience,

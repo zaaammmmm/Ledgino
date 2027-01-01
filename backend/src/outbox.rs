@@ -4,6 +4,8 @@ use chrono::Utc;
 use serde::Serialize;
 use serde_json::{json, Value};
 use sqlx::FromRow;
+use std::collections::HashSet;
+use std::sync::{Mutex, OnceLock};
 use uuid::Uuid;
 
 use crate::auth::AuthSession;
@@ -11,6 +13,33 @@ use crate::error::AppError;
 use crate::AppState;
 
 const GRAPH_API_BASE_URL: &str = "https://graph.facebook.com/v21.0";
+
+/// In-process single-flight guard per `audit_id` to prevent concurrent double-send to Meta WA.
+/// shortcut: single-process guard; add DB `SENDING` status transition if scaled to multiple replicas.
+static IN_FLIGHT_OUTBOX: OnceLock<Mutex<HashSet<Uuid>>> = OnceLock::new();
+
+struct OutboxFlightGuard(Uuid);
+
+impl OutboxFlightGuard {
+    fn try_acquire(audit_id: Uuid) -> Option<Self> {
+        let set = IN_FLIGHT_OUTBOX.get_or_init(|| Mutex::new(HashSet::new()));
+        let mut guard = set.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.insert(audit_id) {
+            Some(Self(audit_id))
+        } else {
+            None
+        }
+    }
+}
+
+impl Drop for OutboxFlightGuard {
+    fn drop(&mut self) {
+        if let Some(set) = IN_FLIGHT_OUTBOX.get() {
+            let mut guard = set.lock().unwrap_or_else(|e| e.into_inner());
+            guard.remove(&self.0);
+        }
+    }
+}
 
 #[derive(Debug, Serialize)]
 pub struct RetryOutboundResponse {
@@ -80,6 +109,11 @@ pub async fn send_meta_wa_text(
 /// Post-COMMIT outbox dispatcher for a single `executed_orders_audit` row.
 /// Never fails the committed transaction; records `SENT` or `FAILED` on the audit row.
 pub async fn dispatch_audit_outbox(state: &AppState, audit_id: Uuid) -> String {
+    let Some(_flight_guard) = OutboxFlightGuard::try_acquire(audit_id) else {
+        tracing::info!(%audit_id, "skipped duplicate concurrent outbox dispatch");
+        return "PENDING".to_string();
+    };
+
     let row: Option<OutboxRow> = sqlx::query_as(
         "SELECT a.outbound_channel, a.outbound_delivery_status, a.outbound_payload_log, c.sender_phone
          FROM executed_orders_audit a
@@ -149,7 +183,7 @@ pub async fn dispatch_audit_outbox(state: &AppState, audit_id: Uuid) -> String {
         "UPDATE executed_orders_audit
          SET outbound_delivery_status = $1,
              outbound_payload_log = outbound_payload_log || $2::jsonb
-         WHERE id = $3",
+         WHERE id = $3 AND outbound_delivery_status IN ('PENDING', 'FAILED')",
     )
     .persistent(false)
     .bind(new_status)
@@ -278,5 +312,15 @@ mod tests {
         assert_eq!(second["messages"][0]["id"], "wamid.out.1");
 
         server.abort();
+    }
+
+    #[test]
+    fn prevents_concurrent_double_dispatch_for_same_audit_id() {
+        let id = Uuid::new_v4();
+        let g1 = OutboxFlightGuard::try_acquire(id);
+        assert!(g1.is_some());
+        assert!(OutboxFlightGuard::try_acquire(id).is_none());
+        drop(g1);
+        assert!(OutboxFlightGuard::try_acquire(id).is_some());
     }
 }

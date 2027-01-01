@@ -1,3 +1,5 @@
+use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
+use argon2::Argon2;
 use axum::extract::{FromRequestParts, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
@@ -7,8 +9,10 @@ use base64::Engine;
 use chrono::{DateTime, Duration, Utc};
 use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
-use sha2::Sha256;
+use sha2::{Digest, Sha256};
 use sqlx::FromRow;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
 use uuid::Uuid;
 
 use crate::config::Config;
@@ -63,9 +67,51 @@ pub struct LogoutResponse {
 
 #[derive(Serialize, Deserialize)]
 struct TokenClaims {
+    #[serde(default)]
+    jti: Option<String>,
     email: String,
     role: String,
     exp: i64,
+}
+
+const MAX_REVOKED_TOKENS: usize = 10_000;
+static REVOKED_TOKENS: OnceLock<Mutex<HashMap<String, i64>>> = OnceLock::new();
+
+fn revoked_store() -> &'static Mutex<HashMap<String, i64>> {
+    REVOKED_TOKENS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn token_revocation_key(claims: &TokenClaims, raw_token: &str) -> String {
+    if let Some(jti) = claims.jti.as_deref().filter(|s| !s.is_empty()) {
+        return jti.to_string();
+    }
+    let mut hasher = Sha256::new();
+    hasher.update(raw_token.as_bytes());
+    hex::encode(hasher.finalize())
+}
+
+fn revoke_token_key(key: String, exp: i64) {
+    let now = Utc::now().timestamp();
+    let mut guard = revoked_store().lock().unwrap_or_else(|e| e.into_inner());
+    if guard.len() >= MAX_REVOKED_TOKENS {
+        guard.retain(|_, &mut v| v > now);
+    }
+    if guard.len() < MAX_REVOKED_TOKENS {
+        guard.insert(key, exp);
+    }
+}
+
+fn is_token_revoked(key: &str) -> bool {
+    let now = Utc::now().timestamp();
+    let mut guard = revoked_store().lock().unwrap_or_else(|e| e.into_inner());
+    match guard.get(key).copied() {
+        Some(exp) if exp > now => true,
+        Some(_) => {
+            guard.remove(key);
+            false
+        }
+        None => false,
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -99,21 +145,17 @@ impl AuthSession {
     }
 }
 
-// shortcut: HMAC-SHA256 + per-user UUID salt instead of argon2/bcrypt to avoid adding crates before code freeze; upgrade to argon2 for production
-fn hash_password(password: &str, secret: &str) -> Result<String, AppError> {
-    if secret.trim().is_empty() {
-        return Err(AppError::internal("AUTH_TOKEN_SECRET belum dikonfigurasi."));
-    }
-    let salt = Uuid::new_v4().simple().to_string();
-    let key = format!("{salt}:{secret}");
-    let mut mac = HmacSha256::new_from_slice(key.as_bytes())
-        .map_err(|_| AppError::internal("gagal inisialisasi hash kata sandi"))?;
-    mac.update(password.as_bytes());
-    let digest_hex = hex::encode(mac.finalize().into_bytes());
-    Ok(format!("{salt}:{digest_hex}"))
+fn hash_password(password: &str) -> Result<String, AppError> {
+    let salt_bytes = *Uuid::new_v4().as_bytes();
+    let salt = SaltString::encode_b64(&salt_bytes)
+        .map_err(|_| AppError::internal("gagal membuat salt kata sandi"))?;
+    Argon2::default()
+        .hash_password(password.as_bytes(), &salt)
+        .map(|hash| hash.to_string())
+        .map_err(|_| AppError::internal("gagal mengenkripsi kata sandi"))
 }
 
-fn verify_password(password: &str, stored: &str, secret: &str) -> bool {
+fn verify_legacy_hmac_password(password: &str, stored: &str, secret: &str) -> bool {
     let Some((salt, expected_hex)) = stored.split_once(':') else {
         return false;
     };
@@ -127,6 +169,35 @@ fn verify_password(password: &str, stored: &str, secret: &str) -> bool {
     mac.update(password.as_bytes());
     let actual_hex = hex::encode(mac.finalize().into_bytes());
     constant_time_eq(&actual_hex, expected_hex)
+}
+
+/// Returns `(verified, needs_rehash)` supporting Argon2id PHC strings and legacy `salt:hmac` hashes.
+fn verify_password(password: &str, stored: &str, secret: &str) -> (bool, bool) {
+    if stored.starts_with("$argon2") {
+        let Ok(parsed) = PasswordHash::new(stored) else {
+            return (false, false);
+        };
+        let ok = Argon2::default()
+            .verify_password(password.as_bytes(), &parsed)
+            .is_ok();
+        (ok, false)
+    } else {
+        let ok = verify_legacy_hmac_password(password, stored, secret);
+        (ok, ok)
+    }
+}
+
+fn is_valid_email(email: &str) -> bool {
+    if email.is_empty() || email.len() > 160 || email.chars().any(char::is_whitespace) {
+        return false;
+    }
+    let Some((local, domain)) = email.split_once('@') else {
+        return false;
+    };
+    !local.is_empty()
+        && !domain.contains('@')
+        && domain.contains('.')
+        && domain.split('.').all(|label| !label.is_empty())
 }
 
 #[derive(FromRow)]
@@ -143,6 +214,7 @@ pub fn issue_token(email: &str, secret: &str) -> Result<(String, DateTime<Utc>),
 
     let expires_at = Utc::now() + Duration::hours(SESSION_TTL_HOURS);
     let claims = TokenClaims {
+        jti: Some(Uuid::new_v4().simple().to_string()),
         email: email.to_string(),
         role: "UMKM_OWNER".to_string(),
         exp: expires_at.timestamp(),
@@ -190,6 +262,12 @@ pub fn verify_token(token: &str, secret: &str) -> Result<AuthSession, AppError> 
     if claims.exp <= now {
         return Err(AppError::unauthorized(
             "Sesi akun demo telah berakhir setelah 24 jam. Silakan masuk kembali untuk melanjutkan pengujian.",
+        ));
+    }
+    let rev_key = token_revocation_key(&claims, token);
+    if is_token_revoked(&rev_key) {
+        return Err(AppError::unauthorized(
+            "Sesi telah diakhiri. Silakan masuk kembali di /login.",
         ));
     }
 
@@ -308,20 +386,34 @@ pub async fn login(
     })?;
 
     if let Some(acc) = account {
-        if acc.password_hash != "demo-env-managed"
-            && verify_password(&req.password, &acc.password_hash, &state.config.auth_token_secret)
-        {
-            let (token, expires_at) = issue_token(&acc.email, &state.config.auth_token_secret)?;
-            return Ok(Json(LoginResponse {
-                token,
-                expires_at,
-                owner: DemoOwnerProfile {
-                    email: acc.email,
-                    display_name: acc.full_name,
-                    role: "UMKM_OWNER",
-                    is_demo: false,
-                },
-            }));
+        if acc.password_hash != "demo-env-managed" {
+            let (verified, needs_rehash) =
+                verify_password(&req.password, &acc.password_hash, &state.config.auth_token_secret);
+            if verified {
+                if needs_rehash {
+                    if let Ok(new_hash) = hash_password(&req.password) {
+                        let _ = sqlx::query(
+                            "UPDATE owner_accounts SET password_hash = $1, updated_at = NOW() WHERE LOWER(email) = $2",
+                        )
+                        .persistent(false)
+                        .bind(&new_hash)
+                        .bind(acc.email.to_ascii_lowercase())
+                        .execute(&state.db)
+                        .await;
+                    }
+                }
+                let (token, expires_at) = issue_token(&acc.email, &state.config.auth_token_secret)?;
+                return Ok(Json(LoginResponse {
+                    token,
+                    expires_at,
+                    owner: DemoOwnerProfile {
+                        email: acc.email,
+                        display_name: acc.full_name,
+                        role: "UMKM_OWNER",
+                        is_demo: false,
+                    },
+                }));
+            }
         }
     }
 
@@ -350,12 +442,12 @@ pub async fn register(
         ));
     }
     let email = req.email.trim().to_ascii_lowercase();
-    if email.is_empty() || email.len() > 160 || !email.contains('@') {
+    if !is_valid_email(&email) {
         return Err(AppError::validation("Format email tidak valid."));
     }
-    if req.password.chars().count() < 6 || req.password.len() > 128 {
+    if req.password.chars().count() < 8 || req.password.len() > 128 {
         return Err(AppError::validation(
-            "Kata sandi minimal 6 karakter dan maksimal 128 karakter.",
+            "Kata sandi minimal 8 karakter dan maksimal 128 karakter.",
         ));
     }
     if email.eq_ignore_ascii_case(state.config.demo_owner_email.trim()) {
@@ -364,7 +456,7 @@ pub async fn register(
         ));
     }
 
-    let password_hash = hash_password(&req.password, &state.config.auth_token_secret)?;
+    let password_hash = hash_password(&req.password)?;
     let insert_res = sqlx::query(
         "INSERT INTO owner_accounts (email, full_name, password_hash, business_name, whatsapp_number, ewallet_number)
          VALUES ($1, $2, $3, $4, '', '')",
@@ -434,7 +526,17 @@ pub async fn session(
     })
 }
 
-pub async fn logout(_session: AuthSession) -> Json<LogoutResponse> {
+pub async fn logout(session: AuthSession, headers: HeaderMap) -> Json<LogoutResponse> {
+    if let Some(token) = extract_bearer(&headers) {
+        if let Some((payload_b64, _)) = token.split_once('.') {
+            if let Ok(payload_bytes) = URL_SAFE_NO_PAD.decode(payload_b64) {
+                if let Ok(claims) = serde_json::from_slice::<TokenClaims>(&payload_bytes) {
+                    let key = token_revocation_key(&claims, token);
+                    revoke_token_key(key, session.expires_at.timestamp());
+                }
+            }
+        }
+    }
     Json(LogoutResponse { logged_out: true })
 }
 
@@ -460,13 +562,42 @@ mod tests {
     }
 
     #[test]
-    fn hashes_and_verifies_password_with_salt() {
+    fn hashes_and_verifies_password_with_argon2id_and_legacy_dual_format() {
         let secret = "test-secret-key-at-least-32-bytes-long";
-        let h1 = hash_password("rahasia123", secret).unwrap();
-        let h2 = hash_password("rahasia123", secret).unwrap();
+        let h1 = hash_password("rahasia123").unwrap();
+        let h2 = hash_password("rahasia123").unwrap();
+        assert!(h1.starts_with("$argon2"));
         assert_ne!(h1, h2);
-        assert!(verify_password("rahasia123", &h1, secret));
-        assert!(!verify_password("salah123", &h1, secret));
+        assert_eq!(verify_password("rahasia123", &h1, secret), (true, false));
+        assert_eq!(verify_password("salah123", &h1, secret), (false, false));
+
+        // Legacy HMAC-SHA256 hash remains verifiable and flags needs_rehash = true
+        let salt = "legacy1234";
+        let mut mac = HmacSha256::new_from_slice(format!("{salt}:{secret}").as_bytes()).unwrap();
+        mac.update(b"rahasia123");
+        let legacy = format!("{salt}:{}", hex::encode(mac.finalize().into_bytes()));
+        assert_eq!(verify_password("rahasia123", &legacy, secret), (true, true));
+        assert_eq!(verify_password("salah123", &legacy, secret), (false, false));
+    }
+
+    #[test]
+    fn revokes_token_on_logout() {
+        let secret = "test-secret-key-at-least-32-bytes-long";
+        let (token, exp) = issue_token("demo-juri@ledgino", secret).unwrap();
+        assert!(verify_token(&token, secret).is_ok());
+        let (payload_b64, _) = token.split_once('.').unwrap();
+        let claims: TokenClaims =
+            serde_json::from_slice(&URL_SAFE_NO_PAD.decode(payload_b64).unwrap()).unwrap();
+        revoke_token_key(token_revocation_key(&claims, &token), exp.timestamp());
+        assert!(verify_token(&token, secret).is_err());
+    }
+
+    #[test]
+    fn validates_email_format_strictly() {
+        assert!(is_valid_email("owner@dapur.id"));
+        assert!(!is_valid_email("invalid@localhost"));
+        assert!(!is_valid_email("bad email@dapur.id"));
+        assert!(!is_valid_email("@dapur.id"));
     }
 
     #[test]

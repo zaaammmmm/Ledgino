@@ -9,19 +9,27 @@ use crate::error::AppError;
 
 type HmacSha256 = Hmac<Sha256>;
 
+const MAX_TRACKED_BUCKETS: usize = 10_000;
+
 /// Simple in-memory sliding-window rate limiter keyed by SHA-256 IP hash.
 /// shortcut: in-memory state resets on container restart; sufficient for single Railway container.
 pub struct RateLimiter {
     window: Duration,
     max_requests: usize,
+    max_buckets: usize,
     buckets: Mutex<HashMap<String, Vec<Instant>>>,
 }
 
 impl RateLimiter {
     pub fn new(max_requests: usize, window: Duration) -> Self {
+        Self::with_max_buckets(max_requests, window, MAX_TRACKED_BUCKETS)
+    }
+
+    fn with_max_buckets(max_requests: usize, window: Duration, max_buckets: usize) -> Self {
         Self {
             window,
             max_requests,
+            max_buckets,
             buckets: Mutex::new(HashMap::new()),
         }
     }
@@ -31,6 +39,16 @@ impl RateLimiter {
         let cutoff = now.checked_sub(self.window).unwrap_or(now);
 
         let mut guard = self.buckets.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.len() >= self.max_buckets {
+            guard.retain(|_, list| {
+                list.retain(|&ts| ts >= cutoff);
+                !list.is_empty()
+            });
+        }
+        if !guard.contains_key(key) && guard.len() >= self.max_buckets {
+            return false;
+        }
+
         let timestamps = guard.entry(key.to_string()).or_default();
         timestamps.retain(|&ts| ts >= cutoff);
 
@@ -43,10 +61,11 @@ impl RateLimiter {
 }
 
 pub fn client_ip_hash(headers: &HeaderMap) -> String {
+    // Use rightmost proxy-appended IP in X-Forwarded-For to resist client-spoofed leftmost entries.
     let raw_ip = headers
         .get("x-forwarded-for")
         .and_then(|v| v.to_str().ok())
-        .and_then(|s| s.split(',').next())
+        .and_then(|s| s.rsplit(',').next())
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .or_else(|| {
@@ -130,5 +149,29 @@ mod tests {
 
         headers.insert("x-judge-code", HeaderValue::from_static("SECRET-JURI-2026"));
         assert!(check_agent_rate_limit(&limiter, "SECRET-JURI-2026", &headers).is_ok());
+    }
+
+    #[test]
+    fn uses_rightmost_forwarded_ip_to_resist_spoofing() {
+        let mut h1 = HeaderMap::new();
+        h1.insert(
+            "x-forwarded-for",
+            HeaderValue::from_static("1.2.3.4, 203.0.113.10"),
+        );
+        let mut h2 = HeaderMap::new();
+        h2.insert(
+            "x-forwarded-for",
+            HeaderValue::from_static("9.9.9.9, 203.0.113.10"),
+        );
+        assert_eq!(client_ip_hash(&h1), client_ip_hash(&h2));
+    }
+
+    #[test]
+    fn caps_bucket_map_to_prevent_unbounded_memory_growth() {
+        let limiter = RateLimiter::with_max_buckets(5, Duration::from_secs(60), 2);
+        assert!(limiter.check_and_record("ip-1"));
+        assert!(limiter.check_and_record("ip-2"));
+        assert!(!limiter.check_and_record("ip-3"));
+        assert!(limiter.check_and_record("ip-1"));
     }
 }

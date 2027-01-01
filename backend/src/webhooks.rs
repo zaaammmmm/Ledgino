@@ -8,14 +8,18 @@ use chrono::{DateTime, Utc};
 use hmac::{Hmac, Mac};
 use image::codecs::jpeg::JpegEncoder;
 use image::imageops::FilterType;
-use image::ImageFormat;
+use image::{ImageFormat, ImageReader, Limits};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
+use std::io::Cursor;
+use std::sync::OnceLock;
+use std::time::Duration;
 use uuid::Uuid;
 
 use crate::auth::AuthSession;
 use crate::error::AppError;
+use crate::rate_limit::RateLimiter;
 use crate::AppState;
 
 type HmacSha256 = Hmac<Sha256>;
@@ -23,8 +27,17 @@ type HmacSha256 = Hmac<Sha256>;
 const GRAPH_API_BASE_URL: &str = "https://graph.facebook.com/v21.0";
 const MAX_MESSAGE_CHARS: usize = 1000;
 const MAX_IMAGE_DIM: u32 = 768;
+const MAX_DECODE_DIM: u32 = 4096;
+const MAX_DECODE_ALLOC_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_COMPRESSED_BYTES: usize = 250 * 1024;
 const MAX_RAW_UPLOAD_BYTES: usize = 1_000_000;
+const MAX_META_MEDIA_BYTES: usize = 5 * 1024 * 1024;
+
+static INCOMING_WEBHOOK_LIMITER: OnceLock<RateLimiter> = OnceLock::new();
+
+fn incoming_webhook_limiter() -> &'static RateLimiter {
+    INCOMING_WEBHOOK_LIMITER.get_or_init(|| RateLimiter::new(30, Duration::from_secs(60)))
+}
 
 #[derive(Deserialize)]
 pub struct NormalizedIncomingMessage {
@@ -164,10 +177,18 @@ pub fn verify_meta_signature(secret: &str, header_value: Option<&str>, raw_body:
 /// Validates MIME (JPEG/PNG/WebP), resizes longest edge to <= 768px, compresses to JPEG (< 250 KB),
 /// and returns `(data_uri, sha256_hex)`.
 pub fn normalize_receipt_bytes(raw_bytes: &[u8]) -> Result<(String, String), AppError> {
-    if raw_bytes.is_empty() || raw_bytes.len() > MAX_RAW_UPLOAD_BYTES {
-        return Err(AppError::validation(
-            "Ukuran gambar struk tidak valid (maks 1 MB sebelum kompresi).",
-        ));
+    normalize_receipt_bytes_with_limit(raw_bytes, MAX_RAW_UPLOAD_BYTES)
+}
+
+fn normalize_receipt_bytes_with_limit(
+    raw_bytes: &[u8],
+    max_raw_bytes: usize,
+) -> Result<(String, String), AppError> {
+    if raw_bytes.is_empty() || raw_bytes.len() > max_raw_bytes {
+        return Err(AppError::validation(format!(
+            "Ukuran gambar struk tidak valid (maks {} MB sebelum kompresi).",
+            (max_raw_bytes / 1_000_000).max(1)
+        )));
     }
 
     let format = image::guess_format(raw_bytes).map_err(|_| {
@@ -179,8 +200,19 @@ pub fn normalize_receipt_bytes(raw_bytes: &[u8]) -> Result<(String, String), App
         ));
     }
 
-    let decoded = image::load_from_memory_with_format(raw_bytes, format)
-        .map_err(|_| AppError::validation("Gagal mendekode gambar struk."))?;
+    // SEC-03: strict dimension & memory ceiling to block decompression bombs
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(MAX_DECODE_DIM);
+    limits.max_image_height = Some(MAX_DECODE_DIM);
+    limits.max_alloc = Some(MAX_DECODE_ALLOC_BYTES);
+
+    let mut reader = ImageReader::with_format(Cursor::new(raw_bytes), format);
+    reader.limits(limits);
+    let decoded = reader.decode().map_err(|_| {
+        AppError::validation(
+            "Gambar struk tidak valid atau dimensinya terlalu besar (maks 4096x4096 px).",
+        )
+    })?;
 
     let resized = if decoded.width() > MAX_IMAGE_DIM || decoded.height() > MAX_IMAGE_DIM {
         decoded.resize(MAX_IMAGE_DIM, MAX_IMAGE_DIM, FilterType::Triangle)
@@ -236,6 +268,35 @@ fn decode_base64_receipt(input: &str) -> Result<Vec<u8>, AppError> {
         .map_err(|_| AppError::validation("Payload base64 gambar struk tidak valid."))
 }
 
+fn is_valid_meta_media_id(media_id: &str) -> bool {
+    !media_id.is_empty()
+        && media_id.len() <= 128
+        && media_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
+fn is_allowed_meta_media_url(url: &str) -> bool {
+    let Ok(parsed) = reqwest::Url::parse(url) else {
+        return false;
+    };
+    #[cfg(test)]
+    if parsed.scheme() == "http" && parsed.host_str() == Some("127.0.0.1") {
+        return true;
+    }
+    if parsed.scheme() != "https" {
+        return false;
+    }
+    let Some(host) = parsed.host_str() else {
+        return false;
+    };
+    let lower = host.to_ascii_lowercase();
+    lower == "fbsbx.com"
+        || lower.ends_with(".fbsbx.com")
+        || lower == "facebook.com"
+        || lower.ends_with(".facebook.com")
+}
+
 /// 2-step Meta Graph API media download: (1) GET /{media_id} -> url, (2) GET {url} -> bytes.
 async fn fetch_meta_media(
     http: &reqwest::Client,
@@ -247,6 +308,9 @@ async fn fetch_meta_media(
         return Err(AppError::internal(
             "WA_PERMANENT_TOKEN belum dikonfigurasi untuk unduh media Meta.",
         ));
+    }
+    if !is_valid_meta_media_id(media_id) {
+        return Err(AppError::validation("media_id Meta tidak valid."));
     }
 
     let meta_url = format!("{}/{media_id}", graph_base_url.trim_end_matches('/'));
@@ -271,7 +335,14 @@ async fn fetch_meta_media(
             AppError::internal("respons metadata media Meta tidak valid")
         })?;
 
-    let bytes = http
+    if !is_allowed_meta_media_url(&info.url) {
+        tracing::warn!(media_id, "rejected non-Meta media download URL");
+        return Err(AppError::validation(
+            "URL unduhan media Meta tidak berasal dari domain resmi Meta.",
+        ));
+    }
+
+    let mut resp = http
         .get(&info.url)
         .bearer_auth(permanent_token)
         .send()
@@ -284,15 +355,30 @@ async fn fetch_meta_media(
         .map_err(|err| {
             tracing::error!(error = %err, media_id, "Meta media binary returned error status");
             AppError::internal("unduhan media Meta gagal")
-        })?
-        .bytes()
-        .await
-        .map_err(|err| {
-            tracing::error!(error = %err, media_id, "failed to read Meta media bytes");
-            AppError::internal("gagal membaca biner media Meta")
         })?;
 
-    Ok(bytes.to_vec())
+    if let Some(len) = resp.content_length() {
+        if len > MAX_META_MEDIA_BYTES as u64 {
+            return Err(AppError::validation(
+                "Ukuran media Meta melebihi batas maksimum 5 MB.",
+            ));
+        }
+    }
+
+    let mut buf = Vec::new();
+    while let Some(chunk) = resp.chunk().await.map_err(|err| {
+        tracing::error!(error = %err, media_id, "failed to read Meta media chunk");
+        AppError::internal("gagal membaca biner media Meta")
+    })? {
+        if buf.len().saturating_add(chunk.len()) > MAX_META_MEDIA_BYTES {
+            return Err(AppError::validation(
+                "Ukuran media Meta melebihi batas maksimum 5 MB.",
+            ));
+        }
+        buf.extend_from_slice(&chunk);
+    }
+
+    Ok(buf)
 }
 
 /// POST /api/webhooks/incoming (Simulator Inbox Web)
@@ -302,6 +388,11 @@ pub async fn incoming(
     Json(req): Json<NormalizedIncomingMessage>,
 ) -> Result<(StatusCode, Json<IncomingWebhookResponse>), AppError> {
     let owner_email = session.owner_email();
+    if !incoming_webhook_limiter().check_and_record(&owner_email) {
+        return Err(AppError::rate_limited(
+            "Terlalu banyak pesan simulator masuk (maks 30 pesan per menit). Coba lagi sebentar.",
+        ));
+    }
     if !matches!(req.source_channel.as_str(), "WEB_SIMULATOR" | "META_WA") {
         return Err(AppError::validation(
             "source_channel wajib WEB_SIMULATOR atau META_WA.",
@@ -344,7 +435,9 @@ pub async fn incoming(
     {
         Some(b64) => {
             let raw = decode_base64_receipt(b64)?;
-            let (uri, sha) = normalize_receipt_bytes(&raw)?;
+            let (uri, sha) = tokio::task::spawn_blocking(move || normalize_receipt_bytes(&raw))
+                .await
+                .map_err(|_| AppError::internal("gagal memproses gambar struk"))??;
             (Some(uri), Some(sha))
         }
         None => (None, None),
@@ -522,7 +615,11 @@ pub async fn meta_receive(
                         &mid,
                     )
                     .await?;
-                    let (uri, sha) = normalize_receipt_bytes(&raw_bytes)?;
+                    let (uri, sha) = tokio::task::spawn_blocking(move || {
+                        normalize_receipt_bytes_with_limit(&raw_bytes, MAX_META_MEDIA_BYTES)
+                    })
+                    .await
+                    .map_err(|_| AppError::internal("gagal memproses gambar struk Meta"))??;
                     (Some(uri), Some(sha))
                 } else {
                     (None, None)
@@ -636,6 +733,34 @@ mod tests {
     #[test]
     fn rejects_non_image_payload() {
         let err = normalize_receipt_bytes(b"not an image at all").unwrap_err();
+        assert_eq!(err.code, "VALIDATION_ERROR");
+    }
+
+    #[test]
+    fn validates_meta_media_id_and_url_allowlist() {
+        assert!(is_valid_meta_media_id("1234567890_abc-XYZ"));
+        assert!(!is_valid_meta_media_id("../etc/passwd"));
+        assert!(!is_valid_meta_media_id(""));
+
+        assert!(is_allowed_meta_media_url(
+            "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1"
+        ));
+        assert!(is_allowed_meta_media_url("https://graph.facebook.com/v21.0/1"));
+        assert!(!is_allowed_meta_media_url("http://lookaside.fbsbx.com/a"));
+        assert!(!is_allowed_meta_media_url("https://evil.example.com/a"));
+    }
+
+    #[test]
+    fn rejects_decompression_bomb_dimensions() {
+        // Minimal PNG header declaring 10000x10000 dimensions (exceeds MAX_DECODE_DIM=4096)
+        let mut fake_png = vec![
+            0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, // signature
+            0x00, 0x00, 0x00, 0x0D, b'I', b'H', b'D', b'R', // IHDR length & type
+        ];
+        fake_png.extend_from_slice(&10_000u32.to_be_bytes());
+        fake_png.extend_from_slice(&10_000u32.to_be_bytes());
+        fake_png.extend_from_slice(&[8, 2, 0, 0, 0, 0, 0, 0, 0]);
+        let err = normalize_receipt_bytes(&fake_png).unwrap_err();
         assert_eq!(err.code, "VALIDATION_ERROR");
     }
 

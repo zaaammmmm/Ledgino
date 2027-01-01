@@ -37,6 +37,13 @@ pub struct DemoResetResponse {
     pub stocks_seeded: usize,
 }
 
+fn log_internal<E: std::fmt::Display>(msg: &'static str) -> impl FnOnce(E) -> AppError {
+    move |err| {
+        tracing::error!(error = %err, "{msg}");
+        AppError::internal(msg)
+    }
+}
+
 /// Generates a compact synthetic JPEG receipt Data URI (<= 768px, < 10 KB) and its SHA-256 hash.
 fn synthetic_receipt_jpeg(r: u8, g: u8, b: u8) -> Result<(String, String), AppError> {
     let mut img = RgbImage::from_pixel(320, 420, Rgb([250, 248, 245]));
@@ -55,7 +62,7 @@ fn synthetic_receipt_jpeg(r: u8, g: u8, b: u8) -> Result<(String, String), AppEr
     let mut encoder = JpegEncoder::new_with_quality(&mut bytes, 78);
     encoder
         .encode_image(&img)
-        .map_err(|_| AppError::internal("gagal membuat gambar struk sintetis"))?;
+        .map_err(log_internal("gagal membuat gambar struk sintetis"))?;
 
     let mut hasher = Sha256::new();
     hasher.update(&bytes);
@@ -76,18 +83,21 @@ pub async fn reset(
     }
     let owner_email = session.owner_email();
 
-    let mut tx = state
-        .db
-        .begin()
-        .await
-        .map_err(|_| AppError::internal("gagal memulai transaksi reset demo"))?;
+    let mut tx = state.db.begin().await.map_err(|err| {
+        tracing::error!(error = %err, "failed to begin demo reset transaction");
+        AppError::internal("gagal memulai transaksi reset demo")
+    })?;
 
-    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+    // PERF-07: per-owner advisory lock matching `agent/run.rs` so unrelated owners never serialize.
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtext($1))")
         .persistent(false)
-        .bind(DEMO_RESET_LOCK_KEY)
+        .bind(&owner_email)
         .execute(&mut *tx)
         .await
-        .map_err(|_| AppError::internal("gagal mengambil kunci transaksi reset"))?;
+        .map_err(|err| {
+            tracing::error!(error = %err, "failed to acquire demo reset advisory lock");
+            AppError::internal("gagal mengambil kunci transaksi reset")
+        })?;
 
     let is_running: bool = sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM agent_runs WHERE owner_email = $1 AND run_status = 'RUNNING')",
@@ -96,7 +106,10 @@ pub async fn reset(
     .bind(&owner_email)
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| AppError::internal("gagal memeriksa status agent_runs"))?;
+    .map_err(|err| {
+        tracing::error!(error = %err, "failed to check running agent_runs during reset");
+        AppError::internal("gagal memeriksa status agent_runs")
+    })?;
 
     if is_running {
         return Err(AppError::conflict(
@@ -118,7 +131,10 @@ pub async fn reset(
             .bind(&owner_email)
             .execute(&mut *tx)
             .await
-            .map_err(|_| AppError::internal("gagal membersihkan tabel demo"))?;
+            .map_err(|err| {
+                tracing::error!(error = %err, table, "failed to clear demo table");
+                AppError::internal("gagal membersihkan tabel demo")
+            })?;
     }
 
     let now = Utc::now();
@@ -128,9 +144,10 @@ pub async fn reset(
         ScenarioTag::ScenarioC => seed_scenario_c(&mut tx, &owner_email, now).await?,
     };
 
-    tx.commit()
-        .await
-        .map_err(|_| AppError::internal("gagal commit reset data demo"))?;
+    tx.commit().await.map_err(|err| {
+        tracing::error!(error = %err, "failed to commit demo reset");
+        AppError::internal("gagal commit reset data demo")
+    })?;
 
     Ok(Json(DemoResetResponse {
         scenario: req.scenario,
@@ -166,7 +183,7 @@ async fn seed_scenario_a(
         .bind(total)
         .execute(&mut **tx)
         .await
-        .map_err(|_| AppError::internal("gagal seed kitchen_stocks Scenario A"))?;
+        .map_err(log_internal("gagal seed kitchen_stocks Scenario A"))?;
     }
 
     let mutations = [
@@ -211,13 +228,19 @@ async fn seed_scenario_a(
         .bind(desc)
         .execute(&mut **tx)
         .await
-        .map_err(|_| AppError::internal("gagal seed bank_mutations Scenario A"))?;
+        .map_err(log_internal("gagal seed bank_mutations Scenario A"))?;
     }
 
-    let (img1, sha1) = synthetic_receipt_jpeg(153, 27, 27)?;
-    let (img2, sha2) = synthetic_receipt_jpeg(22, 101, 52)?;
-    let (img3, sha3) = synthetic_receipt_jpeg(30, 90, 60)?;
-    let (img4, sha4) = synthetic_receipt_jpeg(20, 83, 45)?;
+    let (img1, sha1, img2, sha2, img3, sha3, img4, sha4) =
+        tokio::task::spawn_blocking(|| -> Result<_, AppError> {
+            let (img1, sha1) = synthetic_receipt_jpeg(153, 27, 27)?;
+            let (img2, sha2) = synthetic_receipt_jpeg(22, 101, 52)?;
+            let (img3, sha3) = synthetic_receipt_jpeg(30, 90, 60)?;
+            let (img4, sha4) = synthetic_receipt_jpeg(20, 83, 45)?;
+            Ok((img1, sha1, img2, sha2, img3, sha3, img4, sha4))
+        })
+        .await
+        .map_err(log_internal("gagal membuat gambar struk sintetis Scenario A"))??;
 
     let chats = [
         (
@@ -308,7 +331,7 @@ async fn seed_scenario_a(
         .bind(rcv)
         .execute(&mut **tx)
         .await
-        .map_err(|_| AppError::internal("gagal seed incoming_chats Scenario A"))?;
+        .map_err(log_internal("gagal seed incoming_chats Scenario A"))?;
     }
 
     Ok((3, 3, 4))
@@ -335,7 +358,7 @@ async fn seed_scenario_b(
         .bind(total)
         .execute(&mut **tx)
         .await
-        .map_err(|_| AppError::internal("gagal seed kitchen_stocks Scenario B"))?;
+        .map_err(log_internal("gagal seed kitchen_stocks Scenario B"))?;
     }
 
     let mutations = [
@@ -359,12 +382,18 @@ async fn seed_scenario_b(
         .bind(desc)
         .execute(&mut **tx)
         .await
-        .map_err(|_| AppError::internal("gagal seed bank_mutations Scenario B"))?;
+        .map_err(log_internal("gagal seed bank_mutations Scenario B"))?;
     }
 
-    let (img1, sha1) = synthetic_receipt_jpeg(22, 101, 52)?;
-    let (img2, sha2) = synthetic_receipt_jpeg(28, 95, 55)?;
-    let (img3, sha3) = synthetic_receipt_jpeg(146, 64, 14)?;
+    let (img1, sha1, img2, sha2, img3, sha3) =
+        tokio::task::spawn_blocking(|| -> Result<_, AppError> {
+            let (img1, sha1) = synthetic_receipt_jpeg(22, 101, 52)?;
+            let (img2, sha2) = synthetic_receipt_jpeg(28, 95, 55)?;
+            let (img3, sha3) = synthetic_receipt_jpeg(146, 64, 14)?;
+            Ok((img1, sha1, img2, sha2, img3, sha3))
+        })
+        .await
+        .map_err(log_internal("gagal membuat gambar struk sintetis Scenario B"))??;
 
     let chats = [
         ("META_WA", "wamid.demo.b1", "6281300000202", "Ibu Ratna [SINTETIS]", "Bu Sari, pesan 8 box Dimsum Mentai untuk Minggu Pagi ya. Sudah bayar GoPay Rp 304.000.", img1, sha1, json!({"claimed_amount_idr": 304000, "claimed_sender_name": "Ratna Kusuma", "claimed_reference_code": "GPY-2027-B001", "claimed_timestamp": (now - Duration::minutes(50)).to_rfc3339(), "visual_anomaly_notes": null}), now - Duration::minutes(48)),
@@ -390,7 +419,7 @@ async fn seed_scenario_b(
         .bind(rcv)
         .execute(&mut **tx)
         .await
-        .map_err(|_| AppError::internal("gagal seed incoming_chats Scenario B"))?;
+        .map_err(log_internal("gagal seed incoming_chats Scenario B"))?;
     }
 
     Ok((2, 3, 3))
@@ -422,7 +451,7 @@ async fn seed_scenario_c(
         .bind(total)
         .execute(&mut **tx)
         .await
-        .map_err(|_| AppError::internal("gagal seed kitchen_stocks Scenario C"))?;
+        .map_err(log_internal("gagal seed kitchen_stocks Scenario C"))?;
     }
 
     let mutations = [
@@ -445,12 +474,18 @@ async fn seed_scenario_c(
         .bind(desc)
         .execute(&mut **tx)
         .await
-        .map_err(|_| AppError::internal("gagal seed bank_mutations Scenario C"))?;
+        .map_err(log_internal("gagal seed bank_mutations Scenario C"))?;
     }
 
-    let (shared_img, shared_sha) = synthetic_receipt_jpeg(22, 101, 52)?;
-    let (img3, sha3) = synthetic_receipt_jpeg(30, 90, 60)?;
-    let (img4, sha4) = synthetic_receipt_jpeg(20, 83, 45)?;
+    let (shared_img, shared_sha, img3, sha3, img4, sha4) =
+        tokio::task::spawn_blocking(|| -> Result<_, AppError> {
+            let (shared_img, shared_sha) = synthetic_receipt_jpeg(22, 101, 52)?;
+            let (img3, sha3) = synthetic_receipt_jpeg(30, 90, 60)?;
+            let (img4, sha4) = synthetic_receipt_jpeg(20, 83, 45)?;
+            Ok((shared_img, shared_sha, img3, sha3, img4, sha4))
+        })
+        .await
+        .map_err(log_internal("gagal membuat gambar struk sintetis Scenario C"))??;
 
     let chats = [
         (
@@ -541,7 +576,7 @@ async fn seed_scenario_c(
         .bind(rcv)
         .execute(&mut **tx)
         .await
-        .map_err(|_| AppError::internal("gagal seed incoming_chats Scenario C"))?;
+        .map_err(log_internal("gagal seed incoming_chats Scenario C"))?;
     }
 
     Ok((3, 3, 4))

@@ -1,5 +1,6 @@
 use axum::extract::{Path, State};
 use axum::Json;
+use futures_util::future::join_all;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use sqlx::FromRow;
@@ -91,6 +92,13 @@ struct ChatMetaRow {
 struct LockedStockRow {
     quota_total: i32,
     quota_allocated: i32,
+}
+
+fn log_db_internal(msg: &'static str) -> impl FnOnce(sqlx::Error) -> AppError {
+    move |err| {
+        tracing::error!(error = %err, "{msg}");
+        AppError::internal(msg)
+    }
 }
 
 fn outbound_status_for_channel(source_channel: &str) -> &'static str {
@@ -278,15 +286,41 @@ pub async fn batch_medium(
         }
     }
 
-    let mut tx = state
-        .db
-        .begin()
-        .await
-        .map_err(|_| AppError::internal("gagal memulai transaksi persetujuan batch"))?;
+    let mut decisions = req.decisions;
+    // REL-05: deterministic lock ordering by approval_id prevents PostgreSQL lock-order deadlocks.
+    decisions.sort_by_key(|d| d.approval_id);
 
-    let mut processed = Vec::with_capacity(req.decisions.len());
+    let mut tx = state.db.begin().await.map_err(|err| {
+        tracing::error!(error = %err, "failed to begin batch_medium transaction");
+        AppError::internal("gagal memulai transaksi persetujuan batch")
+    })?;
 
-    for item in &req.decisions {
+    // REL-05: pre-lock all referenced kitchen_stocks in deterministic UUID order to prevent cross-batch deadlocks.
+    let approval_ids: Vec<Uuid> = decisions.iter().map(|d| d.approval_id).collect();
+    let override_stock_ids: Vec<Uuid> = decisions.iter().filter_map(|d| d.target_stock_id).collect();
+    sqlx::query(
+        "SELECT id FROM kitchen_stocks
+         WHERE owner_email = $1
+           AND id IN (
+               SELECT unnest($2::uuid[])
+               UNION
+               SELECT target_stock_id FROM pending_approvals
+               WHERE owner_email = $1 AND id = ANY($3) AND target_stock_id IS NOT NULL
+           )
+         ORDER BY id ASC
+         FOR UPDATE",
+    )
+    .persistent(false)
+    .bind(&owner_email)
+    .bind(&override_stock_ids)
+    .bind(&approval_ids)
+    .execute(&mut *tx)
+    .await
+    .map_err(log_db_internal("gagal mengunci stok dapur untuk batch"))?;
+
+    let mut processed = Vec::with_capacity(decisions.len());
+
+    for item in &decisions {
         let approval: Option<LockedApprovalRow> = sqlx::query_as(
             "SELECT id, agent_run_id, chat_id, matched_mutation_id, target_stock_id,
                     risk_level, tool_name, agent_proposed_payload, approval_status
@@ -334,7 +368,10 @@ pub async fn batch_medium(
         .bind(&owner_email)
         .fetch_one(&mut *tx)
         .await
-        .map_err(|_| AppError::internal("gagal membaca metadata chat terkait"))?;
+        .map_err(|err| {
+            tracing::error!(error = %err, chat_id = %approval.chat_id, "failed to read chat metadata");
+            AppError::internal("gagal membaca metadata chat terkait")
+        })?;
 
         match item.action {
             MediumAction::Reject => {
@@ -347,7 +384,7 @@ pub async fn batch_medium(
                 .bind(approval.id)
                 .execute(&mut *tx)
                 .await
-                .map_err(|_| AppError::internal("gagal menolak pending_approvals"))?;
+                .map_err(log_db_internal("gagal menolak pending_approvals"))?;
 
                 sqlx::query(
                     "UPDATE incoming_chats
@@ -358,7 +395,7 @@ pub async fn batch_medium(
                 .bind(approval.chat_id)
                 .execute(&mut *tx)
                 .await
-                .map_err(|_| AppError::internal("gagal memperbarui status chat REJECTED"))?;
+                .map_err(log_db_internal("gagal memperbarui status chat REJECTED"))?;
 
                 let audit_id: Uuid = sqlx::query_scalar(
                     "INSERT INTO executed_orders_audit (
@@ -380,7 +417,7 @@ pub async fn batch_medium(
                 .bind(json!({ "skipped": true, "reason": "REJECTED_BY_HUMAN" }))
                 .fetch_one(&mut *tx)
                 .await
-                .map_err(|_| AppError::internal("gagal mencatat audit penolakan"))?;
+                .map_err(log_db_internal("gagal mencatat audit penolakan"))?;
 
                 processed.push(ProcessedMediumApprovalItem {
                     approval_id: approval.id,
@@ -410,7 +447,7 @@ pub async fn batch_medium(
                 .bind(&owner_email)
                 .fetch_optional(&mut *tx)
                 .await
-                .map_err(|_| AppError::internal("gagal mengunci stok dapur"))?;
+                .map_err(log_db_internal("gagal mengunci stok dapur"))?;
 
                 let stock = stock.ok_or_else(|| {
                     AppError::validation(format!(
@@ -480,7 +517,7 @@ pub async fn batch_medium(
                 .bind(approval.chat_id)
                 .execute(&mut *tx)
                 .await
-                .map_err(|_| AppError::internal("gagal memperbarui status chat"))?;
+                .map_err(log_db_internal("gagal memperbarui status chat"))?;
 
                 sqlx::query(
                     "UPDATE pending_approvals
@@ -491,7 +528,7 @@ pub async fn batch_medium(
                 .bind(approval.id)
                 .execute(&mut *tx)
                 .await
-                .map_err(|_| AppError::internal("gagal memperbarui pending_approvals"))?;
+                .map_err(log_db_internal("gagal memperbarui pending_approvals"))?;
 
                 let outbound_status = outbound_status_for_channel(&chat.source_channel);
                 let outbound_log = json!({
@@ -540,15 +577,25 @@ pub async fn batch_medium(
         }
     }
 
-    tx.commit()
-        .await
-        .map_err(|_| AppError::internal("gagal melakukan COMMIT transaksi persetujuan batch"))?;
+    tx.commit().await.map_err(|err| {
+        tracing::error!(error = %err, "failed to commit batch_medium transaction");
+        AppError::internal("gagal melakukan COMMIT transaksi persetujuan batch")
+    })?;
 
-    // Post-COMMIT Meta WA outbox delivery (DB already committed; failure marks FAILED for retry).
-    for item in &mut processed {
-        if item.outbound_delivery_status == "PENDING" {
-            item.outbound_delivery_status =
-                crate::outbox::dispatch_audit_outbox(&state, item.audit_id).await;
+    // REL-05: dispatch post-COMMIT Meta WA outbox concurrently so N items do not block sequentially.
+    let pending_indices: Vec<usize> = processed
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, item)| (item.outbound_delivery_status == "PENDING").then_some(idx))
+        .collect();
+    if !pending_indices.is_empty() {
+        let dispatches = pending_indices.iter().map(|&idx| {
+            let state_ref = &state;
+            let audit_id = processed[idx].audit_id;
+            async move { (idx, crate::outbox::dispatch_audit_outbox(state_ref, audit_id).await) }
+        });
+        for (idx, final_status) in join_all(dispatches).await {
+            processed[idx].outbound_delivery_status = final_status;
         }
     }
 
@@ -564,11 +611,10 @@ pub async fn decide_high(
     Json(req): Json<HighApprovalDecisionRequest>,
 ) -> Result<Json<HighApprovalDecisionResponse>, AppError> {
     let owner_email = session.owner_email();
-    let mut tx = state
-        .db
-        .begin()
-        .await
-        .map_err(|_| AppError::internal("gagal memulai transaksi persetujuan risiko tinggi"))?;
+    let mut tx = state.db.begin().await.map_err(|err| {
+        tracing::error!(error = %err, %approval_id, "failed to begin decide_high transaction");
+        AppError::internal("gagal memulai transaksi persetujuan risiko tinggi")
+    })?;
 
     let approval: Option<LockedApprovalRow> = sqlx::query_as(
         "SELECT id, agent_run_id, chat_id, matched_mutation_id, target_stock_id,
@@ -582,7 +628,10 @@ pub async fn decide_high(
     .bind(&owner_email)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| AppError::internal("gagal mengunci usulan risiko tinggi"))?;
+    .map_err(|err| {
+        tracing::error!(error = %err, %approval_id, "failed to lock high-risk approval");
+        AppError::internal("gagal mengunci usulan risiko tinggi")
+    })?;
 
     let approval = approval
         .ok_or_else(|| AppError::not_found("Usulan persetujuan risiko tinggi tidak ditemukan."))?;
@@ -610,7 +659,7 @@ pub async fn decide_high(
     .bind(&owner_email)
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| AppError::internal("gagal membaca metadata chat terkait"))?;
+    .map_err(log_db_internal("gagal membaca metadata chat terkait"))?;
 
     let (audit_id, decision_type, outbound_status, iasc_pdf_ready) = match req.action {
         HighAction::Reject => {
@@ -623,7 +672,7 @@ pub async fn decide_high(
             .bind(approval.id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| AppError::internal("gagal menolak usulan risiko tinggi"))?;
+            .map_err(log_db_internal("gagal menolak usulan risiko tinggi"))?;
 
             sqlx::query(
                 "UPDATE incoming_chats
@@ -634,7 +683,7 @@ pub async fn decide_high(
             .bind(approval.chat_id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| AppError::internal("gagal memperbarui status chat REJECTED"))?;
+            .map_err(log_db_internal("gagal memperbarui status chat REJECTED"))?;
 
             let audit_id: Uuid = sqlx::query_scalar(
                 "INSERT INTO executed_orders_audit (
@@ -656,7 +705,7 @@ pub async fn decide_high(
             .bind(json!({ "skipped": true, "reason": "REJECTED_BY_HUMAN" }))
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| AppError::internal("gagal mencatat audit penolakan risiko tinggi"))?;
+            .map_err(log_db_internal("gagal mencatat audit penolakan risiko tinggi"))?;
 
             (audit_id, "REJECTED_BY_HUMAN", "NOT_APPLICABLE", false)
         }
@@ -673,7 +722,7 @@ pub async fn decide_high(
             .bind(approval.id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| AppError::internal("gagal menyetujui penahanan pesanan"))?;
+            .map_err(log_db_internal("gagal menyetujui penahanan pesanan"))?;
 
             sqlx::query(
                 "UPDATE incoming_chats
@@ -684,7 +733,7 @@ pub async fn decide_high(
             .bind(approval.chat_id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| AppError::internal("gagal memperbarui status chat HOLD_VERIFICATION"))?;
+            .map_err(log_db_internal("gagal memperbarui status chat HOLD_VERIFICATION"))?;
 
             let outbound_status = outbound_status_for_channel(&chat.source_channel);
             let outbound_log = json!({
@@ -718,7 +767,7 @@ pub async fn decide_high(
             .bind(&outbound_log)
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| AppError::internal("gagal mencatat audit penahanan risiko tinggi"))?;
+            .map_err(log_db_internal("gagal mencatat audit penahanan risiko tinggi"))?;
 
             (audit_id, decision_type, outbound_status, true)
         }
@@ -726,7 +775,7 @@ pub async fn decide_high(
 
     tx.commit()
         .await
-        .map_err(|_| AppError::internal("gagal melakukan COMMIT transaksi risiko tinggi"))?;
+        .map_err(log_db_internal("gagal melakukan COMMIT transaksi risiko tinggi"))?;
 
     let final_outbound_status = if outbound_status == "PENDING" {
         crate::outbox::dispatch_audit_outbox(&state, audit_id).await

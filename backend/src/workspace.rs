@@ -218,6 +218,8 @@ struct ChatReceiptRow {
     extracted_receipt_cache: Option<Value>,
 }
 
+const WORKSPACE_LIST_LIMIT: i64 = 200;
+
 pub async fn get_state(
     session: AuthSession,
     State(state): State<AppState>,
@@ -225,23 +227,160 @@ pub async fn get_state(
     let owner_email = session.owner_email();
     let is_demo = session.is_demo(&state.config);
 
+    // PERF-04: run all 7 independent workspace queries concurrently with bounded LIMITs.
     // Explicitly exclude receipt_image_data (base64) to keep workspace payload lightweight.
-    let chat_rows: Vec<ChatSummaryRow> = sqlx::query_as(
-        "SELECT id, source_channel, external_message_id, sender_phone, sender_display_name,
-                message_text, (receipt_image_data IS NOT NULL) AS has_receipt_image,
-                receipt_sha256, extracted_receipt_cache, processing_status, received_at
-         FROM incoming_chats
-         WHERE owner_email = $1
-         ORDER BY received_at ASC",
-    )
-    .persistent(false)
-    .bind(&owner_email)
-    .fetch_all(&state.db)
-    .await
-    .map_err(|err| {
-        tracing::error!(error = %err, "failed to query incoming_chats");
-        AppError::internal("gagal mengambil daftar incoming_chats")
-    })?;
+    let chats_fut = async {
+        sqlx::query_as::<_, ChatSummaryRow>(
+            "SELECT id, source_channel, external_message_id, sender_phone, sender_display_name,
+                    message_text, (receipt_image_data IS NOT NULL) AS has_receipt_image,
+                    receipt_sha256, extracted_receipt_cache, processing_status, received_at
+             FROM incoming_chats
+             WHERE owner_email = $1
+             ORDER BY received_at DESC
+             LIMIT $2",
+        )
+        .persistent(false)
+        .bind(&owner_email)
+        .bind(WORKSPACE_LIST_LIMIT)
+        .fetch_all(&state.db)
+        .await
+        .map_err(|err| {
+            tracing::error!(error = %err, "failed to query incoming_chats");
+            AppError::internal("gagal mengambil daftar incoming_chats")
+        })
+    };
+
+    let mutations_fut = async {
+        sqlx::query_as::<_, BankMutationDto>(
+            "SELECT id, reference_code, sender_bank_name, sender_account_masked,
+                    amount_idr, mutation_time, raw_description, claimed_by_chat_id
+             FROM bank_mutations
+             WHERE owner_email = $1
+             ORDER BY mutation_time DESC
+             LIMIT $2",
+        )
+        .persistent(false)
+        .bind(&owner_email)
+        .bind(WORKSPACE_LIST_LIMIT)
+        .fetch_all(&state.db)
+        .await
+        .map_err(|err| {
+            tracing::error!(error = %err, "failed to query bank_mutations");
+            AppError::internal("gagal mengambil daftar bank_mutations")
+        })
+    };
+
+    let stocks_fut = async {
+        sqlx::query_as::<_, StockRow>(
+            "SELECT id, sku_code, menu_name, category, po_slot, unit_price_idr, quota_total, quota_allocated, updated_at
+             FROM kitchen_stocks
+             WHERE owner_email = $1
+             ORDER BY po_slot ASC, sku_code ASC",
+        )
+        .persistent(false)
+        .bind(&owner_email)
+        .fetch_all(&state.db)
+        .await
+        .map_err(|err| {
+            tracing::error!(error = %err, "failed to query kitchen_stocks");
+            AppError::internal("gagal mengambil daftar kitchen_stocks")
+        })
+    };
+
+    let latest_run_fut = async {
+        sqlx::query_as::<_, AgentRunRow>(
+            "SELECT id, goal_prompt, scenario_tag, run_status, steps_taken, tool_calls_count,
+                    prompt_tokens, completion_tokens, replan_triggered, trace_events, started_at, finished_at
+             FROM agent_runs
+             WHERE owner_email = $1
+             ORDER BY started_at DESC
+             LIMIT 1",
+        )
+        .persistent(false)
+        .bind(&owner_email)
+        .fetch_optional(&state.db)
+        .await
+        .map_err(|err| {
+            tracing::error!(error = %err, "failed to query agent_runs");
+            AppError::internal("gagal mengambil agent_runs terbaru")
+        })
+    };
+
+    let approvals_fut = async {
+        sqlx::query_as::<_, PendingApprovalDto>(
+            "SELECT id, agent_run_id, chat_id, matched_mutation_id, target_stock_id,
+                    risk_level, tool_name, agent_proposed_payload, agent_reasoning,
+                    approval_status, created_at, decided_at
+             FROM pending_approvals
+             WHERE owner_email = $1
+             ORDER BY created_at ASC",
+        )
+        .persistent(false)
+        .bind(&owner_email)
+        .fetch_all(&state.db)
+        .await
+        .map_err(|err| {
+            tracing::error!(error = %err, "failed to query pending_approvals");
+            AppError::internal("gagal mengambil pending_approvals")
+        })
+    };
+
+    let audits_fut = async {
+        sqlx::query_as::<_, ExecutedOrderAuditDto>(
+            "SELECT id, approval_id, agent_run_id, chat_id, decision_type,
+                    agent_original_payload, human_final_payload, human_edit_diff,
+                    outbound_channel, outbound_delivery_status, outbound_payload_log,
+                    iasc_pdf_ready, executed_at
+             FROM executed_orders_audit
+             WHERE owner_email = $1
+             ORDER BY executed_at DESC
+             LIMIT $2",
+        )
+        .persistent(false)
+        .bind(&owner_email)
+        .bind(WORKSPACE_LIST_LIMIT)
+        .fetch_all(&state.db)
+        .await
+        .map_err(|err| {
+            tracing::error!(error = %err, "failed to query executed_orders_audit");
+            AppError::internal("gagal mengambil executed_orders_audit")
+        })
+    };
+
+    let auto_run_fut = async {
+        let enabled: bool = sqlx::query_scalar(
+            "SELECT auto_run_enabled FROM owner_accounts WHERE LOWER(email) = $1",
+        )
+        .persistent(false)
+        .bind(&owner_email)
+        .fetch_optional(&state.db)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or(false);
+        Ok::<bool, AppError>(enabled)
+    };
+
+    let (
+        mut chat_rows,
+        mutations,
+        stock_rows,
+        latest_run_row,
+        pending_approvals,
+        audit_logs,
+        auto_run_enabled,
+    ) = tokio::try_join!(
+        chats_fut,
+        mutations_fut,
+        stocks_fut,
+        latest_run_fut,
+        approvals_fut,
+        audits_fut,
+        auto_run_fut
+    )?;
+
+    // Preserve chronological ASC order expected by the inbox UI.
+    chat_rows.reverse();
 
     let chats: Vec<IncomingChatSummaryDto> = chat_rows
         .into_iter()
@@ -260,37 +399,6 @@ pub async fn get_state(
         })
         .collect();
 
-    let mutations: Vec<BankMutationDto> = sqlx::query_as(
-        "SELECT id, reference_code, sender_bank_name, sender_account_masked,
-                amount_idr, mutation_time, raw_description, claimed_by_chat_id
-         FROM bank_mutations
-         WHERE owner_email = $1
-         ORDER BY mutation_time DESC",
-    )
-    .persistent(false)
-    .bind(&owner_email)
-    .fetch_all(&state.db)
-    .await
-    .map_err(|err| {
-        tracing::error!(error = %err, "failed to query bank_mutations");
-        AppError::internal("gagal mengambil daftar bank_mutations")
-    })?;
-
-    let stock_rows: Vec<StockRow> = sqlx::query_as(
-        "SELECT id, sku_code, menu_name, category, po_slot, unit_price_idr, quota_total, quota_allocated, updated_at
-         FROM kitchen_stocks
-         WHERE owner_email = $1
-         ORDER BY po_slot ASC, sku_code ASC",
-    )
-    .persistent(false)
-    .bind(&owner_email)
-    .fetch_all(&state.db)
-    .await
-    .map_err(|err| {
-        tracing::error!(error = %err, "failed to query kitchen_stocks");
-        AppError::internal("gagal mengambil daftar kitchen_stocks")
-    })?;
-
     let stocks: Vec<KitchenStockDto> = stock_rows
         .into_iter()
         .map(|s| KitchenStockDto {
@@ -306,23 +414,6 @@ pub async fn get_state(
             updated_at: s.updated_at,
         })
         .collect();
-
-    let latest_run_row: Option<AgentRunRow> = sqlx::query_as(
-        "SELECT id, goal_prompt, scenario_tag, run_status, steps_taken, tool_calls_count,
-                prompt_tokens, completion_tokens, replan_triggered, trace_events, started_at, finished_at
-         FROM agent_runs
-         WHERE owner_email = $1
-         ORDER BY started_at DESC
-         LIMIT 1",
-    )
-    .persistent(false)
-    .bind(&owner_email)
-    .fetch_optional(&state.db)
-    .await
-    .map_err(|err| {
-        tracing::error!(error = %err, "failed to query agent_runs");
-        AppError::internal("gagal mengambil agent_runs terbaru")
-    })?;
 
     let latest_run = latest_run_row.map(|r| AgentRunSummaryDto {
         id: r.id,
@@ -340,41 +431,6 @@ pub async fn get_state(
         finished_at: r.finished_at,
     });
 
-    let pending_approvals: Vec<PendingApprovalDto> = sqlx::query_as(
-        "SELECT id, agent_run_id, chat_id, matched_mutation_id, target_stock_id,
-                risk_level, tool_name, agent_proposed_payload, agent_reasoning,
-                approval_status, created_at, decided_at
-         FROM pending_approvals
-         WHERE owner_email = $1
-         ORDER BY created_at ASC",
-    )
-    .persistent(false)
-    .bind(&owner_email)
-    .fetch_all(&state.db)
-    .await
-    .map_err(|err| {
-        tracing::error!(error = %err, "failed to query pending_approvals");
-        AppError::internal("gagal mengambil pending_approvals")
-    })?;
-
-    let audit_logs: Vec<ExecutedOrderAuditDto> = sqlx::query_as(
-        "SELECT id, approval_id, agent_run_id, chat_id, decision_type,
-                agent_original_payload, human_final_payload, human_edit_diff,
-                outbound_channel, outbound_delivery_status, outbound_payload_log,
-                iasc_pdf_ready, executed_at
-         FROM executed_orders_audit
-         WHERE owner_email = $1
-         ORDER BY executed_at DESC",
-    )
-    .persistent(false)
-    .bind(&owner_email)
-    .fetch_all(&state.db)
-    .await
-    .map_err(|err| {
-        tracing::error!(error = %err, "failed to query executed_orders_audit");
-        AppError::internal("gagal mengambil executed_orders_audit")
-    })?;
-
     let kitchen_tickets = build_kitchen_tickets(&stocks, &chats, &pending_approvals, &audit_logs);
     let active_scenario = if is_demo {
         latest_run
@@ -384,17 +440,6 @@ pub async fn get_state(
     } else {
         None
     };
-
-    let auto_run_enabled: bool = sqlx::query_scalar(
-        "SELECT auto_run_enabled FROM owner_accounts WHERE LOWER(email) = $1",
-    )
-    .persistent(false)
-    .bind(&owner_email)
-    .fetch_optional(&state.db)
-    .await
-    .ok()
-    .flatten()
-    .unwrap_or(false);
 
     Ok(Json(WorkspaceStateResponse {
         is_demo,
