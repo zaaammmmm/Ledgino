@@ -802,12 +802,18 @@ async fn run_tools(
         recorder.event(event);
     }
 
-    let outcomes = join_all(
-        calls[..allowed]
-            .iter()
-            .map(|call| read_tools::execute(db, gemini, owner_email, call)),
-    )
-    .await;
+    // Receipts first: a payment check of the same turn needs the code they contain.
+    let run_reads = |receipts: bool| {
+        join_all(calls[..allowed].iter().map(move |call| async move {
+            if (call.name == "inspect_receipt_image") != receipts {
+                return None;
+            }
+            read_tools::execute(db, gemini, owner_email, call).await
+        }))
+    };
+    let receipts = run_reads(true).await;
+    let others = run_reads(false).await;
+    let outcomes = receipts.into_iter().zip(others).map(|(receipt, other)| receipt.or(other));
     let mut responses: Vec<Option<Value>> = Vec::with_capacity(calls.len());
     for (call, outcome) in calls.iter().zip(outcomes) {
         responses.push(outcome.map(|outcome| {
@@ -1332,6 +1338,68 @@ mod tests {
         assert_eq!(types.iter().filter(|t| **t == "PROPOSAL_QUEUED").count(), 4);
         assert_eq!(types.len(), 15, "{types:?}");
         assert_eq!(count_chats(&state.db, "AWAITING_APPROVAL").await, 4);
+    }
+
+    /// The model checks payments in the same turn as the receipts, with codes it made up. One
+    /// receipt was never read before. Nothing has to be checked twice.
+    #[tokio::test]
+    #[ignore]
+    async fn agent_loop_checks_payments_with_the_receipts_own_code() {
+        let (_guard, state) = test_state().await;
+        reset(&state, ScenarioTag::ScenarioA).await;
+        let image = "data:image/jpeg;base64,AAAA";
+        sqlx::query(
+            "UPDATE incoming_chats SET extracted_receipt_cache = NULL, receipt_image_data = $1
+             WHERE external_message_id = 'wamid.demo.a4'",
+        )
+        .persistent(false)
+        .bind(image)
+        .execute(&state.db)
+        .await
+        .unwrap();
+        let chats: Vec<(String, Uuid)> =
+            sqlx::query_as("SELECT external_message_id, id FROM incoming_chats ORDER BY external_message_id")
+                .persistent(false)
+                .fetch_all(&state.db)
+                .await
+                .unwrap();
+        let mut reads: Vec<Value> = Vec::new();
+        for (chat, id) in &chats {
+            let amount = match chat.as_str() {
+                "wamid.demo.a1" => 350_000,
+                "wamid.demo.a4" => 225_000,
+                _ => 270_000,
+            };
+            // Payment first, so the order in the request does not help.
+            reads.push(call("verify_bank_mutation", json!({ "chat_id": id, "claimed_amount_idr": amount,
+                "claimed_reference_code": "KODE-KARANGAN" })));
+            reads.push(call("inspect_receipt_image", json!({ "chat_id": id })));
+        }
+        let receipt = json!({ "claimed_amount_idr": 225_000, "claimed_reference_code": "DNA-2027-OK03" });
+        let (gemini, _) = scripted_gemini(vec![
+            json!([call("get_pending_chats", json!({}))]),
+            json!(reads),
+            json!([{ "text": receipt.to_string() }]),
+            json!([{ "text": "Selesai." }]),
+        ])
+        .await;
+        let run_id = new_run(&state).await;
+        run_and_finish(&state, &gemini, run_id, "tes").await.unwrap();
+        let events: Value = sqlx::query_scalar("SELECT trace_events FROM agent_runs WHERE id = $1")
+            .persistent(false)
+            .bind(run_id)
+            .fetch_one(&state.db)
+            .await
+            .unwrap();
+        let checked = events
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["event_type"] == "TOOL_RESULT" && e["tool_name"] == "verify_bank_mutation")
+            .and_then(|e| e["summary"].as_str())
+            .unwrap();
+        assert_eq!(checked.matches("pembayaran cocok").count(), 3, "{checked}");
+        assert_eq!(checked.matches("belum ditemukan").count(), 1, "{checked}");
     }
 
     /// T-06: 20 paid boxes, 15 in stock; the last 5 are offered the next slot.

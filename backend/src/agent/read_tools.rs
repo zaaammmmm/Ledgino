@@ -337,8 +337,14 @@ async fn verify_bank_mutation(db: &PgPool, owner_email: &str, args: &Value) -> T
             "claimed_amount_idr wajib lebih dari 0.".to_string(),
         ));
     }
-    if let Some(reference) = non_empty(args.claimed_reference_code.clone()) {
-        return verify_by_reference(db, owner_email, &args, &reference).await;
+    let given = non_empty(args.claimed_reference_code.clone());
+    let mut not_found = None;
+    if let Some(reference) = &given {
+        let outcome = verify_by_reference(db, owner_email, &args, reference).await?;
+        if outcome.response["status"] != "UNVERIFIED_MUTATION" {
+            return Ok(outcome);
+        }
+        not_found = Some(outcome);
     }
     let chat: Option<(DateTime<Utc>, Option<String>)> = sqlx::query_as(
         "SELECT received_at, extracted_receipt_cache->>'claimed_reference_code'
@@ -350,11 +356,18 @@ async fn verify_bank_mutation(db: &PgPool, owner_email: &str, args: &Value) -> T
     .fetch_optional(db)
     .await?;
     let (received_at, receipt_reference) = chat.ok_or_else(unknown_chat)?;
-    // The model sometimes checks the payment before it has seen the receipt. The code read from
-    // this chat's own receipt is stronger evidence than a name.
-    match non_empty(receipt_reference) {
-        Some(reference) => verify_by_reference(db, owner_email, &args, &reference).await,
-        None => verify_by_amount_and_name(db, owner_email, &args, received_at).await,
+    // The model sometimes checks the payment before it has seen the receipt, with no code or an
+    // invented one. The code read from this chat's own receipt is stronger evidence than a name.
+    let receipt_reference = non_empty(receipt_reference);
+    match (not_found, receipt_reference) {
+        (Some(outcome), Some(receipt))
+            if given.is_some_and(|given| given.eq_ignore_ascii_case(&receipt)) =>
+        {
+            Ok(outcome)
+        }
+        (Some(outcome), None) => Ok(outcome),
+        (_, Some(receipt)) => verify_by_reference(db, owner_email, &args, &receipt).await,
+        (None, None) => verify_by_amount_and_name(db, owner_email, &args, received_at).await,
     }
 }
 
