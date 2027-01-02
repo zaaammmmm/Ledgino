@@ -54,8 +54,8 @@ export function RegisterForm({
     let validationError: string | null = null
     if (fullName.trim().length < 2) {
       validationError = 'Isi nama lengkap minimal 2 karakter.'
-    } else if (password.length < 6) {
-      validationError = 'Password minimal 6 karakter.'
+    } else if (password.length < 8 || password.length > 128) {
+      validationError = 'Kata sandi minimal 8 karakter dan maksimal 128 karakter.'
     } else if (password !== confirmPassword) {
       validationError = 'Konfirmasi password belum cocok.'
     } else if (!acceptedTerms) {
@@ -221,7 +221,7 @@ export function RegisterForm({
               setPassword(next)
               if (errorMessage) onError(null)
             }}
-            placeholder="Minimal 6 karakter"
+            placeholder="Minimal 8 karakter"
             autoComplete="new-password"
             enterKeyHint="next"
             visible={showPassword}
