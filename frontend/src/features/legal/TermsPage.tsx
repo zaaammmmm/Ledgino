@@ -80,7 +80,7 @@ export function TermsPage() {
 
           <Link
             to="/"
-            aria-label="Ledgino — Beranda"
+            aria-label="Ledgino, Beranda"
             className="inline-flex min-h-11 items-center no-underline"
           >
             <BrandMark tone="light" size="sm" />

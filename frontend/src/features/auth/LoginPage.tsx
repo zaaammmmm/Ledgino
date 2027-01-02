@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import gsap from 'gsap'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { isAuthenticated } from '@/lib/auth'
 import { isOnboardingPending } from '@/lib/umkmProfile'
@@ -32,8 +31,6 @@ export function LoginPage() {
   )
 
   const errorRef = useRef<HTMLDivElement>(null)
-  const loginPaneRef = useRef<HTMLElement>(null)
-  const registerPaneRef = useRef<HTMLElement>(null)
   const [isDesktop, setIsDesktop] = useState<boolean>(() =>
     typeof window !== 'undefined'
       ? window.matchMedia('(min-width: 1024px)').matches
@@ -54,35 +51,6 @@ export function LoginPage() {
     return () => {
       document.title = 'Ledgino'
     }
-  }, [isRegister])
-
-  // Subtle GSAP field stagger when toggling between Login & Register
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const activePane = isRegister
-      ? registerPaneRef.current
-      : loginPaneRef.current
-    if (!activePane) return
-    const fields = activePane.querySelectorAll('[data-auth-field]')
-    if (fields.length === 0) return
-
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        fields,
-        { opacity: 0, y: 8 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.34,
-          stagger: 0.04,
-          delay: 0.14,
-          ease: 'power2.out',
-          clearProps: 'transform,opacity',
-        },
-      )
-    }, activePane)
-
-    return () => ctx.revert()
   }, [isRegister])
 
   if (isAuthenticated()) {
@@ -164,7 +132,6 @@ export function LoginPage() {
           <div className="relative grid w-full min-h-[630px] grid-cols-2 overflow-hidden rounded-[28px] border border-hairline bg-surface shadow-[0_24px_60px_rgba(15,23,42,0.08)]">
             {/* Left Half: Login Form */}
             <section
-              ref={loginPaneRef}
               aria-labelledby="login-heading"
               aria-hidden={isRegister}
               inert={isRegister}
@@ -179,7 +146,6 @@ export function LoginPage() {
 
             {/* Right Half: Register Form */}
             <section
-              ref={registerPaneRef}
               aria-labelledby="register-heading"
               aria-hidden={!isRegister}
               inert={!isRegister}

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent, RefObject } from 'react'
-import { ArrowRight, Mail } from 'lucide-react'
+import { Mail } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   isAuthGuardBypassed,
@@ -132,7 +132,7 @@ export function LoginForm({
         <div className="pb-1 lg:hidden">
           <Link
             to="/"
-            aria-label="Ledgino — Beranda"
+            aria-label="Ledgino, Beranda"
             className="inline-flex items-center no-underline"
           >
             <BrandMark tone="light" size="sm" />
@@ -234,15 +234,9 @@ export function LoginForm({
           <button
             type="submit"
             disabled={isSubmitting}
-            className="nav-btn-wipe t-press grid min-h-12 w-full grid-cols-[1fr_auto_1fr] items-center rounded-full bg-ink px-5 text-sm font-semibold text-white disabled:opacity-65"
+            className="nav-btn-wipe t-press inline-flex min-h-12 w-full items-center justify-center rounded-full bg-ink px-5 text-sm font-semibold text-white disabled:opacity-65"
           >
-            <span aria-hidden="true" />
             <span>{isSubmitting ? 'Memproses...' : 'Masuk'}</span>
-            <ArrowRight
-              className="nav-btn-arrow size-4 justify-self-end"
-              strokeWidth={2}
-              aria-hidden="true"
-            />
           </button>
         </div>
       </form>

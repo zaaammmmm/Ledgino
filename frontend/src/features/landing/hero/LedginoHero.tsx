@@ -240,14 +240,9 @@ export function LedginoHero() {
                   type="button"
                   data-reveal
                   onClick={() => scrollToSection('cara-kerja')}
-                  className="nav-btn-wipe nav-btn-wipe-soft t-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-hairline bg-canvas px-3 text-xs font-semibold whitespace-nowrap text-ink hover:border-accent/40 sm:min-h-12 sm:gap-2 sm:px-5 sm:text-sm"
+                  className="nav-btn-wipe nav-btn-wipe-soft t-press inline-flex min-h-11 items-center justify-center rounded-full border border-hairline bg-canvas px-4 text-xs font-semibold whitespace-nowrap text-ink hover:border-accent/40 sm:min-h-12 sm:px-5 sm:text-sm"
                 >
                   <span>Lihat 3 Skenario</span>
-                  <ArrowRight
-                    className="nav-btn-arrow size-3.5 shrink-0 text-ink-muted sm:size-4"
-                    strokeWidth={2}
-                    aria-hidden="true"
-                  />
                 </button>
               </div>
             </div>

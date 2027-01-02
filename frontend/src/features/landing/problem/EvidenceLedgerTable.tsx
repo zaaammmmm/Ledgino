@@ -1,6 +1,5 @@
 import type { RefObject } from 'react'
 import { ArrowUpRight } from 'lucide-react'
-import { DecryptedText } from '@/components/ui/text-animations/DecryptedText'
 import { FIELD_EVIDENCE } from '@/data/landingProblem'
 
 interface EvidenceLedgerTableProps {
@@ -40,7 +39,7 @@ export function EvidenceLedgerTable({ evidenceRef }: EvidenceLedgerTableProps) {
           <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
             <div>
               <p className="font-display text-[clamp(2.25rem,4.2vw,3.25rem)] font-bold leading-none tracking-[-0.03em] text-white tabular-nums">
-                <DecryptedText text={iasc.metric} trigger="view" durationMs={1050} />
+                {iasc.metric}
               </p>
               <p className="mt-1.5 text-xs text-on-night-muted">
                 {iasc.metricUnit}
@@ -49,7 +48,7 @@ export function EvidenceLedgerTable({ evidenceRef }: EvidenceLedgerTableProps) {
 
             <div className="sm:border-l sm:border-white/15 sm:pl-6">
               <p className="font-display text-2xl font-bold leading-none tracking-[-0.025em] text-[#fca5a5] tabular-nums sm:text-3xl">
-                <DecryptedText text={iasc.lossMetric} trigger="view" durationMs={1150} />
+                {iasc.lossMetric}
               </p>
               <p className="mt-1.5 text-xs text-on-night-muted">
                 {iasc.lossLabel}
@@ -68,7 +67,7 @@ export function EvidenceLedgerTable({ evidenceRef }: EvidenceLedgerTableProps) {
                 href={link.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="t-press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/20 bg-white/8 px-4 py-1.5 text-xs font-semibold text-focus-dark no-underline hover:border-focus-dark hover:bg-white/14"
+                className="t-press inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-white/20 bg-white/8 px-4 py-1.5 text-xs font-semibold text-focus-dark no-underline hover:border-focus-dark hover:bg-white/14"
               >
                 <span>{link.label}</span>
                 <ArrowUpRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
@@ -104,7 +103,7 @@ export function EvidenceLedgerTable({ evidenceRef }: EvidenceLedgerTableProps) {
                 href={link.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="t-press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-hairline bg-canvas px-4 py-1.5 text-xs font-semibold text-ink no-underline hover:border-ink hover:bg-ink hover:text-white"
+                className="t-press inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-hairline bg-canvas px-4 py-1.5 text-xs font-semibold text-ink no-underline hover:border-ink hover:bg-ink hover:text-white"
               >
                 <span>{link.label}</span>
                 <ArrowUpRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
@@ -121,7 +120,7 @@ export function EvidenceLedgerTable({ evidenceRef }: EvidenceLedgerTableProps) {
 
           <div>
             <p className="font-display text-[clamp(2rem,3.4vw,2.75rem)] font-bold leading-none tracking-[-0.03em] text-risk tabular-nums">
-              <DecryptedText text={iasc.blockedMetric} trigger="view" durationMs={1050} />
+              {iasc.blockedMetric}
             </p>
             <p className="mt-1.5 text-sm font-semibold text-ink">
               {iasc.blockedLabel}

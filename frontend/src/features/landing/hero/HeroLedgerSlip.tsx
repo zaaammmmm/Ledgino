@@ -63,7 +63,7 @@ export function HeroLedgerSlip({
                   aria-selected={idx === briefIndex}
                   aria-label={`Slip ${idx + 1}: ${item.tag}`}
                   onClick={() => onSelectBrief(idx)}
-                  className="relative flex min-h-8 min-w-6 items-center px-1"
+                  className="relative flex min-h-11 min-w-7 items-center px-1"
                 >
                   <span className="relative block h-[3px] w-full overflow-hidden rounded-full bg-ink/15">
                     {idx === briefIndex && (
@@ -86,7 +86,7 @@ export function HeroLedgerSlip({
               aria-label={isPaused ? 'Lanjutkan rotasi slip' : 'Jeda rotasi slip'}
               aria-pressed={isPaused}
               onClick={onTogglePause}
-              className="t-press inline-flex size-8 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-canvas hover:text-ink"
+              className="t-press inline-flex size-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-canvas hover:text-ink"
             >
               {isPaused ? (
                 <Play className="size-3" strokeWidth={2} aria-hidden="true" />

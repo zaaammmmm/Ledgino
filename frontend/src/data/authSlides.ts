@@ -14,7 +14,7 @@ export const AUTH_SLIDES: readonly AuthSlide[] = [
     caption:
       'Baca foto bukti transfer dan cocokkan mutasi e-wallet sebelum bahan segar terlanjur dimasak.',
     accent: '#38bdf8',
-    chip: '01 · Cek Mutasi',
+    chip: 'Cek Mutasi',
     metric: '17 / 18 box sah',
   },
   {
@@ -23,7 +23,7 @@ export const AUTH_SLIDES: readonly AuthSlide[] = [
     caption:
       'Pesanan tanpa mutasi masuk otomatis dipisahkan ke gerbang tinjau 1-per-1 beserta bukti.',
     accent: '#fbbf24',
-    chip: '02 · Tahan Rawan',
+    chip: 'Tahan Rawan',
     metric: '1 struk ditahan',
   },
   {
@@ -32,7 +32,7 @@ export const AUTH_SLIDES: readonly AuthSlide[] = [
     caption:
       'Agen menyiapkan usulan alokasi kloter harian; persetujuan final selalu di tangan Anda.',
     accent: '#34d399',
-    chip: '03 · Kendali Pemilik',
+    chip: 'Kendali Pemilik',
     metric: '0 porsi terbuang',
   },
 ] as const

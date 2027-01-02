@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Pause, Play } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { BrandMark } from '@/components/BrandMark'
 import { AUTH_SLIDES } from '@/data/authSlides'
@@ -28,16 +29,17 @@ export function AuthVisualPanel({
   className = '',
 }: AuthVisualPanelProps) {
   const [slideIndex, setSlideIndex] = useState(0)
+  const [isPaused, setIsPaused] = useState(false)
   const [isDragging3D, setIsDragging3D] = useState(false)
 
   useEffect(() => {
-    if (isDragging3D) return
+    if (isPaused || isDragging3D) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const timer = window.setTimeout(() => {
       setSlideIndex((prev) => (prev + 1) % AUTH_SLIDES.length)
     }, 5200)
     return () => window.clearTimeout(timer)
-  }, [slideIndex, isDragging3D])
+  }, [slideIndex, isPaused, isDragging3D])
 
   const activeSlide = AUTH_SLIDES[slideIndex]
   const backdropStyle = { background: SLIDE_BACKDROPS[slideIndex] }
@@ -50,34 +52,49 @@ export function AuthVisualPanel({
         className={`relative overflow-hidden border-b border-hairline px-4 pt-3.5 pb-3 text-ink transition-[background] duration-500 ${className}`}
       >
         <div className="relative z-10 flex items-center justify-between gap-2">
-          <span className="font-mono text-[10px] font-semibold tracking-[0.04em] text-ink-muted tabular-nums">
+          <span className="text-xs font-semibold text-ink-muted">
             {activeSlide.chip}
           </span>
-          <div
-            role="tablist"
-            aria-label="Pilih sorotan fitur Ledgino"
-            className="flex items-center gap-1"
-          >
-            {AUTH_SLIDES.map((slide, idx) => {
-              const isCurrent = idx === slideIndex
-              return (
-                <button
-                  key={slide.chip}
-                  type="button"
-                  role="tab"
-                  aria-selected={isCurrent}
-                  aria-label={`Sorotan ${idx + 1}: ${slide.chip}`}
-                  onClick={() => setSlideIndex(idx)}
-                  className="flex min-h-11 min-w-11 items-center justify-center"
-                >
-                  <span
-                    className={`block h-1.5 rounded-full transition-all duration-300 ${
-                      isCurrent ? 'w-5 bg-ink' : 'w-1.5 bg-ink/25'
-                    }`}
-                  />
-                </button>
-              )
-            })}
+          <div className="flex items-center gap-0.5">
+            <div
+              role="tablist"
+              aria-label="Pilih sorotan fitur Ledgino"
+              className="flex items-center gap-0.5"
+            >
+              {AUTH_SLIDES.map((slide, idx) => {
+                const isCurrent = idx === slideIndex
+                return (
+                  <button
+                    key={slide.chip}
+                    type="button"
+                    role="tab"
+                    aria-selected={isCurrent}
+                    aria-label={`Sorotan ${idx + 1}: ${slide.chip}`}
+                    onClick={() => setSlideIndex(idx)}
+                    className="flex min-h-11 min-w-11 items-center justify-center"
+                  >
+                    <span
+                      className={`block h-1.5 rounded-full transition-all duration-300 ${
+                        isCurrent ? 'w-5 bg-ink' : 'w-1.5 bg-ink/25'
+                      }`}
+                    />
+                  </button>
+                )
+              })}
+            </div>
+            <button
+              type="button"
+              aria-label={isPaused ? 'Lanjutkan rotasi sorotan' : 'Jeda rotasi sorotan'}
+              aria-pressed={isPaused}
+              onClick={() => setIsPaused((prev) => !prev)}
+              className="t-press inline-flex size-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface/70 hover:text-ink"
+            >
+              {isPaused ? (
+                <Play className="size-3.5" strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Pause className="size-3.5" strokeWidth={2} aria-hidden="true" />
+              )}
+            </button>
           </div>
         </div>
 
@@ -116,12 +133,12 @@ export function AuthVisualPanel({
       <div className="relative z-10 flex items-center justify-between gap-3">
         <Link
           to="/"
-          aria-label="Ledgino — Beranda"
+          aria-label="Ledgino, Beranda"
           className="inline-flex items-center no-underline"
         >
           <BrandMark tone="light" size="sm" />
         </Link>
-        <span className="font-mono text-[11px] font-medium tracking-[0.04em] text-ink-muted tabular-nums">
+        <span className="text-xs font-semibold text-ink-muted">
           {activeSlide.chip}
         </span>
       </div>
@@ -149,7 +166,7 @@ export function AuthVisualPanel({
           </p>
         </div>
 
-        <div className="flex items-center justify-center border-t border-hairline pt-4">
+        <div className="flex items-center justify-center gap-1 border-t border-hairline pt-4">
           <div
             role="tablist"
             aria-label="Pilih sorotan fitur Ledgino"
@@ -178,6 +195,19 @@ export function AuthVisualPanel({
               )
             })}
           </div>
+          <button
+            type="button"
+            aria-label={isPaused ? 'Lanjutkan rotasi sorotan' : 'Jeda rotasi sorotan'}
+            aria-pressed={isPaused}
+            onClick={() => setIsPaused((prev) => !prev)}
+            className="t-press inline-flex size-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface/70 hover:text-ink"
+          >
+            {isPaused ? (
+              <Play className="size-3.5" strokeWidth={2} aria-hidden="true" />
+            ) : (
+              <Pause className="size-3.5" strokeWidth={2} aria-hidden="true" />
+            )}
+          </button>
         </div>
       </div>
     </aside>

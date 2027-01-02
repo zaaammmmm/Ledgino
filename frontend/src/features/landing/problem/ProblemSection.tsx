@@ -1,7 +1,6 @@
 import { useRef } from 'react'
 import { PROBLEM_LAYERS } from '@/data/landingProblem'
 import { useSectionReveal } from '@/hooks/useSectionReveal'
-import { SectionBadge } from '../shared/SectionBadge'
 import { EvidenceLedgerTable } from './EvidenceLedgerTable'
 import { ProblemIsometricStack } from './ProblemIsometricStack'
 import { ProblemLayerCard } from './ProblemLayerCard'
@@ -43,10 +42,6 @@ export function ProblemSection() {
             className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12 lg:gap-8"
           >
             <div className="space-y-4 lg:col-span-7">
-              <div data-reveal>
-                <SectionBadge label="Masalah Lapangan" />
-              </div>
-
               <h2
                 id="problem-heading"
                 data-reveal
@@ -85,11 +80,11 @@ export function ProblemSection() {
               ref={stickyVisualRef}
               className="sticky top-0 z-20 -mx-5 space-y-2.5 border-b border-hairline bg-surface/95 px-5 pt-3 pb-3 backdrop-blur-md sm:-mx-7 sm:px-7 lg:static lg:mx-0 lg:space-y-4 lg:border-b-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none"
             >
-              {/* Interactive mobile step selector (Dashboard segmented pill bar) */}
+              {/* Interactive mobile step selector */}
               <div
                 role="tablist"
                 aria-label="Pilih lapis masalah"
-                className="grid grid-cols-3 gap-1 rounded-full border border-hairline bg-canvas p-1 lg:hidden"
+                className="grid grid-cols-3 gap-1 rounded-[14px] border border-hairline bg-canvas p-1 lg:hidden"
               >
                 {PROBLEM_LAYERS.map((layer, idx) => (
                   <button
@@ -98,13 +93,13 @@ export function ProblemSection() {
                     role="tab"
                     aria-selected={activeIdx === idx}
                     onClick={() => scrollToLayer(idx)}
-                    className={`t-press flex min-h-10 items-center justify-center rounded-full px-2 py-1.5 text-[11px] font-semibold tracking-[0.02em] ${
+                    className={`t-press flex min-h-11 items-center justify-center rounded-[10px] px-2 py-1.5 text-xs font-semibold ${
                       activeIdx === idx
                         ? 'bg-ink text-white'
                         : 'text-ink-muted hover:text-ink'
                     }`}
                   >
-                    {layer.num} · {layer.shortLabel.split(' ')[0]}
+                    {layer.shortLabel.split(' ')[0]}
                   </button>
                 ))}
               </div>

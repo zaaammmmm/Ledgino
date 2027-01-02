@@ -15,7 +15,7 @@ export const WORKFLOW_SCENARIOS: WorkflowScenario[] = [
     title: 'Saring struk palsu sebelum kuota terpotong.',
     summary:
       'Agen mencocokkan tiap foto struk ke mutasi bank dan langsung menahan klaim tanpa uang masuk.',
-    outcome: '17/18 box sah aman · 1 struk fiktif ditahan',
+    outcome: '17/18 box sah aman, 1 struk fiktif ditahan',
   },
   {
     id: 'kuota-penuh',
@@ -24,7 +24,7 @@ export const WORKFLOW_SCENARIOS: WorkflowScenario[] = [
     title: 'Pindahkan pesanan sah ke kloter berikutnya.',
     summary:
       'Saat pesanan sah melampaui stok pagi, agen menyiapkan usulan geser ke kloter sore yang masih longgar.',
-    outcome: '15 box kloter pagi · 5 box geser ke sore',
+    outcome: '15 box kloter pagi, 5 box geser ke sore',
   },
   {
     id: 'klaim-ganda',
@@ -33,6 +33,6 @@ export const WORKFLOW_SCENARIOS: WorkflowScenario[] = [
     title: 'Blokir bukti transfer yang dikirim ulang.',
     summary:
       'Satu mutasi bank dikunci untuk pengirim pertama sehingga foto transfer yang dikirim ulang otomatis ditolak.',
-    outcome: 'Pengirim pertama sah · Klaim ulang diblokir',
+    outcome: 'Pengirim pertama sah, klaim ulang diblokir',
   },
 ]

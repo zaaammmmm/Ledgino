@@ -19,7 +19,6 @@ interface PublicHeaderMobileDrawerProps {
   isHome: boolean
   activeSection: string
   viewerState: ViewerAuthState
-  primaryNavCta: { to: string; label: string }
   sectionLinks: readonly PublicHeaderSectionLink[]
   triggerRef: RefObject<HTMLButtonElement | null>
   onSectionClick: (sectionId: string) => void
@@ -32,7 +31,6 @@ export function PublicHeaderMobileDrawer({
   isHome,
   activeSection,
   viewerState,
-  primaryNavCta,
   sectionLinks,
   triggerRef,
   onSectionClick,
@@ -126,16 +124,10 @@ export function PublicHeaderMobileDrawer({
                 tabIndex={drawerTabIndex}
                 aria-current={isActive ? 'location' : undefined}
                 onClick={() => onSectionClick(item.id)}
-                className={`flex w-full items-baseline gap-4 py-4 text-left transition-colors hover:text-accent ${
+                className={`flex w-full items-baseline py-4 text-left transition-colors hover:text-accent ${
                   isActive ? 'text-accent' : 'text-ink'
                 }`}
               >
-                <span
-                  className="sm-item-num font-mono text-xs text-ink-muted tabular-nums"
-                  style={rowStyle}
-                >
-                  {item.num}
-                </span>
                 <span className="sm-item-mask">
                   <span
                     className="sm-item-label font-display text-lg font-semibold tracking-[-0.015em]"
@@ -201,7 +193,7 @@ export function PublicHeaderMobileDrawer({
                 <span>Keluar</span>
               </button>
             </div>
-          ) : viewerState === 'visitor' ? (
+          ) : (
             <div className="grid grid-cols-2 gap-2.5">
               <Link
                 to="/login"
@@ -225,20 +217,6 @@ export function PublicHeaderMobileDrawer({
                 />
               </Link>
             </div>
-          ) : (
-            <Link
-              to={primaryNavCta.to}
-              tabIndex={drawerTabIndex}
-              onClick={onClose}
-              className="nav-btn-wipe t-press inline-flex min-h-12 w-full items-center justify-between gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white no-underline"
-            >
-              <span>{primaryNavCta.label}</span>
-              <ArrowRight
-                className="nav-btn-arrow size-4"
-                strokeWidth={2}
-                aria-hidden="true"
-              />
-            </Link>
           )}
         </div>
       </aside>
