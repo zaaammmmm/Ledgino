@@ -34,5 +34,4 @@ plan/
 planning
 progress
 anti-slop
-assets/*
-!assets/readme/
+assets

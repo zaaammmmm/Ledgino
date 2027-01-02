@@ -49,7 +49,7 @@
 </div>
 
 <p align="center">
-  <img src="./assets/readme/ledgino-flow.png" alt="Diagram arsitektur dan alur rekonsiliasi Ledgino: Inbox Web (aktif) dan WhatsApp Cloud API (adapter siap, belum aktif penuh karena verifikasi Meta) masuk ke Agen Gemini (8 Tools) dengan pengecekan PostgreSQL RLS, menuju Gerbang Pemilik HITL (Zero Auto-Deduct), lalu bercabang ke Kuota Terkunci &amp; Tiket Masak (Batch) atau Kuota Ditahan &amp; PDF IASC (1-per-1)" width="100%" />
+  <img src="./docs/ledgino-flow.png" alt="Diagram arsitektur dan alur rekonsiliasi Ledgino: Inbox Web (aktif) dan WhatsApp Cloud API (adapter siap, belum aktif penuh karena verifikasi Meta) masuk ke Agen Gemini (8 Tools) dengan pengecekan PostgreSQL RLS, menuju Gerbang Pemilik HITL (Zero Auto-Deduct), lalu bercabang ke Kuota Terkunci &amp; Tiket Masak (Batch) atau Kuota Ditahan &amp; PDF IASC (1-per-1)" width="100%" />
 </p>
 
 > **Catatan alur & demo:** Garis putus-putus pada **WhatsApp Cloud API** menandakan adapter sudah siap dan lulus uji mock, tetapi belum terintegrasi penuh di produksi karena verifikasi akun Meta Business ([detail integrasi](#catatan-integrasi-whatsapp-cloud-api)). Demo produksi berjalan melalui **Inbox Web** memakai data fiktif `[DATA SINTETIS DEMO]` dengan nomor telepon tersamarkan (`62812****0101`).
