@@ -141,10 +141,16 @@ export function sanitizeRedirectPath(fromPath?: string): string {
   if (
     typeof fromPath === 'string' &&
     fromPath.startsWith('/') &&
-    !fromPath.startsWith('//') &&
-    fromPath !== '/login'
+    !fromPath.startsWith('//')
   ) {
-    return fromPath
+    const cleanPath = fromPath.split(/[?#]/)[0]
+    if (
+      cleanPath !== '/login' &&
+      cleanPath !== '/register' &&
+      cleanPath !== '/daftar'
+    ) {
+      return fromPath
+    }
   }
   return '/dashboard'
 }

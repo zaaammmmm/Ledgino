@@ -130,7 +130,7 @@ export function PublicHeader() {
   const primaryNavCta =
     viewerState === 'returning'
       ? { to: '/login', label: 'Masuk' }
-      : { to: '/login?mode=daftar', label: 'Daftar' }
+      : { to: '/register', label: 'Daftar' }
 
   return (
     <>

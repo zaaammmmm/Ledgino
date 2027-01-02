@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
-import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { isAuthenticated } from '@/lib/auth'
 import { isOnboardingPending } from '@/lib/umkmProfile'
 import { AuthVisualPanel, type AuthVisualMode } from './AuthVisualPanel'
@@ -14,10 +14,15 @@ interface LoginLocationState {
 
 export function LoginPage() {
   const location = useLocation()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const state = (location.state as LoginLocationState | null) ?? null
+  const isLegacyRegisterQuery =
+    location.pathname === '/login' && searchParams.get('mode') === 'daftar'
   const mode: AuthVisualMode =
-    searchParams.get('mode') === 'daftar' ? 'daftar' : 'masuk'
+    location.pathname === '/register' || isLegacyRegisterQuery
+      ? 'daftar'
+      : 'masuk'
   const isRegister = mode === 'daftar'
 
   const [errorMessage, setErrorMessage] = useState<string | null>(
@@ -84,12 +89,15 @@ export function LoginPage() {
     return <Navigate to={isOnboardingPending() ? '/onboarding' : '/dashboard'} replace />
   }
 
+  if (isLegacyRegisterQuery) {
+    return <Navigate to="/register" replace state={location.state} />
+  }
+
   function handleModeChange(nextMode: AuthVisualMode) {
     setErrorMessage(null)
-    if (nextMode === 'daftar') {
-      setSearchParams({ mode: 'daftar' }, { replace: true })
-    } else {
-      setSearchParams({}, { replace: true })
+    const targetPath = nextMode === 'daftar' ? '/register' : '/login'
+    if (location.pathname !== targetPath) {
+      navigate(targetPath, { state: location.state })
     }
   }
 

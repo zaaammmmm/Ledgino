@@ -166,7 +166,7 @@ export function LedginoHero() {
       ? { to: '/dashboard', label: 'Buka Dashboard' }
       : viewerState === 'returning'
         ? { to: '/login', label: 'Masuk Buku Kas' }
-        : { to: '/login?mode=daftar', label: 'Buat Buku Kas' }
+        : { to: '/register', label: 'Buat Buku Kas' }
 
   function handleHoverStage(idx: number | null, briefIdx?: number) {
     setHoveredStage(idx)

@@ -212,7 +212,7 @@ export function PublicHeaderMobileDrawer({
                 <span>Masuk</span>
               </Link>
               <Link
-                to="/login?mode=daftar"
+                to="/register"
                 tabIndex={drawerTabIndex}
                 onClick={onClose}
                 className="nav-btn-wipe t-press inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-ink px-4 text-sm font-semibold text-white no-underline"

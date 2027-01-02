@@ -29,7 +29,7 @@ export function ClosingCtaSection() {
       ? { to: '/dashboard', label: 'Kelola Kloter' }
       : viewerState === 'returning'
         ? { to: '/login', label: 'Kelola Kloter' }
-        : { to: '/login?mode=daftar', label: 'Mulai Uji Kloter' }
+        : { to: '/register', label: 'Mulai Uji Kloter' }
   const previewDestination = viewerState === 'authenticated' ? '/dashboard' : '/login'
 
   useSectionReveal(sectionRef, { start: 'top 76%', stagger: 0.12 })

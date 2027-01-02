@@ -148,6 +148,8 @@ function AppRoutes() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<LoginPage />} />
+          <Route path="/daftar" element={<Navigate to="/register" replace />} />
           <Route path="/syarat-ketentuan" element={<TermsPage />} />
           <Route path="/preview" element={<PreviewPage />} />
 

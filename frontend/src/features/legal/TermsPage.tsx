@@ -71,7 +71,7 @@ export function TermsPage() {
       <header className="sticky top-0 z-20 border-b border-hairline bg-canvas/92 backdrop-blur-md pt-[env(safe-area-inset-top,0px)]">
         <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link
-            to="/login?mode=daftar"
+            to="/register"
             className="t-press inline-flex min-h-11 items-center gap-2 rounded-full border border-hairline bg-surface px-4 text-xs font-semibold text-ink-muted no-underline hover:border-ink/30 hover:text-ink"
           >
             <ArrowLeft className="size-3.5" strokeWidth={2} aria-hidden="true" />
@@ -125,7 +125,7 @@ export function TermsPage() {
 
           <div className="border-t border-hairline pt-6">
             <Link
-              to="/login?mode=daftar"
+              to="/register"
               className="t-press inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-ink px-6 text-sm font-semibold text-white no-underline hover:bg-ink-hover"
             >
               <ArrowLeft className="size-4" strokeWidth={2} aria-hidden="true" />

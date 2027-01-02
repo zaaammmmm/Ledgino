@@ -36,7 +36,7 @@ function getFooterColumns(): FooterColumn[] {
             { label: 'Uji Buku Kas', sectionId: 'coba-sekarang', type: 'section' },
           ]
         : [
-            { label: 'Daftar Akun', href: '/login?mode=daftar', type: 'route' },
+            { label: 'Daftar Akun', href: '/register', type: 'route' },
             { label: 'Masuk Akun', href: '/login', type: 'route' },
             { label: 'Prinsip Agen', sectionId: 'prinsip-agen', type: 'section' },
           ]
