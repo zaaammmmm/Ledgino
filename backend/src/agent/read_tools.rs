@@ -233,11 +233,12 @@ async fn inspect_receipt_image(
             let receipt = clean_receipt(&raw);
             sqlx::query(
                 "UPDATE incoming_chats SET extracted_receipt_cache = $1
-                 WHERE id = $2 AND extracted_receipt_cache IS NULL",
+                 WHERE id = $2 AND owner_email = $3 AND extracted_receipt_cache IS NULL",
             )
             .persistent(false)
             .bind(&receipt)
             .bind(chat_id)
+            .bind(owner_email)
             .execute(db)
             .await?;
             (receipt, false, usage)
@@ -399,6 +400,7 @@ async fn verify_by_reference(
             "claimed_amount_idr": args.claimed_amount_idr,
             "bank_amount_idr": amount_idr,
             "note": "Kode referensi ada, tetapi nominalnya berbeda.",
+            "stock_use": NO_STOCK_USE,
         }));
     }
     verified(id, amount_idr, mutation_time, "REFERENCE_AND_AMOUNT")
@@ -518,6 +520,10 @@ fn description_has_name(description: &str, name_words: &[String]) -> bool {
     name_words.iter().all(|word| description.contains(word))
 }
 
+/// Said right where the model adds up the demand. Without it, it often counts held orders too and
+/// spends a whole turn on a replacement nobody needs.
+const NO_STOCK_USE: &str = "0 box. Hitung ulang: cukupkah stok untuk chat VERIFIED saja?";
+
 fn verified(
     mutation_id: Uuid,
     amount_idr: i64,
@@ -534,7 +540,7 @@ fn verified(
 }
 
 fn unverified(note: &str) -> ToolResult {
-    outcome(json!({ "status": "UNVERIFIED_MUTATION", "note": note }))
+    outcome(json!({ "status": "UNVERIFIED_MUTATION", "note": note, "stock_use": NO_STOCK_USE }))
 }
 
 fn duplicate(mutation_id: Uuid) -> ToolResult {
@@ -542,6 +548,7 @@ fn duplicate(mutation_id: Uuid) -> ToolResult {
         "status": "DUPLICATE_CLAIM",
         "mutation_id": mutation_id,
         "note": "Mutasi ini sudah diklaim oleh chat lain.",
+        "stock_use": NO_STOCK_USE,
     }))
 }
 

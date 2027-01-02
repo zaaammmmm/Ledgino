@@ -214,12 +214,18 @@ fn hold_category(
     proposed: AnomalyCategory,
     check: Option<&PaymentCheck>,
 ) -> Result<AnomalyCategory, ProposeError> {
-    match check.map(|c| c.status.as_str()) {
-        Some("UNVERIFIED_MUTATION") => Ok(AnomalyCategory::UnverifiedMutation),
-        Some("AMOUNT_DISCREPANCY") => Ok(AnomalyCategory::AmountDiscrepancy),
-        Some("DUPLICATE_CLAIM") => Ok(AnomalyCategory::DuplicateClaim),
+    let Some(check) = check else {
+        return reject(
+            "Pembayaran chat ini belum dicek. Panggil verify_bank_mutation dulu. Kalau nominalnya \
+             tidak terbaca, pakai jumlah box dikali harga satuan.",
+        );
+    };
+    match check.status.as_str() {
+        "UNVERIFIED_MUTATION" => Ok(AnomalyCategory::UnverifiedMutation),
+        "AMOUNT_DISCREPANCY" => Ok(AnomalyCategory::AmountDiscrepancy),
+        "DUPLICATE_CLAIM" => Ok(AnomalyCategory::DuplicateClaim),
         // Paid, but less than the order costs, or the receipt image looks altered.
-        Some("VERIFIED")
+        "VERIFIED"
             if !matches!(
                 proposed,
                 AnomalyCategory::AmountDiscrepancy | AnomalyCategory::SuspectedTampering
@@ -417,6 +423,20 @@ mod tests {
         let verified = check("VERIFIED", None);
         assert!(hold_category(tampering, Some(&verified)).is_ok());
         assert!(hold_category(AnomalyCategory::UnverifiedMutation, Some(&verified)).is_err());
+    }
+
+    /// AI-03: an order is never held on the model's word alone, whatever category it picks.
+    #[test]
+    fn a_hold_needs_a_bank_lookup_first() {
+        for category in [
+            AnomalyCategory::UnverifiedMutation,
+            AnomalyCategory::AmountDiscrepancy,
+            AnomalyCategory::DuplicateClaim,
+            AnomalyCategory::SuspectedTampering,
+        ] {
+            let result = hold_category(category, None);
+            assert!(matches!(result, Err(ProposeError::Rejected(m)) if m.contains("belum dicek")));
+        }
     }
 
     /// T-08: whatever the model was talked into, bad proposals never reach the queue.

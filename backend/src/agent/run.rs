@@ -24,7 +24,7 @@ use super::{read_tools, tools};
 use crate::auth::AuthSession;
 use crate::demo::ScenarioTag;
 use crate::error::AppError;
-use crate::rate_limit::{check_agent_rate_limit, client_ip_hash};
+use crate::rate_limit::{check_agent_rate_limit, client_ip_hash, RateLimiter};
 use crate::AppState;
 
 /// Model turns per run. The `agent_runs.steps_taken` CHECK constraint has the same limit.
@@ -35,6 +35,9 @@ const MAX_SUMMARY_CHARS: usize = 1_000;
 const RUN_DEADLINE: Duration = Duration::from_secs(4 * 60);
 /// A RUNNING row older than this was orphaned by a restart. Must exceed `RUN_DEADLINE`.
 const STALE_RUN_MINUTES: i32 = 5;
+/// Automatic runs that may directly follow another run. Later chats wait for the next message or
+/// for the owner to press the button.
+const MAX_AUTO_CHAIN: usize = 3;
 
 #[derive(Deserialize)]
 pub struct StartAgentRunRequest {
@@ -74,7 +77,7 @@ pub async fn trigger_if_auto_run_enabled(state: &AppState, owner_email: &str) {
         return;
     }
 
-    let run_id = match create_auto_run(&state.db, owner_email, AUTO_RUN_GOAL).await {
+    let run_id = match create_auto_run(&state.db, &state.agent_limiter, owner_email, 0).await {
         Ok(Some(id)) => id,
         Ok(None) => return,
         Err(err) => {
@@ -91,6 +94,7 @@ pub async fn trigger_if_auto_run_enabled(state: &AppState, owner_email: &str) {
     tokio::spawn(supervise(
         state.db.clone(),
         gemini,
+        state.agent_limiter.clone(),
         owner_email.to_string(),
         run_id,
         AUTO_RUN_GOAL.to_string(),
@@ -151,10 +155,17 @@ async fn insert_run(
     .await
 }
 
+/// Automatic runs have no client IP, so they are limited per owner, apart from manual runs.
+/// `chained` is how many automatic runs came right before this one.
+fn auto_run_allowed(limiter: &RateLimiter, owner_email: &str, chained: usize) -> bool {
+    chained < MAX_AUTO_CHAIN && limiter.check_and_record(&format!("auto:{owner_email}"))
+}
+
 async fn create_auto_run(
     db: &PgPool,
+    limiter: &RateLimiter,
     owner_email: &str,
-    goal: &str,
+    chained: usize,
 ) -> Result<Option<Uuid>, sqlx::Error> {
     let mut tx = db.begin().await?;
     if lock_and_check_running(&mut tx, owner_email).await? {
@@ -171,8 +182,13 @@ async fn create_auto_run(
     if !has_unprocessed {
         return Ok(None);
     }
+    // Last, so a message that would not start a run does not use up the hourly quota.
+    if !auto_run_allowed(limiter, owner_email, chained) {
+        tracing::warn!(%owner_email, chained, "auto-run skipped: limit reached");
+        return Ok(None);
+    }
 
-    let run_id = insert_run(&mut tx, owner_email, goal, None, "auto-webhook").await?;
+    let run_id = insert_run(&mut tx, owner_email, AUTO_RUN_GOAL, None, "auto-webhook").await?;
     tx.commit().await?;
     Ok(Some(run_id))
 }
@@ -198,7 +214,8 @@ pub async fn start(
         &state.config.gemini_api_key,
         &state.config.gemini_model,
     );
-    tokio::spawn(supervise(state.db.clone(), gemini, owner_email, run_id, goal));
+    let limiter = state.agent_limiter.clone();
+    tokio::spawn(supervise(state.db.clone(), gemini, limiter, owner_email, run_id, goal));
 
     Ok((
         StatusCode::ACCEPTED,
@@ -247,11 +264,12 @@ async fn create_run(
 async fn supervise(
     db: PgPool,
     gemini: GeminiClient,
+    limiter: Arc<RateLimiter>,
     owner_email: String,
     mut run_id: Uuid,
     mut goal: String,
 ) {
-    loop {
+    for chained in 0.. {
         let recorder = Recorder::new(db.clone(), &owner_email, run_id);
         let loop_db = db.clone();
         let loop_recorder = recorder.clone();
@@ -311,7 +329,7 @@ async fn supervise(
         if !should_follow_up {
             return;
         }
-        match create_auto_run(&db, &owner_email, AUTO_RUN_GOAL).await {
+        match create_auto_run(&db, &limiter, &owner_email, chained).await {
             Ok(Some(next_run_id)) => {
                 run_id = next_run_id;
                 goal = AUTO_RUN_GOAL.to_string();
@@ -932,6 +950,55 @@ mod tests {
             .unwrap()
     }
 
+    #[test]
+    fn auto_runs_are_capped_per_chain_and_per_owner() {
+        let limiter = RateLimiter::new(10, Duration::from_secs(60));
+        // A refused chain does not use up the quota.
+        assert!(!auto_run_allowed(&limiter, "a@ledgino", MAX_AUTO_CHAIN));
+        for n in 0..10 {
+            assert!(auto_run_allowed(&limiter, "a@ledgino", n % MAX_AUTO_CHAIN));
+        }
+        assert!(!auto_run_allowed(&limiter, "a@ledgino", 0));
+        assert!(auto_run_allowed(&limiter, "b@ledgino", 0));
+        assert!(limiter.check_and_record("a@ledgino"), "manual runs have their own quota");
+    }
+
+    /// AI-01: new messages keep arriving, yet the chain ends.
+    #[tokio::test]
+    #[ignore]
+    async fn agent_loop_stops_chaining_automatic_runs() {
+        let (_guard, state) = test_state().await;
+        reset(&state, ScenarioTag::ScenarioA).await;
+        // Chats "from the future" always look newer than the run that just ended.
+        sqlx::raw_sql(
+            "UPDATE incoming_chats SET received_at = NOW() + INTERVAL '1 day';
+             INSERT INTO owner_accounts (email, full_name, password_hash, auto_run_enabled)
+             VALUES ('demo-juri@ledgino', 'tes', 'tes', TRUE)
+             ON CONFLICT (email) DO UPDATE SET auto_run_enabled = TRUE;",
+        )
+        .execute(&state.db)
+        .await
+        .unwrap();
+        let (gemini, _) = scripted_gemini(vec![json!([{ "text": "Selesai." }])]).await;
+        let run_id = new_run(&state).await;
+        let limiter = state.agent_limiter.clone();
+        supervise(state.db.clone(), gemini, limiter, TEST_OWNER.to_string(), run_id, "tes".to_string())
+            .await;
+        let runs: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM agent_runs WHERE started_at >= (
+                SELECT started_at FROM agent_runs WHERE id = $1)")
+            .persistent(false)
+            .bind(run_id)
+            .fetch_one(&state.db)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE owner_accounts SET auto_run_enabled = FALSE")
+            .persistent(false)
+            .execute(&state.db)
+            .await
+            .unwrap();
+        assert_eq!(runs as usize, 1 + MAX_AUTO_CHAIN);
+    }
+
     /// Run with: `cargo test agent_loop -- --ignored --nocapture` (needs AGENT_TEST_DATABASE_URL)
     #[tokio::test]
     #[ignore]
@@ -1242,7 +1309,9 @@ mod tests {
         let clock = std::time::Instant::now();
         let run_id = new_run(&state).await;
         let started = clock.elapsed();
-        supervise(state.db.clone(), gemini, TEST_OWNER.to_string(), run_id, "tes".to_string()).await;
+        let limiter = state.agent_limiter.clone();
+        supervise(state.db.clone(), gemini, limiter, TEST_OWNER.to_string(), run_id, "tes".to_string())
+            .await;
         println!("mulai {started:?}, kerja {:?}", clock.elapsed() - started);
 
         let (status, steps, events): (String, i32, Value) =
