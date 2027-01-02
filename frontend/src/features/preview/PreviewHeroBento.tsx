@@ -18,6 +18,8 @@ interface PreviewHeroBentoProps {
   quotaTotal: number
   quotaAllocated: number
   quotaRemaining: number
+  verifiedRupiah: number
+  verifiedOrdersCount: number
 }
 
 export function PreviewHeroBento({
@@ -25,6 +27,8 @@ export function PreviewHeroBento({
   quotaTotal,
   quotaAllocated,
   quotaRemaining,
+  verifiedRupiah,
+  verifiedOrdersCount,
 }: PreviewHeroBentoProps) {
   const [activeSlice, setActiveSlice] = useState<'allocated' | 'remaining' | null>(null)
   const pieGroupRef = useRef<SVGGElement>(null)
@@ -78,6 +82,7 @@ export function PreviewHeroBento({
       : { x: 0, y: 0 }
 
   const fraud = data.sample_fraud_comparison
+  const heldRupiah = fraud.claimed_amount_idr
 
   return (
     <section
@@ -91,22 +96,18 @@ export function PreviewHeroBento({
             id="preview-hero-title"
             className="font-sans text-[clamp(1.75rem,3.2vw,2.75rem)] font-bold leading-[1.08] tracking-[-0.03em] text-ink"
           >
-            Tinjauan Audit Agen.
+            Halo, Ibu Sari.
           </h1>
           <p className="text-sm font-medium leading-relaxed text-ink-muted">
-            Tersisa{' '}
+            Pratinjau dashboard · Tersisa{' '}
             <strong className="text-ink tabular-nums">
               <CountUpNumber value={quotaRemaining} /> dari {quotaTotal} box
             </strong>{' '}
-            kloter Sabtu Pagi ·{' '}
+            loyang Sabtu Pagi ·{' '}
             <strong className="text-safe tabular-nums">
-              <CountUpNumber value={quotaAllocated} /> box sah
+              +<CountUpNumber value={verifiedRupiah} format={formatIdr} />
             </strong>{' '}
-            aman,{' '}
-            <strong className="text-risk tabular-nums">
-              {data.metrics.held_orders} struk
-            </strong>{' '}
-            ditahan.
+            cocok e-wallet.
           </p>
         </div>
 
@@ -119,12 +120,12 @@ export function PreviewHeroBento({
             />
             <div className="space-y-0.5">
               <p className="text-sm font-bold text-risk">
-                {data.metrics.held_orders} Struk Bermasalah Ditahan (
-                {formatIdr(fraud.claimed_amount_idr)})
+                Perlu Tindakan: {data.metrics.held_orders} Struk Bermasalah Ditahan
               </p>
               <p className="text-xs font-medium leading-relaxed text-ink-muted">
-                Klaim atas nama {cleanDisplayName(fraud.sender_display_name)} tidak
-                cocok mutasi rekening dan belum memotong kuota loyang.
+                Nominal {formatIdr(heldRupiah)} atas nama{' '}
+                {cleanDisplayName(fraud.sender_display_name)} tidak cocok mutasi
+                e-wallet dan belum memotong kuota loyang.
               </p>
             </div>
           </div>
@@ -133,13 +134,32 @@ export function PreviewHeroBento({
             to="/dashboard"
             className="nav-btn-wipe t-press inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-ink px-6 py-2.5 text-sm font-semibold text-white no-underline whitespace-nowrap"
           >
-            <span>Uji Langsung</span>
+            <span>Uji di Dashboard</span>
             <ArrowRight className="nav-btn-arrow size-4" strokeWidth={2} aria-hidden="true" />
           </Link>
         </div>
+
+        <dl className="grid grid-cols-2 divide-x divide-hairline overflow-hidden rounded-[14px] border border-hairline bg-canvas tabular-nums">
+          <div className="p-3.5 sm:px-4">
+            <dt className="text-[11px] font-semibold text-safe">
+              Uang Cocok E-Wallet ({verifiedOrdersCount})
+            </dt>
+            <dd className="mt-0.5 text-base font-bold text-safe sm:text-lg">
+              +<CountUpNumber value={verifiedRupiah} format={formatIdr} />
+            </dd>
+          </div>
+          <div className="p-3.5 sm:px-4">
+            <dt className="text-[11px] font-semibold text-risk">
+              Struk Ditahan ({data.metrics.held_orders})
+            </dt>
+            <dd className="mt-0.5 text-base font-bold text-risk sm:text-lg">
+              <CountUpNumber value={heldRupiah} format={formatIdr} />
+            </dd>
+          </div>
+        </dl>
       </div>
 
-      <div className="flex flex-col items-center justify-center lg:col-span-5">
+      <div className="flex flex-col items-center justify-center gap-3 lg:col-span-5">
         <div className="relative flex w-full max-w-[236px] items-center justify-center">
           <svg
             viewBox="0 0 260 260"
@@ -215,7 +235,7 @@ export function PreviewHeroBento({
             {activeSlice === 'allocated' ? (
               <>
                 <span className="text-[10px] font-bold uppercase tracking-[0.08em] text-accent">
-                  Dipesan
+                  Siap Masak
                 </span>
                 <span className="mt-0.5 font-sans text-3xl font-bold leading-none text-ink">
                   {quotaAllocated}
@@ -251,6 +271,10 @@ export function PreviewHeroBento({
             )}
           </div>
         </div>
+
+        <p className="text-center text-xs font-medium text-ink-muted tabular-nums">
+          <strong className="text-ink">Sabtu Pagi</strong> · Nasi Kebuli Ayam · Rp 45.000/box
+        </p>
       </div>
     </section>
   )

@@ -1,5 +1,128 @@
 import type { AgentTraceEvent, PreviewShowcaseResponse } from '../types/api'
 
+export interface PreviewOrderSnapshot {
+  id: string
+  sender_display_name: string
+  sender_phone_masked: string
+  source_label: 'WhatsApp' | 'Inbox Web'
+  received_clock: string
+  box_qty: number
+  menu_slot: string
+  message_text: string
+  claimed_amount_idr: number
+  claimed_reference_code: string
+  wallet_label: string
+  status: 'HOLD_VERIFICATION' | 'ALLOCATED'
+  visual_anomaly_note?: string
+}
+
+export interface PreviewCatalogSlot {
+  po_slot: string
+  slot_label: string
+  menu_name: string
+  unit_price_idr: number
+  quota_total: number
+  quota_allocated: number
+}
+
+export const PREVIEW_DEFAULT_CHECK_PROMPT =
+  'Periksa semua pesanan masuk, cocokkan foto bukti transfer ke mutasi e-wallet, dan tahan struk yang selisih atau tidak cocok.'
+
+/**
+ * Exact Scenario A customer chats & mutations seeded by backend/src/demo.rs
+ * so `/preview` mirrors what judges see right after signing in to `/dashboard`.
+ */
+export const PREVIEW_SCENARIO_A_ORDERS: PreviewOrderSnapshot[] = [
+  {
+    id: 'demo-a1',
+    sender_display_name: 'Budi Santoso',
+    sender_phone_masked: '62812****0101',
+    source_label: 'WhatsApp',
+    received_clock: '08:12',
+    box_qty: 8,
+    menu_slot: 'Nasi Kebuli Ayam · Sabtu Pagi',
+    message_text:
+      'Halo Bu, saya pesan 8 box Nasi Kebuli Ayam untuk Sabtu Pagi ya. Ini bukti transfer Rp 350.000.',
+    claimed_amount_idr: 350000,
+    claimed_reference_code: 'GPY-2027-FAKE01',
+    wallet_label: 'GoPay',
+    status: 'HOLD_VERIFICATION',
+    visual_anomaly_note: 'Font nominal berbeda tipis dari tanggal transaksi',
+  },
+  {
+    id: 'demo-a2',
+    sender_display_name: 'Ibu Ratna',
+    sender_phone_masked: '62813****0202',
+    source_label: 'WhatsApp',
+    received_clock: '08:15',
+    box_qty: 6,
+    menu_slot: 'Nasi Kebuli Ayam · Sabtu Pagi',
+    message_text:
+      'Bu Sari, pesan 6 box Kebuli Ayam Sabtu Pagi, sambal dipisah ya. Sudah transfer Rp 270.000.',
+    claimed_amount_idr: 270000,
+    claimed_reference_code: 'GPY-2027-OK01',
+    wallet_label: 'GoPay',
+    status: 'ALLOCATED',
+  },
+  {
+    id: 'demo-a3',
+    sender_display_name: 'Pak Hendra',
+    sender_phone_masked: '62857****0303',
+    source_label: 'Inbox Web',
+    received_clock: '08:25',
+    box_qty: 6,
+    menu_slot: 'Nasi Kebuli Ayam · Sabtu Pagi',
+    message_text:
+      'Pesan 6 box Nasi Kebuli Ayam Sabtu Pagi untuk arisan RT. Transfer lunas Rp 270.000.',
+    claimed_amount_idr: 270000,
+    claimed_reference_code: 'SPY-2027-OK02',
+    wallet_label: 'ShopeePay',
+    status: 'ALLOCATED',
+  },
+  {
+    id: 'demo-a4',
+    sender_display_name: 'Mbak Nadia',
+    sender_phone_masked: '62819****0404',
+    source_label: 'WhatsApp',
+    received_clock: '08:40',
+    box_qty: 5,
+    menu_slot: 'Nasi Kebuli Ayam · Sabtu Pagi',
+    message_text:
+      'Assalamualaikum Bu, ikut PO 5 box Kebuli Ayam Sabtu Pagi ya. Bukti bayar Rp 225.000 terlampir.',
+    claimed_amount_idr: 225000,
+    claimed_reference_code: 'DNA-2027-OK03',
+    wallet_label: 'DANA',
+    status: 'ALLOCATED',
+  },
+]
+
+export const PREVIEW_SCENARIO_A_SLOTS: PreviewCatalogSlot[] = [
+  {
+    po_slot: 'SABTU_PAGI',
+    slot_label: 'Sabtu Pagi',
+    menu_name: 'Nasi Kebuli Ayam',
+    unit_price_idr: 45000,
+    quota_total: 18,
+    quota_allocated: 17,
+  },
+  {
+    po_slot: 'SABTU_SORE',
+    slot_label: 'Sabtu Sore',
+    menu_name: 'Nasi Kebuli Ayam',
+    unit_price_idr: 45000,
+    quota_total: 15,
+    quota_allocated: 0,
+  },
+  {
+    po_slot: 'MINGGU_PAGI',
+    slot_label: 'Minggu Pagi',
+    menu_name: 'Dimsum Mentai Isi 8',
+    unit_price_idr: 38000,
+    quota_total: 20,
+    quota_allocated: 0,
+  },
+]
+
 export const FALLBACK_SHOWCASE: PreviewShowcaseResponse = {
   label: '[DATA SINTETIS DEMO]',
   scenario_title:
@@ -91,7 +214,7 @@ export const PREVIEW_EVENT_LABELS: Record<AgentTraceEvent['event_type'], string>
   RUN_STARTED: 'Mulai Rekonsiliasi',
   THINKING: 'Analisis Antrean',
   REPLAN: 'Adaptasi Rencana (Re-plan)',
-  TOOL_CALL: 'Cek Mutasi E-Wallet',
+  TOOL_CALL: 'Pemanggilan Tool',
   TOOL_RESULT: 'Hasil Pemeriksaan',
   PROPOSAL_QUEUED: 'Usulan ke Pemilik',
   RUN_FINISHED: 'Rekonsiliasi Selesai',

@@ -3,11 +3,15 @@ import type { CSSProperties } from 'react'
 import { ArrowRight, ChevronDown, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { BrandMark } from '@/components/BrandMark'
-import { FALLBACK_SHOWCASE } from '@/data/previewMock'
+import {
+  FALLBACK_SHOWCASE,
+  PREVIEW_SCENARIO_A_ORDERS,
+} from '@/data/previewMock'
 import { ApiError, apiFetch } from '@/lib/http'
 import type { PreviewShowcaseResponse } from '@/types/api'
 import { PreviewAuditPanels } from './PreviewAuditPanels'
 import { PreviewHeroBento } from './PreviewHeroBento'
+import { PreviewOrderBoard } from './PreviewOrderBoard'
 import { buildReasoningMarkdown } from '@/lib/previewUtils'
 
 export function PreviewPage() {
@@ -24,6 +28,19 @@ export function PreviewPage() {
     [data.sample_trace],
   )
 
+  const heldOrders = useMemo(
+    () => PREVIEW_SCENARIO_A_ORDERS.filter((o) => o.status === 'HOLD_VERIFICATION'),
+    [],
+  )
+  const verifiedOrders = useMemo(
+    () => PREVIEW_SCENARIO_A_ORDERS.filter((o) => o.status === 'ALLOCATED'),
+    [],
+  )
+  const verifiedRupiah = useMemo(
+    () => verifiedOrders.reduce((sum, o) => sum + o.claimed_amount_idr, 0),
+    [verifiedOrders],
+  )
+
   const [isStreamingReasoning, setIsStreamingReasoning] = useState(false)
   const [streamTokenCount, setStreamTokenCount] = useState<number>(() => {
     if (
@@ -34,11 +51,6 @@ export function PreviewPage() {
     }
     return 0
   })
-  const [hasStreamedOnce, setHasStreamedOnce] = useState<boolean>(() =>
-    typeof window !== 'undefined'
-      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      : false,
-  )
 
   const reasoningSectionRef = useRef<HTMLDivElement>(null)
   const autoStartedRef = useRef(false)
@@ -110,7 +122,6 @@ export function PreviewPage() {
     if (streamTokenCount >= total) {
       const finishTimer = window.setTimeout(() => {
         setIsStreamingReasoning(false)
-        setHasStreamedOnce(true)
       }, 850)
       return () => window.clearTimeout(finishTimer)
     }
@@ -230,6 +241,15 @@ export function PreviewPage() {
           quotaTotal={quotaTotal}
           quotaAllocated={quotaAllocated}
           quotaRemaining={quotaRemaining}
+          verifiedRupiah={verifiedRupiah}
+          verifiedOrdersCount={verifiedOrders.length}
+        />
+
+        <PreviewOrderBoard
+          data={data}
+          heldOrders={heldOrders}
+          verifiedOrders={verifiedOrders}
+          isFraudHoldFocused={isFraudHoldFocused}
         />
 
         <PreviewAuditPanels
@@ -237,10 +257,8 @@ export function PreviewPage() {
           quotaAllocated={quotaAllocated}
           quotaRemaining={quotaRemaining}
           isStreamingReasoning={isStreamingReasoning}
-          hasStreamedOnce={hasStreamedOnce}
           displayedReasoning={displayedReasoning}
           isReplanFocused={isReplanFocused}
-          isFraudHoldFocused={isFraudHoldFocused}
           reasoningSectionRef={reasoningSectionRef}
           onReplayReasoning={handleReplayReasoning}
         />
@@ -248,7 +266,7 @@ export function PreviewPage() {
         <section
           aria-labelledby="preview-tech-heading"
           className="t-stagger-item overflow-hidden rounded-[14px] border border-hairline bg-surface"
-          style={{ '--stagger-i': 3 } as CSSProperties}
+          style={{ '--stagger-i': 4 } as CSSProperties}
         >
           <button
             type="button"
