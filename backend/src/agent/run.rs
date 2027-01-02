@@ -29,7 +29,7 @@ use crate::AppState;
 
 /// Model turns per run. The `agent_runs.steps_taken` CHECK constraint has the same limit.
 const MAX_STEPS: usize = 6;
-const MAX_TOOL_CALLS: usize = 16;
+const MAX_TOOL_CALLS: usize = 24;
 const MAX_GOAL_CHARS: usize = 1_000;
 const MAX_SUMMARY_CHARS: usize = 1_000;
 const RUN_DEADLINE: Duration = Duration::from_secs(4 * 60);
@@ -1044,8 +1044,8 @@ mod tests {
         assert_eq!(report.status, "MAX_STEPS_REACHED");
         assert_eq!(requests.lock().unwrap().len(), MAX_STEPS);
 
-        // 20 calls in one turn: 16 run, then the loop closes.
-        let burst: Vec<Value> = (0..20).map(|_| call("check_kitchen_inventory", json!({}))).collect();
+        // 30 calls in one turn: 24 run, then the loop closes.
+        let burst: Vec<Value> = (0..30).map(|_| call("check_kitchen_inventory", json!({}))).collect();
         let (gemini, requests) = scripted_gemini(vec![json!(burst)]).await;
         let run_id = new_run(&state).await;
         run_and_finish(&state, &gemini, run_id, "tes")
@@ -1059,7 +1059,7 @@ mod tests {
                 .fetch_one(&state.db)
                 .await
                 .unwrap();
-        assert_eq!((calls, tokens), (16, 10));
+        assert_eq!((calls, tokens), (24, 10));
     }
 
     #[tokio::test]
