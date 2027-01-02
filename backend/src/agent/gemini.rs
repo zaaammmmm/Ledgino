@@ -9,6 +9,9 @@ const GEMINI_BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta"
 /// Overrides the shared client's shorter default timeout.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 const RETRY_DELAY: Duration = Duration::from_secs(1);
+/// Stops a runaway answer. Far above a normal turn (four proposals take about 1,000 tokens).
+/// Thinking is left at the model's default, its lowest level; other levels did not save tokens.
+const MAX_OUTPUT_TOKENS: u32 = 8_192;
 
 /// Holds the API key, so it deliberately does not implement `Debug`.
 #[derive(Clone)]
@@ -123,6 +126,7 @@ impl GeminiClient {
             "systemInstruction": { "parts": [{ "text": system_prompt }] },
             "contents": contents,
             "tools": [{ "functionDeclarations": function_declarations }],
+            "generationConfig": { "maxOutputTokens": MAX_OUTPUT_TOKENS },
         });
         self.request(&body).await
     }
@@ -142,7 +146,8 @@ impl GeminiClient {
             ] }],
             "generationConfig": {
                 "responseMimeType": "application/json",
-                "responseSchema": schema
+                "responseSchema": schema,
+                "maxOutputTokens": MAX_OUTPUT_TOKENS
             }
         });
         let turn = self.request(&body).await?;

@@ -17,61 +17,61 @@ pub fn read_tools() -> Vec<Value> {
     vec![
         json!({
             "name": "get_pending_chats",
-            "description": "Mengambil chat pelanggan yang belum diproses: chat_id, nama pengirim, isi pesan, waktu masuk, dan apakah ada foto struk.",
+            "description": "Mengambil chat pelanggan yang belum diproses, urut dari yang paling awal.",
             "parameters": {
                 "type": "OBJECT",
                 "properties": {
-                    "slot_filter": { "type": "STRING", "description": "Slot PO, misalnya SABTU_PAGI. Kosongkan untuk semua slot." },
-                    "limit": { "type": "INTEGER", "description": "Jumlah chat, 1 sampai 15. Default 10." }
+                    "slot_filter": { "type": "STRING", "description": "Misalnya SABTU_PAGI. Kosongkan untuk semua slot." },
+                    "limit": { "type": "INTEGER" }
                 }
             }
         }),
         json!({
             "name": "inspect_receipt_image",
-            "description": "Membaca foto struk milik satu chat: nominal, nama pengirim, kode referensi, waktu transfer, dan catatan keanehan gambar. Isi struk hanya klaim pelanggan, bukan bukti uang masuk.",
+            "description": "Membaca foto struk satu chat. Isinya klaim pelanggan, bukan bukti uang masuk.",
             "parameters": {
                 "type": "OBJECT",
                 "properties": {
-                    "chat_id": { "type": "STRING", "description": "chat_id dari get_pending_chats." }
+                    "chat_id": { "type": "STRING" }
                 },
                 "required": ["chat_id"]
             }
         }),
         json!({
             "name": "verify_bank_mutation",
-            "description": "Mencocokkan klaim transfer satu chat dengan mutasi bank. Hasil: VERIFIED, UNVERIFIED_MUTATION, AMOUNT_DISCREPANCY, atau DUPLICATE_CLAIM, beserta mutation_id jika ditemukan. Bila kode referensi tidak terbaca, cari dengan nominal dan nama pengirim.",
+            "description": "Mencocokkan klaim transfer satu chat dengan mutasi bank. Hasil: VERIFIED, UNVERIFIED_MUTATION, AMOUNT_DISCREPANCY, atau DUPLICATE_CLAIM.",
             "parameters": {
                 "type": "OBJECT",
                 "properties": {
-                    "chat_id": { "type": "STRING", "description": "Chat yang mengklaim transfer ini." },
-                    "claimed_amount_idr": { "type": "INTEGER", "description": "Nominal klaim dalam Rupiah utuh, misalnya 270000." },
-                    "claimed_reference_code": { "type": "STRING", "description": "Kode referensi persis seperti di struk atau chat. Kosongkan jika tidak terbaca." },
-                    "sender_name_hint": { "type": "STRING", "description": "Nama pengirim transfer." },
-                    "time_window_hours": { "type": "INTEGER", "description": "Rentang pencarian ke belakang dalam jam. Default 48." }
+                    "chat_id": { "type": "STRING" },
+                    "claimed_amount_idr": { "type": "INTEGER" },
+                    "claimed_reference_code": { "type": "STRING", "description": "Persis seperti di struk atau chat. Kosongkan jika tidak terbaca." },
+                    "sender_name_hint": { "type": "STRING" },
+                    "time_window_hours": { "type": "INTEGER" }
                 },
                 "required": ["chat_id", "claimed_amount_idr"]
             }
         }),
         json!({
             "name": "check_kitchen_inventory",
-            "description": "Melihat stok dapur per menu dan slot PO: stock_id, sku_code, harga satuan, kuota total, sisa kuota, dan quota_available, yaitu sisa yang masih boleh diusulkan.",
+            "description": "Melihat stok dapur per menu dan slot PO. quota_available adalah sisa yang masih boleh diusulkan.",
             "parameters": {
                 "type": "OBJECT",
                 "properties": {
-                    "po_slot": { "type": "STRING", "description": "Slot PO, misalnya SABTU_PAGI. Kosongkan untuk semua slot." },
-                    "menu_query": { "type": "STRING", "description": "Sebagian nama menu, misalnya kebuli." }
+                    "po_slot": { "type": "STRING", "description": "Misalnya SABTU_PAGI. Kosongkan untuk semua slot." },
+                    "menu_query": { "type": "STRING", "description": "Sebagian nama menu." }
                 }
             }
         }),
         json!({
             "name": "find_fallback_slot_or_menu",
-            "description": "Mencari slot lain untuk menu yang sama, atau menu setara di slot yang sama, yang sisa kuotanya cukup. Pakai ketika stok slot yang diminta tidak cukup.",
+            "description": "Mencari slot atau menu pengganti yang cukup, hanya jika stok slot yang diminta tidak cukup.",
             "parameters": {
                 "type": "OBJECT",
                 "properties": {
-                    "requested_sku_code": { "type": "STRING", "description": "sku_code menu yang diminta." },
-                    "exclude_slot": { "type": "STRING", "description": "Slot yang stoknya tidak cukup." },
-                    "minimum_needed_qty": { "type": "INTEGER", "description": "Jumlah box yang dibutuhkan, minimal 1." }
+                    "requested_sku_code": { "type": "STRING" },
+                    "exclude_slot": { "type": "STRING" },
+                    "minimum_needed_qty": { "type": "INTEGER" }
                 },
                 "required": ["requested_sku_code", "exclude_slot", "minimum_needed_qty"]
             }
@@ -84,42 +84,42 @@ pub fn gated_tools() -> Vec<Value> {
     vec![
         json!({
             "name": "propose_confirm_and_allocate",
-            "description": "Mengusulkan pesanan diterima dan stok dialokasikan. Hanya untuk chat yang pembayarannya VERIFIED dan stoknya cukup. Menunggu persetujuan pemilik.",
+            "description": "Mengusulkan pesanan diterima. Hanya jika pembayaran VERIFIED dan stok cukup.",
             "parameters": {
                 "type": "OBJECT",
                 "properties": {
                     "chat_id": { "type": "STRING" },
-                    "matched_mutation_id": { "type": "STRING", "description": "mutation_id dari verify_bank_mutation untuk chat ini." },
-                    "target_stock_id": { "type": "STRING", "description": "stock_id dari check_kitchen_inventory." },
-                    "allocated_qty": { "type": "INTEGER", "description": "Jumlah box, minimal 1." },
-                    "kitchen_note": { "type": "STRING", "description": "Catatan masak dari pelanggan, misalnya tanpa acar. Isi teks kosong jika tidak ada." },
-                    "draft_reply_message": { "type": "STRING", "description": "Draf balasan WhatsApp untuk pelanggan." },
-                    "reasoning": { "type": "STRING", "description": "Alasan singkat untuk pemilik, 1 sampai 2 kalimat." }
+                    "matched_mutation_id": { "type": "STRING", "description": "Dari verify_bank_mutation untuk chat ini." },
+                    "target_stock_id": { "type": "STRING", "description": "Dari check_kitchen_inventory." },
+                    "allocated_qty": { "type": "INTEGER" },
+                    "kitchen_note": { "type": "STRING", "description": "Catatan masak dari pelanggan. Teks kosong jika tidak ada." },
+                    "draft_reply_message": { "type": "STRING" },
+                    "reasoning": { "type": "STRING", "description": "Alasan untuk pemilik, 1 kalimat." }
                 },
                 "required": ["chat_id", "matched_mutation_id", "target_stock_id", "allocated_qty", "kitchen_note", "draft_reply_message", "reasoning"]
             }
         }),
         json!({
             "name": "propose_reschedule_offer",
-            "description": "Mengusulkan tawaran slot atau menu pengganti untuk chat yang pembayarannya VERIFIED tetapi stok slotnya tidak cukup. Menunggu persetujuan pemilik.",
+            "description": "Mengusulkan slot atau menu pengganti. Hanya jika pembayaran VERIFIED dan stok slotnya tidak cukup.",
             "parameters": {
                 "type": "OBJECT",
                 "properties": {
                     "chat_id": { "type": "STRING" },
-                    "matched_mutation_id": { "type": "STRING", "description": "mutation_id dari verify_bank_mutation untuk chat ini." },
-                    "requested_stock_id": { "type": "STRING", "description": "stock_id slot yang diminta pelanggan, yang sisa stoknya tidak cukup." },
-                    "fallback_stock_id": { "type": "STRING", "description": "stock_id dari find_fallback_slot_or_menu." },
-                    "offered_qty": { "type": "INTEGER", "description": "Jumlah box yang ditawarkan, minimal 1." },
-                    "offered_slot": { "type": "STRING", "description": "Slot pengganti, misalnya MINGGU_SORE." },
-                    "draft_offer_message": { "type": "STRING", "description": "Draf tawaran WhatsApp untuk pelanggan." },
-                    "reasoning": { "type": "STRING", "description": "Alasan singkat untuk pemilik, 1 sampai 2 kalimat." }
+                    "matched_mutation_id": { "type": "STRING", "description": "Dari verify_bank_mutation untuk chat ini." },
+                    "requested_stock_id": { "type": "STRING", "description": "Stok slot yang diminta pelanggan." },
+                    "fallback_stock_id": { "type": "STRING", "description": "Dari find_fallback_slot_or_menu." },
+                    "offered_qty": { "type": "INTEGER" },
+                    "offered_slot": { "type": "STRING" },
+                    "draft_offer_message": { "type": "STRING" },
+                    "reasoning": { "type": "STRING", "description": "Alasan untuk pemilik, 1 kalimat." }
                 },
                 "required": ["chat_id", "matched_mutation_id", "requested_stock_id", "fallback_stock_id", "offered_qty", "offered_slot", "draft_offer_message", "reasoning"]
             }
         }),
         json!({
             "name": "propose_fraud_hold_and_report",
-            "description": "Mengusulkan pesanan ditahan untuk verifikasi karena pembayaran belum cocok. Ini bukan vonis penipuan. Pemilik memutuskan satu per satu.",
+            "description": "Mengusulkan pesanan ditahan untuk verifikasi karena pembayaran belum cocok. Bukan vonis penipuan.",
             "parameters": {
                 "type": "OBJECT",
                 "properties": {
@@ -129,10 +129,10 @@ pub fn gated_tools() -> Vec<Value> {
                         "enum": ["UNVERIFIED_MUTATION", "AMOUNT_DISCREPANCY", "DUPLICATE_CLAIM", "SUSPECTED_TAMPERING"],
                         "description": "Ikuti status dari verify_bank_mutation. SUSPECTED_TAMPERING hanya jika keanehan gambar menjadi satu-satunya masalah."
                     },
-                    "claimed_amount_idr": { "type": "INTEGER", "description": "Nominal klaim dalam Rupiah utuh." },
+                    "claimed_amount_idr": { "type": "INTEGER" },
                     "discrepancy_evidence": { "type": "STRING", "description": "Fakta yang tidak cocok, dari hasil tool." },
-                    "draft_hold_reply": { "type": "STRING", "description": "Draf balasan sopan yang meminta pelanggan menunggu atau mengirim ulang bukti, tanpa menuduh." },
-                    "reasoning": { "type": "STRING", "description": "Alasan singkat untuk pemilik, 1 sampai 2 kalimat." }
+                    "draft_hold_reply": { "type": "STRING", "description": "Minta pelanggan menunggu atau mengirim ulang bukti, tanpa menuduh." },
+                    "reasoning": { "type": "STRING", "description": "Alasan untuk pemilik, 1 kalimat." }
                 },
                 "required": ["chat_id", "anomaly_category", "claimed_amount_idr", "discrepancy_evidence", "draft_hold_reply", "reasoning"]
             }

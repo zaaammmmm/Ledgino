@@ -9,21 +9,21 @@ use std::convert::Infallible;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use std::time::Duration;
 
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, State};
 use axum::http::HeaderMap;
 use axum::response::sse::{Event, KeepAlive, Sse};
 use futures_util::stream::{self, Stream};
-use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::{FromRow, PgPool};
 use tokio::sync::watch;
 use uuid::Uuid;
 
-use crate::auth::verify_bearer_or_query;
+use crate::auth::AuthSession;
 use crate::error::AppError;
 use crate::AppState;
 
-const POLL_INTERVAL: Duration = Duration::from_millis(500);
+/// Only for a run that is not in this server's memory; live runs are pushed.
+const POLL_INTERVAL: Duration = Duration::from_secs(2);
 const KEEP_ALIVE: Duration = Duration::from_secs(10);
 
 /// SQL that appends event `$1`. `seq` is assigned inside the UPDATE, so it cannot skip or repeat.
@@ -272,20 +272,15 @@ async fn events_after(
     .await
 }
 
-#[derive(Deserialize)]
-pub struct StreamQuery {
-    token: Option<String>,
-}
-
 /// `GET /api/agent/runs/{id}/stream`: replays events after `Last-Event-ID`, follows the run
-/// live, and closes once it ends.
+/// live, and closes once it ends. The token is only accepted in the `Authorization` header, so it
+/// never ends up in a URL.
 pub async fn stream(
+    session: AuthSession,
     State(state): State<AppState>,
     Path(run_id): Path<Uuid>,
-    Query(query): Query<StreamQuery>,
     headers: HeaderMap,
 ) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, AppError> {
-    let session = verify_bearer_or_query(&state.config, &headers, query.token.as_deref())?;
     let owner_email = session.owner_email();
     let last_seq = headers
         .get("last-event-id")
@@ -381,6 +376,53 @@ mod tests {
     use crate::agent::test_support::{reset, test_state};
     use crate::demo::ScenarioTag;
     use futures_util::StreamExt;
+
+    /// SEC-08: a valid token is refused in the URL and accepted in the header. Needs no database.
+    #[tokio::test]
+    async fn stream_takes_the_token_from_the_header_only() {
+        let config = crate::config::Config {
+            database_url: String::new(),
+            port: 0,
+            cors_allowed_origins: Vec::new(),
+            demo_owner_email: "demo-juri@ledgino".to_string(),
+            demo_owner_password: String::new(),
+            auth_token_secret: "kunci-khusus-tes-bukan-rahasia-0123456789".to_string(),
+            judge_access_code: String::new(),
+            gemini_api_key: String::new(),
+            gemini_model: String::new(),
+            wa_verify_token: String::new(),
+            wa_app_secret: String::new(),
+            wa_phone_number_id: String::new(),
+            wa_permanent_token: String::new(),
+        };
+        let (token, _) = crate::auth::issue_token("demo-juri@ledgino", &config.auth_token_secret).unwrap();
+        let limiter = || Arc::new(crate::rate_limit::RateLimiter::new(10, Duration::from_secs(60)));
+        let state = AppState {
+            db: sqlx::postgres::PgPoolOptions::new()
+                .acquire_timeout(Duration::from_millis(200))
+                .connect_lazy("postgres://tes@127.0.0.1:1/tes")
+                .unwrap(),
+            config: Arc::new(config),
+            http: reqwest::Client::new(),
+            login_limiter: limiter(),
+            agent_limiter: limiter(),
+        };
+        let app = crate::agent::router().with_state(state);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!(
+            "http://{}/api/agent/runs/{}/stream",
+            listener.local_addr().unwrap(),
+            Uuid::nil()
+        );
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        let http = reqwest::Client::new();
+        let in_url = http.get(format!("{url}?token={token}")).send().await.unwrap();
+        assert_eq!(in_url.status(), 401);
+        // Past the login check; only the missing database stops it.
+        let in_header = http.get(&url).bearer_auth(&token).send().await.unwrap();
+        assert_eq!(in_header.status(), 500);
+    }
 
     /// T-10: events get gapless numbers, and a replay starts after the given one.
     /// Run with: `cargo test trace_events_are -- --ignored` (needs AGENT_TEST_DATABASE_URL)
