@@ -1,10 +1,12 @@
-//! Run trace: atomic append to `agent_runs.trace_events` and the SSE stream that replays it.
+//! Run trace: `Recorder` saves it to `agent_runs`, and the SSE stream replays it.
 //!
-//! The stream reads the saved events, so a reconnect with `Last-Event-ID` and a backend
-//! restart both continue from the same numbered history.
+//! The agent never waits for the trace to be saved, and viewers get events from memory, so a
+//! slow database delays neither. A reconnect with `Last-Event-ID` continues the same numbered
+//! history; after a restart, or from another server, it is read from the database.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::convert::Infallible;
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use std::time::Duration;
 
 use axum::extract::{Path, Query, State};
@@ -14,6 +16,7 @@ use futures_util::stream::{self, Stream};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::{FromRow, PgPool};
+use tokio::sync::watch;
 use uuid::Uuid;
 
 use crate::auth::verify_bearer_or_query;
@@ -50,14 +53,195 @@ pub fn event(
     event
 }
 
-pub async fn append(db: &PgPool, run_id: Uuid, event: Value) -> Result<(), sqlx::Error> {
-    sqlx::query(&format!("UPDATE agent_runs SET {APPEND_EVENT_SQL} WHERE id = $2"))
+/// SQL that appends the numbered events `$2`. Events that are already saved are skipped, so a
+/// save whose answer got lost can be repeated.
+const APPEND_NUMBERED_SQL: &str = "trace_events = trace_events || COALESCE((
+    SELECT jsonb_agg(e ORDER BY (e->>'seq')::int) FROM jsonb_array_elements($2::jsonb) e
+    WHERE (e->>'seq')::int > jsonb_array_length(trace_events)), '[]'::jsonb),
+    steps_taken = $3, tool_calls_count = $4, prompt_tokens = $5, completion_tokens = $6,
+    replan_triggered = $7";
+
+#[derive(Default)]
+struct Log {
+    events: Vec<Value>,
+    /// The closing event is in `events` and saved.
+    ended: bool,
+}
+
+/// Runs of this process that are still going, for viewers of the stream.
+static LIVE: LazyLock<Mutex<HashMap<Uuid, watch::Receiver<Log>>>> = LazyLock::new(Mutex::default);
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|err| err.into_inner())
+}
+
+/// Counters shown with a run.
+#[derive(Clone, Copy, Default)]
+pub struct Progress {
+    pub steps: i32,
+    pub tool_calls: i32,
+    pub prompt_tokens: i32,
+    pub completion_tokens: i32,
+    pub replanned: bool,
+}
+
+#[derive(Default)]
+struct Unsaved {
+    /// How many events of the log are in the database.
+    saved_events: usize,
+    progress: Progress,
+    /// Chats to show as PROCESSING.
+    chats: BTreeSet<Uuid>,
+    changed: bool,
+}
+
+/// Keeps the trace, counters and chat marks of one run, and saves them in the background.
+pub struct Recorder {
+    db: PgPool,
+    owner_email: String,
+    run_id: Uuid,
+    log: watch::Sender<Log>,
+    unsaved: Mutex<Unsaved>,
+    /// One save at a time. What arrives meanwhile goes into the next one.
+    saving: tokio::sync::Mutex<()>,
+}
+
+impl Recorder {
+    pub fn new(db: PgPool, owner_email: &str, run_id: Uuid) -> Arc<Self> {
+        let (log, viewer) = watch::channel(Log::default());
+        lock(&LIVE).insert(run_id, viewer);
+        Arc::new(Self {
+            db,
+            owner_email: owner_email.to_string(),
+            run_id,
+            log,
+            unsaved: Mutex::default(),
+            saving: tokio::sync::Mutex::default(),
+        })
+    }
+
+    /// Shows `event` to viewers now and saves it soon.
+    pub fn event(self: &Arc<Self>, mut event: Value) {
+        self.log.send_modify(|log| {
+            event["seq"] = json!(log.events.len() + 1);
+            log.events.push(event);
+        });
+        self.save_soon(|_| {});
+    }
+
+    pub fn progress(self: &Arc<Self>, progress: Progress) {
+        self.save_soon(|unsaved| unsaved.progress = progress);
+    }
+
+    pub fn mark_processing(self: &Arc<Self>, chats: &BTreeSet<Uuid>) {
+        self.save_soon(|unsaved| unsaved.chats.extend(chats));
+    }
+
+    fn save_soon(self: &Arc<Self>, change: impl FnOnce(&mut Unsaved)) {
+        {
+            let mut unsaved = lock(&self.unsaved);
+            change(&mut unsaved);
+            unsaved.changed = true;
+        }
+        let recorder = self.clone();
+        tokio::spawn(async move {
+            if let Err(err) = recorder.save().await {
+                // Nothing is lost: the next save, or `finish`, includes it again.
+                tracing::warn!(run_id = %recorder.run_id, error = %err, "failed to save agent trace");
+            }
+        });
+    }
+
+    async fn save(&self) -> Result<(), sqlx::Error> {
+        let _saving = self.saving.lock().await;
+        let (first, progress, chats) = {
+            let mut unsaved = lock(&self.unsaved);
+            if !std::mem::take(&mut unsaved.changed) {
+                return Ok(());
+            }
+            (unsaved.saved_events, unsaved.progress, unsaved.chats.clone())
+        };
+        let events = self.log.borrow().events[first..].to_vec();
+        let count = events.len();
+        // SKIP LOCKED: a locked chat is getting its proposal right now, and waiting for it
+        // while holding other chats could deadlock.
+        let result = sqlx::query(&format!(
+            "WITH marked AS (
+                 UPDATE incoming_chats SET processing_status = 'PROCESSING'
+                 WHERE id IN (SELECT id FROM incoming_chats
+                              WHERE owner_email = $8 AND id = ANY($9)
+                                AND processing_status = 'UNPROCESSED'
+                              FOR UPDATE SKIP LOCKED))
+             UPDATE agent_runs SET {APPEND_NUMBERED_SQL} WHERE id = $1"
+        ))
         .persistent(false)
-        .bind(event)
-        .bind(run_id)
-        .execute(db)
-        .await?;
-    Ok(())
+        .bind(self.run_id)
+        .bind(Value::Array(events))
+        .bind(progress.steps)
+        .bind(progress.tool_calls)
+        .bind(progress.prompt_tokens)
+        .bind(progress.completion_tokens)
+        .bind(progress.replanned)
+        .bind(&self.owner_email)
+        .bind(chats.iter().copied().collect::<Vec<_>>())
+        .execute(&self.db)
+        .await;
+        let mut unsaved = lock(&self.unsaved);
+        match result {
+            Ok(_) => {
+                unsaved.saved_events = first + count;
+                unsaved.chats.retain(|id| !chats.contains(id));
+                Ok(())
+            }
+            Err(err) => {
+                unsaved.changed = true;
+                Err(err)
+            }
+        }
+    }
+
+    /// Saves the rest, the final status and the closing event in one statement. Viewers get that
+    /// event only afterwards, so whoever sees it can already read the finished run.
+    pub async fn finish(&self, status: &str, mut event: Value) -> Result<(), sqlx::Error> {
+        let _saving = self.saving.lock().await;
+        let (first, progress) = {
+            let mut unsaved = lock(&self.unsaved);
+            unsaved.changed = false;
+            (unsaved.saved_events, unsaved.progress)
+        };
+        let events = {
+            let log = self.log.borrow();
+            event["seq"] = json!(log.events.len() + 1);
+            [&log.events[first..], std::slice::from_ref(&event)].concat()
+        };
+        let result = sqlx::query(&format!(
+            "WITH released AS (
+                 UPDATE incoming_chats SET processing_status = 'UNPROCESSED'
+                 WHERE owner_email = $8 AND processing_status = 'PROCESSING')
+             UPDATE agent_runs SET run_status = $9, finished_at = NOW(), {APPEND_NUMBERED_SQL}
+             WHERE id = $1"
+        ))
+        .persistent(false)
+        .bind(self.run_id)
+        .bind(Value::Array(events))
+        .bind(progress.steps)
+        .bind(progress.tool_calls)
+        .bind(progress.prompt_tokens)
+        .bind(progress.completion_tokens)
+        .bind(progress.replanned)
+        .bind(&self.owner_email)
+        .bind(status)
+        .execute(&self.db)
+        .await;
+        if result.is_ok() {
+            self.log.send_modify(|log| {
+                log.events.push(event);
+                log.ended = true;
+            });
+        }
+        lock(&LIVE).remove(&self.run_id);
+        result.map(|_| ())
+    }
 }
 
 #[derive(FromRow)]
@@ -127,6 +311,7 @@ struct Follower {
     last_seq: i64,
     queue: VecDeque<Value>,
     ended: bool,
+    live: Option<watch::Receiver<Log>>,
 }
 
 fn follow(
@@ -142,6 +327,7 @@ fn follow(
         last_seq,
         queue: VecDeque::new(),
         ended: false,
+        live: None,
     };
     stream::unfold(follower, |mut f| async move {
         loop {
@@ -155,6 +341,21 @@ fn follow(
             }
             if f.ended {
                 return None;
+            }
+            if f.live.is_none() {
+                f.live = lock(&LIVE).get(&f.run_id).cloned();
+            }
+            if let Some(live) = &mut f.live {
+                {
+                    let log = live.borrow_and_update();
+                    f.queue.extend(log.events.iter().skip(f.last_seq.max(0) as usize).cloned());
+                    f.ended = log.ended;
+                }
+                if f.queue.is_empty() && !f.ended && live.changed().await.is_err() {
+                    // The run ended without a saved closing event; the database knows the rest.
+                    f.live = None;
+                }
+                continue;
             }
             match events_after(&f.db, &f.owner_email, f.run_id, f.last_seq).await {
                 Ok(Some(new)) => {
@@ -179,9 +380,9 @@ mod tests {
     use super::*;
     use crate::agent::test_support::{reset, test_state};
     use crate::demo::ScenarioTag;
-    use futures_util::future::join_all;
+    use futures_util::StreamExt;
 
-    /// T-10: concurrent appends get gapless numbers, and a replay starts after the given one.
+    /// T-10: events get gapless numbers, and a replay starts after the given one.
     /// Run with: `cargo test trace_events_are -- --ignored` (needs AGENT_TEST_DATABASE_URL)
     #[tokio::test]
     #[ignore]
@@ -194,12 +395,31 @@ mod tests {
                 .fetch_one(&state.db)
                 .await
                 .unwrap();
-        join_all((0..8).map(|i| {
-            append(&state.db, run_id, event("THINKING", 1, None, format!("e{i}"), None))
-        }))
-        .await
-        .into_iter()
-        .for_each(|r| r.unwrap());
+        let recorder = Recorder::new(state.db.clone(), "demo-juri@ledgino", run_id);
+        for i in 0..8 {
+            recorder.event(event("THINKING", 1, None, format!("e{i}"), None));
+        }
+        // A viewer that reconnects after event 5 gets the rest from memory, then the closing event.
+        let viewer = follow(state.db.clone(), "demo-juri@ledgino".to_string(), run_id, 5);
+        let chats: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM incoming_chats")
+            .persistent(false)
+            .fetch_all(&state.db)
+            .await
+            .unwrap();
+        let processing = || async {
+            sqlx::query_scalar::<_, i64>(
+                "SELECT COUNT(*) FROM incoming_chats WHERE processing_status = 'PROCESSING'",
+            )
+            .persistent(false)
+            .fetch_one(&state.db)
+            .await
+            .unwrap()
+        };
+        recorder.mark_processing(&chats.into_iter().collect());
+        recorder.save().await.unwrap();
+        // The background save may have taken the work first; the lock says it is done.
+        drop(recorder.saving.lock().await);
+        assert_eq!(processing().await, 4);
 
         let seqs = |new: NewEvents| -> Vec<i64> {
             new.events.as_array().unwrap().iter().map(|e| e["seq"].as_i64().unwrap()).collect()
@@ -209,11 +429,14 @@ mod tests {
         assert_eq!(seqs(all), (1..=8).collect::<Vec<_>>());
         let rest = events_after(&state.db, "demo-juri@ledgino", run_id, 5).await.unwrap().unwrap();
         assert_eq!(seqs(rest), [6, 7, 8]);
-        sqlx::query("UPDATE agent_runs SET run_status = 'COMPLETED' WHERE id = $1")
-            .persistent(false)
-            .bind(run_id)
-            .execute(&state.db)
-            .await
-            .unwrap();
+        recorder.finish("COMPLETED", event("RUN_FINISHED", 1, None, "ok", None)).await.unwrap();
+        assert_eq!(processing().await, 0);
+        assert_eq!(viewer.count().await, 4);
+        let ended = events_after(&state.db, "demo-juri@ledgino", run_id, 0).await.unwrap().unwrap();
+        assert!(!ended.is_running);
+        assert_eq!(seqs(ended), (1..=9).collect::<Vec<_>>());
+        // The run is no longer in memory, so this replay comes from the database.
+        let replay = follow(state.db.clone(), "demo-juri@ledgino".to_string(), run_id, 7);
+        assert_eq!(replay.count().await, 2);
     }
 }

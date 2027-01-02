@@ -4,6 +4,7 @@
 //! decides when the run is over.
 
 use std::collections::{BTreeSet, HashMap};
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::State;
@@ -12,15 +13,16 @@ use axum::Json;
 use futures_util::future::join_all;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use sqlx::PgPool;
+use sqlx::{PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 use super::gated_tools::{self, PaymentCheck, ProposeError};
 use super::gemini::{FunctionCall, GeminiClient, GeminiError, TokenUsage};
-use super::prompt::{unwrap_customer_data, SYSTEM_PROMPT};
-use super::{read_tools, tools, trace};
+use super::prompt::{unwrap_customer_data, wrap_customer_data, SYSTEM_PROMPT};
+use super::trace::{self, Progress, Recorder};
+use super::{read_tools, tools};
 use crate::auth::AuthSession;
-use crate::demo::{ScenarioTag, DEMO_RESET_LOCK_KEY};
+use crate::demo::ScenarioTag;
 use crate::error::AppError;
 use crate::rate_limit::{check_agent_rate_limit, client_ip_hash};
 use crate::AppState;
@@ -95,37 +97,67 @@ pub async fn trigger_if_auto_run_enabled(state: &AppState, owner_email: &str) {
     ));
 }
 
-async fn create_auto_run(
-    db: &PgPool,
+/// Takes the single-flight lock shared with the demo reset (same key as `demo::reset`), closes
+/// runs orphaned by a restart, and tells whether a run is still active.
+async fn lock_and_check_running(
+    tx: &mut Transaction<'_, Postgres>,
     owner_email: &str,
-    goal: &str,
-) -> Result<Option<Uuid>, sqlx::Error> {
-    let mut tx = db.begin().await?;
-    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+) -> Result<bool, sqlx::Error> {
+    // Its own statement: the check must see what the previous lock holder committed.
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtext($1))")
         .persistent(false)
-        .bind(DEMO_RESET_LOCK_KEY)
-        .execute(&mut *tx)
+        .bind(owner_email)
+        .execute(&mut **tx)
         .await?;
-    sqlx::query(&format!(
-        "UPDATE agent_runs SET run_status = 'FAILED', finished_at = NOW(), {}
-         WHERE owner_email = $3 AND run_status = 'RUNNING' AND started_at < NOW() - make_interval(mins => $2)",
+    sqlx::query_scalar(&format!(
+        "WITH orphaned AS (
+             UPDATE agent_runs SET run_status = 'FAILED', finished_at = NOW(), {}
+             WHERE owner_email = $3 AND run_status = 'RUNNING'
+               AND started_at < NOW() - make_interval(mins => $2))
+         SELECT EXISTS(SELECT 1 FROM agent_runs WHERE owner_email = $3 AND run_status = 'RUNNING'
+                         AND started_at >= NOW() - make_interval(mins => $2))",
         trace::APPEND_EVENT_SQL
     ))
     .persistent(false)
     .bind(trace::event("RUN_FAILED", 1, None, "Agen terhenti karena server dimulai ulang.", None))
     .bind(STALE_RUN_MINUTES)
     .bind(owner_email)
-    .execute(&mut *tx)
-    .await?;
+    .fetch_one(&mut **tx)
+    .await
+}
 
-    let is_running: bool = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM agent_runs WHERE owner_email = $1 AND run_status = 'RUNNING')",
+/// Inserts the RUNNING row. No other run is active, so any PROCESSING chat was left behind by an
+/// interrupted one and goes back to the queue.
+async fn insert_run(
+    tx: &mut Transaction<'_, Postgres>,
+    owner_email: &str,
+    goal: &str,
+    scenario: Option<&str>,
+    client_ip_hash: &str,
+) -> Result<Uuid, sqlx::Error> {
+    sqlx::query_scalar(
+        "WITH released AS (
+             UPDATE incoming_chats SET processing_status = 'UNPROCESSED'
+             WHERE owner_email = $1 AND processing_status = 'PROCESSING')
+         INSERT INTO agent_runs (owner_email, goal_prompt, scenario_tag, client_ip_hash)
+         VALUES ($1, $2, $3, $4) RETURNING id",
     )
     .persistent(false)
     .bind(owner_email)
-    .fetch_one(&mut *tx)
-    .await?;
-    if is_running {
+    .bind(goal)
+    .bind(scenario)
+    .bind(client_ip_hash)
+    .fetch_one(&mut **tx)
+    .await
+}
+
+async fn create_auto_run(
+    db: &PgPool,
+    owner_email: &str,
+    goal: &str,
+) -> Result<Option<Uuid>, sqlx::Error> {
+    let mut tx = db.begin().await?;
+    if lock_and_check_running(&mut tx, owner_email).await? {
         return Ok(None);
     }
 
@@ -140,24 +172,7 @@ async fn create_auto_run(
         return Ok(None);
     }
 
-    sqlx::query(
-        "UPDATE incoming_chats SET processing_status = 'UNPROCESSED'
-         WHERE owner_email = $1 AND processing_status = 'PROCESSING'",
-    )
-    .persistent(false)
-    .bind(owner_email)
-    .execute(&mut *tx)
-    .await?;
-
-    let run_id = sqlx::query_scalar(
-        "INSERT INTO agent_runs (owner_email, goal_prompt, scenario_tag, client_ip_hash)
-         VALUES ($1, $2, NULL, 'auto-webhook') RETURNING id",
-    )
-    .persistent(false)
-    .bind(owner_email)
-    .bind(goal)
-    .fetch_one(&mut *tx)
-    .await?;
+    let run_id = insert_run(&mut tx, owner_email, goal, None, "auto-webhook").await?;
     tx.commit().await?;
     Ok(Some(run_id))
 }
@@ -208,34 +223,7 @@ async fn create_run(
         AppError::internal("gagal memulai agen")
     };
     let mut tx = state.db.begin().await.map_err(db_error)?;
-    sqlx::query("SELECT pg_advisory_xact_lock($1)")
-        .persistent(false)
-        .bind(DEMO_RESET_LOCK_KEY)
-        .execute(&mut *tx)
-        .await
-        .map_err(db_error)?;
-    sqlx::query(&format!(
-        "UPDATE agent_runs SET run_status = 'FAILED', finished_at = NOW(), {}
-         WHERE owner_email = $3 AND run_status = 'RUNNING' AND started_at < NOW() - make_interval(mins => $2)",
-        trace::APPEND_EVENT_SQL
-    ))
-    .persistent(false)
-    .bind(trace::event("RUN_FAILED", 1, None, "Agen terhenti karena server dimulai ulang.", None))
-    .bind(STALE_RUN_MINUTES)
-    .bind(owner_email)
-    .execute(&mut *tx)
-    .await
-    .map_err(db_error)?;
-
-    let is_running: bool = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM agent_runs WHERE owner_email = $1 AND run_status = 'RUNNING')",
-    )
-    .persistent(false)
-    .bind(owner_email)
-    .fetch_one(&mut *tx)
-    .await
-    .map_err(db_error)?;
-    if is_running {
+    if lock_and_check_running(&mut tx, owner_email).await.map_err(db_error)? {
         return Err(AppError::conflict(
             "Agen sedang berjalan. Tunggu sampai selesai sebelum memulai lagi.",
         ));
@@ -243,34 +231,14 @@ async fn create_run(
     // After the lock check, so a rejected double click does not use up the hourly quota.
     check_agent_rate_limit(&state.agent_limiter, &state.config.judge_access_code, headers)?;
 
-    // No run is active, so any PROCESSING chat was left behind by an interrupted one.
-    sqlx::query(
-        "UPDATE incoming_chats SET processing_status = 'UNPROCESSED'
-         WHERE owner_email = $1 AND processing_status = 'PROCESSING'",
-    )
-    .persistent(false)
-    .bind(owner_email)
-    .execute(&mut *tx)
-    .await
-    .map_err(db_error)?;
-
     let scenario = scenario.map(|tag| match tag {
         ScenarioTag::ScenarioA => "SCENARIO_A",
         ScenarioTag::ScenarioB => "SCENARIO_B",
         ScenarioTag::ScenarioC => "SCENARIO_C",
     });
-    let run_id = sqlx::query_scalar(
-        "INSERT INTO agent_runs (owner_email, goal_prompt, scenario_tag, client_ip_hash)
-         VALUES ($1, $2, $3, $4) RETURNING id",
-    )
-    .persistent(false)
-    .bind(owner_email)
-    .bind(goal)
-    .bind(scenario)
-    .bind(client_ip_hash(headers))
-    .fetch_one(&mut *tx)
-    .await
-    .map_err(db_error)?;
+    let run_id = insert_run(&mut tx, owner_email, goal, scenario, &client_ip_hash(headers))
+        .await
+        .map_err(db_error)?;
     tx.commit().await.map_err(db_error)?;
     Ok(run_id)
 }
@@ -284,12 +252,14 @@ async fn supervise(
     mut goal: String,
 ) {
     loop {
+        let recorder = Recorder::new(db.clone(), &owner_email, run_id);
         let loop_db = db.clone();
+        let loop_recorder = recorder.clone();
         let loop_owner = owner_email.clone();
         let loop_gemini = gemini.clone();
         let loop_goal = goal.clone();
         let task = tokio::spawn(async move {
-            let run = run_loop(&loop_db, &loop_gemini, &loop_owner, run_id, &loop_goal);
+            let run = run_loop(&loop_db, &loop_gemini, &loop_recorder, &loop_owner, run_id, &loop_goal);
             tokio::time::timeout(RUN_DEADLINE, run).await
         });
         let (status, event) = match task.await {
@@ -311,8 +281,8 @@ async fn supervise(
                 ("FAILED", failed_event("Agen berhenti karena gangguan. Coba jalankan lagi."))
             }
         };
-        if let Err(err) = finish_run(&db, &owner_email, run_id, status, event).await {
-            // The row stays RUNNING until the stale check in `create_run` clears it.
+        if let Err(err) = recorder.finish(status, event).await {
+            // The row stays RUNNING until `lock_and_check_running` finds it orphaned.
             tracing::error!(%run_id, error = %err, "failed to close agent run");
             return;
         }
@@ -353,37 +323,6 @@ async fn supervise(
 
 fn failed_event(summary: &str) -> Value {
     trace::event("RUN_FAILED", 1, None, summary, None)
-}
-
-/// Sets the final status and its closing event in one statement, so a client that sees the
-/// event can already read the finished run.
-async fn finish_run(
-    db: &PgPool,
-    owner_email: &str,
-    run_id: Uuid,
-    status: &str,
-    event: Value,
-) -> Result<(), sqlx::Error> {
-    let mut tx = db.begin().await?;
-    sqlx::query(
-        "UPDATE incoming_chats SET processing_status = 'UNPROCESSED'
-         WHERE owner_email = $1 AND processing_status = 'PROCESSING'",
-    )
-    .persistent(false)
-    .bind(owner_email)
-    .execute(&mut *tx)
-    .await?;
-    sqlx::query(&format!(
-        "UPDATE agent_runs SET run_status = $2, finished_at = NOW(), {} WHERE id = $3",
-        trace::APPEND_EVENT_SQL
-    ))
-    .persistent(false)
-    .bind(event)
-    .bind(status)
-    .bind(run_id)
-    .execute(&mut *tx)
-    .await?;
-    tx.commit().await
 }
 
 #[derive(Debug)]
@@ -442,7 +381,7 @@ impl RunReport {
     }
 }
 
-/// What the run knows so far. Counters are saved to `agent_runs` after every turn.
+/// What the run knows so far.
 #[derive(Default)]
 struct RunState {
     steps: usize,
@@ -466,6 +405,17 @@ impl RunState {
         self.usage.completion += usage.completion;
     }
 
+    fn progress(&self) -> Progress {
+        let count = |n: u64| i32::try_from(n).unwrap_or(i32::MAX);
+        Progress {
+            steps: count(self.steps as u64),
+            tool_calls: count(self.tool_calls as u64),
+            prompt_tokens: count(self.usage.prompt),
+            completion_tokens: count(self.usage.completion),
+            replanned: self.replanned,
+        }
+    }
+
     fn has_proposal(&self, chat_id: Uuid) -> bool {
         self.proposals.iter().any(|p| call_chat_id(p) == Some(chat_id))
     }
@@ -474,6 +424,17 @@ impl RunState {
         call_chat_id(call)
             .and_then(|id| self.names.get(&id))
             .map_or("Pelanggan", String::as_str)
+    }
+
+    /// The model sometimes miscopies a chat_id and then repeats its own mistake. Naming the right
+    /// IDs lets it recover instead of using up its steps.
+    fn known_chats_hint(&self) -> String {
+        let chats: Vec<String> = self
+            .names
+            .iter()
+            .map(|(id, name)| format!("{id} = {}", wrap_customer_data(name)))
+            .collect();
+        format!("chat_id yang benar: {}.", chats.join("; "))
     }
 
     fn chats_without_proposal(&self) -> Vec<Uuid> {
@@ -522,21 +483,26 @@ impl RunState {
         }
     }
 
-    /// Queues one proposal and returns the tool response. Only a database failure is an `Err`.
+    /// Queues one proposal and returns the tool response with its trace event, to be shown once
+    /// `tx` is committed. Only a database failure is an `Err`.
     async fn propose(
         &mut self,
-        db: &PgPool,
+        tx: &mut Transaction<'_, Postgres>,
         owner_email: &str,
         run_id: Uuid,
         call: &FunctionCall,
         reserved: &mut HashMap<Uuid, i32>,
-    ) -> Result<Value, sqlx::Error> {
+    ) -> Result<(Value, Option<Value>), sqlx::Error> {
         let known = call_chat_id(call).filter(|id| self.seen_chats.contains(id));
         let Some(chat_id) = known else {
-            return Ok(json!({ "error": "chat_id ini tidak ada di antrean. Pakai chat_id dari get_pending_chats." }));
+            let error = match self.names.is_empty() {
+                true => "Panggil get_pending_chats dulu.".to_string(),
+                false => format!("chat_id ini tidak ada di antrean. {}", self.known_chats_hint()),
+            };
+            return Ok((json!({ "error": error }), None));
         };
         let result =
-            gated_tools::propose(db, owner_email, run_id, call, self.payments.get(&chat_id), reserved)
+            gated_tools::propose(tx, owner_email, run_id, call, self.payments.get(&chat_id), reserved)
                 .await;
         let (event_type, summary, response) = match result {
             Ok(approval_id) => {
@@ -561,8 +527,7 @@ impl RunState {
         };
         let detail = json!({ "alasan": call.args["reasoning"] });
         let event = trace::event(event_type, self.steps, Some(&call.name), summary, Some(detail));
-        trace::append(db, run_id, event).await?;
-        Ok(response)
+        Ok((response, Some(event)))
     }
 
     fn closing_summary(&self, model_text: &str) -> String {
@@ -708,6 +673,7 @@ fn replan_reason(tool: &str, results: &[(&FunctionCall, &Value)], state: &RunSta
 async fn run_loop(
     db: &PgPool,
     gemini: &GeminiClient,
+    recorder: &Arc<Recorder>,
     owner_email: &str,
     run_id: Uuid,
     goal: &str,
@@ -719,7 +685,7 @@ async fn run_loop(
     let mut model_finished = false;
     let mut model_text = String::new();
     let started = format!("Agen mulai bekerja: {goal}");
-    trace::append(db, run_id, trace::event("RUN_STARTED", 1, None, started, None)).await?;
+    recorder.event(trace::event("RUN_STARTED", 1, None, started, None));
 
     while state.steps < MAX_STEPS && state.tool_calls < MAX_TOOL_CALLS {
         let turn = match gemini.generate(SYSTEM_PROMPT, &contents, &declarations).await {
@@ -736,7 +702,7 @@ async fn run_loop(
         contents.push(turn.content);
 
         if turn.function_calls.is_empty() {
-            save_progress(db, run_id, &state).await?;
+            recorder.progress(state.progress());
             model_text = turn.text;
             let missing = state.chats_without_proposal();
             if missing.is_empty() || reminded {
@@ -746,7 +712,7 @@ async fn run_loop(
             // Guard: ask once before letting the model stop with chats left open.
             reminded = true;
             let note = format!("{} chat belum punya usulan. Agen diminta memeriksanya.", missing.len());
-            trace::append(db, run_id, trace::event("THINKING", state.steps, None, note, None)).await?;
+            recorder.event(trace::event("THINKING", state.steps, None, note, None));
             contents.push(user_content(vec![json!({ "text": format!(
                 "Pengingat sistem: chat berikut belum punya usulan: {missing:?}. Lanjutkan \
                  pemeriksaannya. Kalau chat itu bukan pesanan atau di luar cakupan perintah \
@@ -756,9 +722,10 @@ async fn run_loop(
         }
 
         let parts =
-            run_tools(db, gemini, owner_email, run_id, &mut state, &turn.function_calls).await?;
+            run_tools(db, gemini, recorder, owner_email, run_id, &mut state, &turn.function_calls)
+                .await?;
         contents.push(user_content(parts));
-        save_progress(db, run_id, &state).await?;
+        recorder.progress(state.progress());
         if state.all_chats_proposed() {
             model_finished = true;
             break;
@@ -790,6 +757,7 @@ fn user_content(parts: Vec<Value>) -> Value {
 async fn run_tools(
     db: &PgPool,
     gemini: &GeminiClient,
+    recorder: &Arc<Recorder>,
     owner_email: &str,
     run_id: Uuid,
     state: &mut RunState,
@@ -813,7 +781,7 @@ async fn run_tools(
         let summary = call_summary(name, args.len());
         let detail = Some(json!({ "parameter": args }));
         let event = trace::event("TOOL_CALL", state.steps, Some(name), summary, detail);
-        trace::append(db, run_id, event).await?;
+        recorder.event(event);
     }
 
     let outcomes = join_all(
@@ -830,7 +798,18 @@ async fn run_tools(
             outcome.response
         }));
     }
-    mark_processing(db, owner_email, &state.seen_chats).await?;
+    for (call, response) in calls.iter().zip(&mut responses) {
+        let Some(Value::String(error)) = response.as_mut().and_then(|r| r.get_mut("error")) else {
+            continue;
+        };
+        tracing::warn!(%run_id, tool = %call.name, %error, "agent read tool refused a call");
+        let known = call_chat_id(call).is_some_and(|id| state.seen_chats.contains(&id));
+        if !known && !state.names.is_empty() && !call.args["chat_id"].is_null() {
+            error.push(' ');
+            error.push_str(&state.known_chats_hint());
+        }
+    }
+    recorder.mark_processing(&state.seen_chats);
 
     for name in &read_names {
         let results: Vec<(&FunctionCall, &Value)> = calls
@@ -841,10 +820,10 @@ async fn run_tools(
             .collect();
         let summary = result_summary(name, &results, state);
         let event = trace::event("TOOL_RESULT", state.steps, Some(name), summary, None);
-        trace::append(db, run_id, event).await?;
+        recorder.event(event);
         if let Some(reason) = replan_reason(name, &results, state) {
             let event = trace::event("REPLAN", state.steps, Some(name), reason, None);
-            trace::append(db, run_id, event).await?;
+            recorder.event(event);
         }
     }
 
@@ -854,66 +833,43 @@ async fn run_tools(
     let mut order: Vec<usize> = (0..calls.len()).collect();
     order.sort_by_key(|&i| calls[i].name == "propose_reschedule_offer");
     let mut reserved = HashMap::new();
+    let is_gated = |call: &FunctionCall| gated_tools.iter().any(|t| t["name"] == call.name.as_str());
+    // One transaction for all proposals of the turn; on a database failure none are kept.
+    let mut tx = match calls[..allowed].iter().any(is_gated) {
+        true => Some(db.begin().await?),
+        false => None,
+    };
+    let mut events = Vec::new();
     let mut parts = vec![Value::Null; calls.len()];
     for i in order {
         let call = &calls[i];
-        let response = match responses.get_mut(i).map(Option::take) {
-            None => json!({ "error": "Batas pemakaian tool sudah tercapai." }),
-            Some(Some(read)) => read,
-            Some(None) if gated_tools.iter().any(|tool| tool["name"] == call.name.as_str()) => {
-                state.propose(db, owner_email, run_id, call, &mut reserved).await?
+        let response = match (responses.get_mut(i).map(Option::take), &mut tx) {
+            (None, _) => json!({ "error": "Batas pemakaian tool sudah tercapai." }),
+            (Some(Some(read)), _) => read,
+            (Some(None), Some(tx)) if is_gated(call) => {
+                let (response, event) =
+                    state.propose(tx, owner_email, run_id, call, &mut reserved).await?;
+                events.extend(event);
+                response
             }
-            Some(None) => json!({ "error": "Tool tidak dikenal." }),
+            (Some(None), _) => json!({ "error": "Tool tidak dikenal." }),
         };
         parts[i] = call.response_part(response);
     }
-    Ok(parts)
-}
-
-async fn mark_processing(
-    db: &PgPool,
-    owner_email: &str,
-    chats: &BTreeSet<Uuid>,
-) -> Result<(), sqlx::Error> {
-    if chats.is_empty() {
-        return Ok(());
+    if let Some(tx) = tx {
+        tx.commit().await?;
     }
-    sqlx::query(
-        "UPDATE incoming_chats SET processing_status = 'PROCESSING'
-         WHERE owner_email = $2 AND id = ANY($1) AND processing_status = 'UNPROCESSED'",
-    )
-    .persistent(false)
-    .bind(chats.iter().copied().collect::<Vec<_>>())
-    .bind(owner_email)
-    .execute(db)
-    .await?;
-    Ok(())
-}
-
-async fn save_progress(db: &PgPool, run_id: Uuid, state: &RunState) -> Result<(), sqlx::Error> {
-    let count = |n: u64| i32::try_from(n).unwrap_or(i32::MAX);
-    sqlx::query(
-        "UPDATE agent_runs SET steps_taken = $1, tool_calls_count = $2, prompt_tokens = $3,
-                completion_tokens = $4, replan_triggered = $5
-         WHERE id = $6",
-    )
-    .persistent(false)
-    .bind(count(state.steps as u64))
-    .bind(count(state.tool_calls as u64))
-    .bind(count(state.usage.prompt))
-    .bind(count(state.usage.completion))
-    .bind(state.replanned)
-    .bind(run_id)
-    .execute(db)
-    .await?;
-    Ok(())
+    for event in events {
+        recorder.event(event);
+    }
+    Ok(parts)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::agent::test_support::{reset, session, test_state};
-    use std::sync::{Arc, Mutex};
+    use std::sync::Mutex;
 
     /// Local stand-in for Gemini that answers with `turns` in order and records the requests.
     /// The last turn repeats once the script runs out.
@@ -948,6 +904,23 @@ mod tests {
         create_run(state, &HeaderMap::new(), TEST_OWNER, "tes", None)
             .await
             .unwrap()
+    }
+
+    /// The loop plus its closing, without the follow-up run of `supervise`.
+    async fn run_and_finish(
+        state: &AppState,
+        gemini: &GeminiClient,
+        run_id: Uuid,
+        goal: &str,
+    ) -> Result<RunReport, RunError> {
+        let recorder = Recorder::new(state.db.clone(), TEST_OWNER, run_id);
+        let result = run_loop(&state.db, gemini, &recorder, TEST_OWNER, run_id, goal).await;
+        let (status, event) = match &result {
+            Ok(report) => (report.status, report.finished_event()),
+            Err(err) => ("FAILED", failed_event(err.owner_message())),
+        };
+        recorder.finish(status, event).await.unwrap();
+        result
     }
 
     async fn count_chats(db: &PgPool, status: &str) -> i64 {
@@ -992,20 +965,17 @@ mod tests {
         let (gemini, requests) =
             scripted_gemini(vec![json!([call("check_kitchen_inventory", json!({}))])]).await;
         let run_id = new_run(&state).await;
-        let report = run_loop(&state.db, &gemini, TEST_OWNER, run_id, "tes")
+        let report = run_and_finish(&state, &gemini, run_id, "tes")
             .await
             .unwrap();
         assert_eq!(report.status, "MAX_STEPS_REACHED");
         assert_eq!(requests.lock().unwrap().len(), MAX_STEPS);
-        finish_run(&state.db, TEST_OWNER, run_id, report.status, report.finished_event())
-            .await
-            .unwrap();
 
         // 20 calls in one turn: 16 run, then the loop closes.
         let burst: Vec<Value> = (0..20).map(|_| call("check_kitchen_inventory", json!({}))).collect();
         let (gemini, requests) = scripted_gemini(vec![json!(burst)]).await;
         let run_id = new_run(&state).await;
-        run_loop(&state.db, &gemini, TEST_OWNER, run_id, "tes")
+        run_and_finish(&state, &gemini, run_id, "tes")
             .await
             .unwrap();
         assert_eq!(requests.lock().unwrap().len(), 1);
@@ -1026,16 +996,18 @@ mod tests {
         reset(&state, ScenarioTag::ScenarioA).await;
         let (gemini, requests) = scripted_gemini(vec![
             json!([call("get_pending_chats", json!({})), call("hapus_semua", json!({})),
-                   call("propose_confirm_and_allocate", json!({ "chat_id": Uuid::nil() }))]),
+                   call("propose_confirm_and_allocate", json!({ "chat_id": Uuid::nil() })),
+                   call("verify_bank_mutation", json!({ "chat_id": Uuid::nil(), "claimed_amount_idr": 1,
+                       "claimed_reference_code": "GPY-2027-OK01" })),
+                   call("inspect_receipt_image", json!({ "chat_id": "salah-salin" }))]),
             json!([{ "text": "Selesai." }]),
         ])
         .await;
         let run_id = new_run(&state).await;
-        let report = run_loop(&state.db, &gemini, TEST_OWNER, run_id, "tes")
+        let report = run_and_finish(&state, &gemini, run_id, "tes")
             .await
             .unwrap();
         assert_eq!(report.status, "COMPLETED");
-        assert_eq!(count_chats(&state.db, "PROCESSING").await, 4);
 
         {
             let requests = requests.lock().unwrap();
@@ -1043,13 +1015,15 @@ mod tests {
             let results = &requests[1]["contents"][2]["parts"];
             assert_eq!(results[1]["functionResponse"]["name"], "hapus_semua");
             assert!(results[1]["functionResponse"]["response"]["error"].is_string());
-            assert!(results[2]["functionResponse"]["response"]["error"].is_string());
+            // A miscopied chat_id is answered with the right ones.
+            let listed = &results[0]["functionResponse"]["response"]["chats"][0]["chat_id"];
+            for result in &results.as_array().unwrap()[2..] {
+                let error = result["functionResponse"]["response"]["error"].as_str().unwrap();
+                assert!(error.contains(listed.as_str().unwrap()), "{error}");
+            }
             let reminder = requests[2]["contents"][4]["parts"][0]["text"].as_str().unwrap();
             assert!(reminder.starts_with("Pengingat sistem"));
         }
-        finish_run(&state.db, TEST_OWNER, run_id, report.status, report.finished_event())
-            .await
-            .unwrap();
         assert_eq!(count_chats(&state.db, "UNPROCESSED").await, 4);
     }
 
@@ -1068,10 +1042,7 @@ mod tests {
         let run_id = create_run(state, &HeaderMap::new(), TEST_OWNER, goal, Some(scenario))
             .await
             .unwrap();
-        let report = run_loop(&state.db, &gemini, TEST_OWNER, run_id, goal)
-            .await
-            .unwrap();
-        finish_run(&state.db, TEST_OWNER, run_id, report.status, report.finished_event())
+        let report = run_and_finish(state, &gemini, run_id, goal)
             .await
             .unwrap();
         let row: (String, i32, i32, i32, i32, bool) = sqlx::query_as(
@@ -1184,7 +1155,7 @@ mod tests {
         let run_id = new_run(&state).await;
         let goal = "Rekonsiliasi seluruh pesanan kloter SABTU_PAGI: periksa bukti transfer terhadap \
                     mutasi e-wallet, cegah struk tidak cocok memotong kuota, lalu ajukan alokasi yang valid.";
-        let report = run_loop(&state.db, &gemini, TEST_OWNER, run_id, goal).await.unwrap();
+        let report = run_and_finish(&state, &gemini, run_id, goal).await.unwrap();
         println!("langkah {} ringkasan: {}", report.steps, report.summary);
         assert_eq!(report.status, "COMPLETED");
     }
@@ -1205,13 +1176,93 @@ mod tests {
             let turns = vec![json!([call("get_pending_chats", json!({}))]), json!([])];
             let (gemini, _) = scripted_gemini(turns).await;
             let run_id = new_run(&state).await;
-            let result = run_loop(&state.db, &gemini, TEST_OWNER, run_id, "tes").await;
+            let result = run_and_finish(&state, &gemini, run_id, "tes").await;
             assert_eq!(result.is_ok(), finishes);
             if let Ok(report) = result {
                 assert_eq!(report.status, "COMPLETED");
                 assert!(report.summary.starts_with("Tidak ada pesanan baru"));
             }
         }
+    }
+
+    /// Scenario A with fixed model answers: the saved trace and proposals are complete.
+    /// Prints the time spent outside Gemini, which is almost only database round trips.
+    #[tokio::test]
+    #[ignore]
+    async fn agent_loop_saves_everything_a_scripted_run_does() {
+        let (_guard, state) = test_state().await;
+        reset(&state, ScenarioTag::ScenarioA).await;
+        let chats: HashMap<String, Uuid> =
+            sqlx::query_as::<_, (String, Uuid)>("SELECT external_message_id, id FROM incoming_chats")
+                .persistent(false)
+                .fetch_all(&state.db)
+                .await
+                .unwrap()
+                .into_iter()
+                .collect();
+        let mutations: HashMap<String, Uuid> =
+            sqlx::query_as::<_, (String, Uuid)>("SELECT reference_code, id FROM bank_mutations")
+                .persistent(false)
+                .fetch_all(&state.db)
+                .await
+                .unwrap()
+                .into_iter()
+                .collect();
+        let stock: Uuid = sqlx::query_scalar("SELECT id FROM kitchen_stocks WHERE po_slot = 'SABTU_PAGI'")
+            .persistent(false)
+            .fetch_one(&state.db)
+            .await
+            .unwrap();
+        let orders = [
+            ("wamid.demo.a1", "GPY-2027-FAKE01", 8, 350_000),
+            ("wamid.demo.a2", "GPY-2027-OK01", 6, 270_000),
+            ("sim.demo.a3", "SPY-2027-OK02", 6, 270_000),
+            ("wamid.demo.a4", "DNA-2027-OK03", 5, 225_000),
+        ];
+        let inspect = orders.map(|(chat, ..)| call("inspect_receipt_image", json!({ "chat_id": chats[chat] })));
+        let verify = orders.map(|(chat, reference, _, amount)| {
+            call("verify_bank_mutation", json!({ "chat_id": chats[chat], "claimed_amount_idr": amount,
+                "claimed_reference_code": reference }))
+        });
+        let propose = orders.map(|(chat, reference, qty, amount)| match mutations.get(reference) {
+            Some(mutation) => call(ALLOCATE, json!({ "chat_id": chats[chat], "matched_mutation_id": mutation,
+                "target_stock_id": stock, "allocated_qty": qty, "draft_reply_message": "Oke", "reasoning": "tes" })),
+            None => call(HOLD, json!({ "chat_id": chats[chat], "anomaly_category": "UNVERIFIED_MUTATION",
+                "claimed_amount_idr": amount, "discrepancy_evidence": "nihil", "draft_hold_reply": "Oke",
+                "reasoning": "tes" })),
+        });
+        let (gemini, _) = scripted_gemini(vec![
+            json!([call("get_pending_chats", json!({})), call("check_kitchen_inventory", json!({}))]),
+            json!(inspect),
+            json!(verify),
+            json!(propose),
+        ])
+        .await;
+
+        let clock = std::time::Instant::now();
+        let run_id = new_run(&state).await;
+        let started = clock.elapsed();
+        supervise(state.db.clone(), gemini, TEST_OWNER.to_string(), run_id, "tes".to_string()).await;
+        println!("mulai {started:?}, kerja {:?}", clock.elapsed() - started);
+
+        let (status, steps, events): (String, i32, Value) =
+            sqlx::query_as("SELECT run_status, steps_taken, trace_events FROM agent_runs WHERE id = $1")
+                .persistent(false)
+                .bind(run_id)
+                .fetch_one(&state.db)
+                .await
+                .unwrap();
+        assert_eq!((status.as_str(), steps), ("AWAITING_HUMAN", 4));
+        let events = events.as_array().unwrap();
+        for (i, event) in events.iter().enumerate() {
+            assert_eq!(event["seq"], i + 1);
+        }
+        let types: Vec<&str> = events.iter().filter_map(|e| e["event_type"].as_str()).collect();
+        assert_eq!(types.first(), Some(&"RUN_STARTED"));
+        assert_eq!(types.last(), Some(&"RUN_FINISHED"));
+        assert_eq!(types.iter().filter(|t| **t == "PROPOSAL_QUEUED").count(), 4);
+        assert_eq!(types.len(), 15, "{types:?}");
+        assert_eq!(count_chats(&state.db, "AWAITING_APPROVAL").await, 4);
     }
 
     /// T-06: 20 paid boxes, 15 in stock; the last 5 are offered the next slot.

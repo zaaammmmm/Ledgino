@@ -305,6 +305,15 @@ struct VerifyMutationArgs {
 }
 
 #[derive(FromRow)]
+struct ReferenceRow {
+    id: Option<Uuid>,
+    amount_idr: Option<i64>,
+    mutation_time: Option<DateTime<Utc>>,
+    /// Another chat has claimed this payment, or has a stronger claim on it.
+    taken: bool,
+}
+
+#[derive(FromRow)]
 struct MutationRow {
     id: Uuid,
     reference_code: String,
@@ -327,17 +336,22 @@ async fn verify_bank_mutation(db: &PgPool, owner_email: &str, args: &Value) -> T
             "claimed_amount_idr wajib lebih dari 0.".to_string(),
         ));
     }
-    let received_at: Option<DateTime<Utc>> = sqlx::query_scalar(
-        "SELECT received_at FROM incoming_chats WHERE id = $1 AND owner_email = $2",
+    if let Some(reference) = non_empty(args.claimed_reference_code.clone()) {
+        return verify_by_reference(db, owner_email, &args, &reference).await;
+    }
+    let chat: Option<(DateTime<Utc>, Option<String>)> = sqlx::query_as(
+        "SELECT received_at, extracted_receipt_cache->>'claimed_reference_code'
+         FROM incoming_chats WHERE id = $1 AND owner_email = $2",
     )
     .persistent(false)
     .bind(args.chat_id)
     .bind(owner_email)
     .fetch_optional(db)
     .await?;
-    let received_at = received_at.ok_or_else(|| ToolError("chat_id tidak ditemukan.".to_string()))?;
-
-    match non_empty(args.claimed_reference_code.clone()) {
+    let (received_at, receipt_reference) = chat.ok_or_else(unknown_chat)?;
+    // The model sometimes checks the payment before it has seen the receipt. The code read from
+    // this chat's own receipt is stronger evidence than a name.
+    match non_empty(receipt_reference) {
         Some(reference) => verify_by_reference(db, owner_email, &args, &reference).await,
         None => verify_by_amount_and_name(db, owner_email, &args, received_at).await,
     }
@@ -350,35 +364,48 @@ async fn verify_by_reference(
     reference: &str,
 ) -> ToolResult {
     // Reference codes are unique per owner, so no time window is needed.
-    let mutation: Option<MutationRow> = sqlx::query_as(
-        "SELECT id, reference_code, amount_idr, mutation_time, raw_description, claimed_by_chat_id
-         FROM bank_mutations
-         WHERE owner_email = $1 AND upper(reference_code) = upper($2)",
-    )
+    // One row per known chat; the mutation columns are NULL when the bank has no such code.
+    let row: Option<ReferenceRow> = sqlx::query_as(&format!(
+        "SELECT m.id, m.amount_idr, m.mutation_time,
+                m.claimed_by_chat_id IS DISTINCT FROM me.id AND m.claimed_by_chat_id IS NOT NULL
+                    OR {COMPETING_CHAT_SQL} AS taken
+         FROM incoming_chats me
+         LEFT JOIN bank_mutations m
+                ON m.owner_email = me.owner_email AND upper(m.reference_code) = upper($3)
+         WHERE me.id = $1 AND me.owner_email = $2"
+    ))
     .persistent(false)
+    .bind(args.chat_id)
     .bind(owner_email)
     .bind(reference)
+    .bind(true)
+    .bind(whole_word_pattern(reference))
     .fetch_optional(db)
     .await?;
+    let row = row.ok_or_else(unknown_chat)?;
 
-    let Some(mutation) = mutation else {
+    let (Some(id), Some(amount_idr), Some(mutation_time)) =
+        (row.id, row.amount_idr, row.mutation_time)
+    else {
         return unverified("Kode referensi tidak ditemukan di mutasi bank.");
     };
-    if mutation.claimed_by_other(args.chat_id)
-        || claimed_by_competing_chat(db, owner_email, args.chat_id, &mutation, true).await?
-    {
-        return duplicate(&mutation);
+    if row.taken {
+        return duplicate(id);
     }
-    if mutation.amount_idr != args.claimed_amount_idr {
+    if amount_idr != args.claimed_amount_idr {
         return outcome(json!({
             "status": "AMOUNT_DISCREPANCY",
-            "mutation_id": mutation.id,
+            "mutation_id": id,
             "claimed_amount_idr": args.claimed_amount_idr,
-            "bank_amount_idr": mutation.amount_idr,
+            "bank_amount_idr": amount_idr,
             "note": "Kode referensi ada, tetapi nominalnya berbeda.",
         }));
     }
-    verified(&mutation, "REFERENCE_AND_AMOUNT")
+    verified(id, amount_idr, mutation_time, "REFERENCE_AND_AMOUNT")
+}
+
+fn unknown_chat() -> ToolError {
+    ToolError("chat_id tidak ditemukan.".to_string())
 }
 
 async fn verify_by_amount_and_name(
@@ -414,51 +441,55 @@ async fn verify_by_amount_and_name(
         .filter(|m| description_has_name(&m.raw_description, &name_words))
         .partition(|m| m.claimed_by_other(args.chat_id));
     match free.as_slice() {
-        [] if !taken.is_empty() => duplicate(&taken[0]),
+        [] if !taken.is_empty() => duplicate(taken[0].id),
         [] => unverified("Tidak ada mutasi dengan nominal dan nama pengirim tersebut."),
         [mutation] => {
             // A name match is weaker than a reference: any other chat citing it wins.
-            if claimed_by_competing_chat(db, owner_email, args.chat_id, mutation, false).await? {
-                duplicate(mutation)
+            if claimed_by_competing_chat(db, owner_email, args.chat_id, mutation).await? {
+                duplicate(mutation.id)
             } else {
-                verified(mutation, "AMOUNT_AND_NAME")
+                verified(mutation.id, mutation.amount_idr, mutation.mutation_time, "AMOUNT_AND_NAME")
             }
         }
         _ => unverified("Ada lebih dari satu mutasi yang mirip. Butuh kode referensi."),
     }
 }
 
-/// True when another live chat has a stronger claim on `mutation`: it already has a pending
-/// proposal for it, or it cites the same reference (only earlier chats if `earlier_only`).
+/// True when another live chat has a stronger claim on mutation `m` than chat `me`: it already has
+/// a pending proposal for it, or it cites the same reference (only earlier chats if `$4`).
+/// `$3` is the reference code and `$5` its `whole_word_pattern`.
+const COMPETING_CHAT_SQL: &str = "(EXISTS (
+        SELECT 1 FROM pending_approvals
+        WHERE owner_email = me.owner_email AND matched_mutation_id = m.id AND chat_id <> me.id
+          AND approval_status = 'PENDING' AND risk_level = 'MEDIUM'
+    ) OR EXISTS (
+        SELECT 1 FROM incoming_chats o
+        WHERE o.owner_email = me.owner_email AND o.id <> me.id
+          AND o.processing_status NOT IN ('REJECTED', 'HOLD_VERIFICATION')
+          AND (NOT $4 OR (o.received_at, o.id) < (me.received_at, me.id))
+          AND (upper(o.extracted_receipt_cache->>'claimed_reference_code') = upper($3)
+               OR o.message_text ~* $5)
+    ))";
+
+/// For a payment matched by name: a chat citing its reference wins, whenever it came in.
 async fn claimed_by_competing_chat(
     db: &PgPool,
     owner_email: &str,
     chat_id: Uuid,
     mutation: &MutationRow,
-    earlier_only: bool,
 ) -> Result<bool, ToolError> {
-    let claimed = sqlx::query_scalar(
-        "SELECT EXISTS (
-             SELECT 1 FROM pending_approvals
-             WHERE owner_email = $6 AND matched_mutation_id = $1 AND chat_id <> $2
-               AND approval_status = 'PENDING' AND risk_level = 'MEDIUM'
-         ) OR EXISTS (
-             SELECT 1 FROM incoming_chats o
-             JOIN incoming_chats me ON me.id = $2
-             WHERE o.owner_email = $6 AND o.id <> me.id
-               AND o.processing_status NOT IN ('REJECTED', 'HOLD_VERIFICATION')
-               AND (NOT $4 OR (o.received_at, o.id) < (me.received_at, me.id))
-               AND (upper(o.extracted_receipt_cache->>'claimed_reference_code') = upper($3)
-                    OR o.message_text ~* $5)
-         )",
-    )
+    let claimed = sqlx::query_scalar(&format!(
+        "SELECT {COMPETING_CHAT_SQL}
+         FROM incoming_chats me JOIN bank_mutations m ON m.id = $6
+         WHERE me.id = $1 AND me.owner_email = $2"
+    ))
     .persistent(false)
-    .bind(mutation.id)
     .bind(chat_id)
-    .bind(&mutation.reference_code)
-    .bind(earlier_only)
-    .bind(whole_word_pattern(&mutation.reference_code))
     .bind(owner_email)
+    .bind(&mutation.reference_code)
+    .bind(false)
+    .bind(whole_word_pattern(&mutation.reference_code))
+    .bind(mutation.id)
     .fetch_one(db)
     .await?;
     Ok(claimed)
@@ -487,12 +518,17 @@ fn description_has_name(description: &str, name_words: &[String]) -> bool {
     name_words.iter().all(|word| description.contains(word))
 }
 
-fn verified(mutation: &MutationRow, matched_by: &str) -> ToolResult {
+fn verified(
+    mutation_id: Uuid,
+    amount_idr: i64,
+    mutation_time: DateTime<Utc>,
+    matched_by: &str,
+) -> ToolResult {
     outcome(json!({
         "status": "VERIFIED",
-        "mutation_id": mutation.id,
-        "bank_amount_idr": mutation.amount_idr,
-        "mutation_time": mutation.mutation_time,
+        "mutation_id": mutation_id,
+        "bank_amount_idr": amount_idr,
+        "mutation_time": mutation_time,
         "matched_by": matched_by,
     }))
 }
@@ -501,10 +537,10 @@ fn unverified(note: &str) -> ToolResult {
     outcome(json!({ "status": "UNVERIFIED_MUTATION", "note": note }))
 }
 
-fn duplicate(mutation: &MutationRow) -> ToolResult {
+fn duplicate(mutation_id: Uuid) -> ToolResult {
     outcome(json!({
         "status": "DUPLICATE_CLAIM",
-        "mutation_id": mutation.id,
+        "mutation_id": mutation_id,
         "note": "Mutasi ini sudah diklaim oleh chat lain.",
     }))
 }
@@ -788,7 +824,19 @@ mod tests {
         assert_eq!(v["status"], "AMOUNT_DISCREPANCY");
         let v = verify(budi, 350_000, "GPY-2027-FAKE01", "Budi Santoso").await;
         assert_eq!(v["status"], "UNVERIFIED_MUTATION");
+        // No code from the model: the one on the chat's own receipt counts, not the name.
+        let v = verify(budi, 270_000, "", "Ratna Kusuma").await;
+        assert_eq!(v["status"], "UNVERIFIED_MUTATION");
         // Unreadable reference: amount + name still finds the payment.
+        sqlx::query(
+            "UPDATE incoming_chats SET extracted_receipt_cache =
+                 extracted_receipt_cache || '{\"claimed_reference_code\": null}' WHERE id = ANY($1)",
+        )
+        .persistent(false)
+        .bind(vec![budi, nadia])
+        .execute(&db)
+        .await
+        .unwrap();
         let v = verify(nadia, 225_000, "", "Nadia Putri").await;
         assert_eq!(v["matched_by"], "AMOUNT_AND_NAME");
         // Budi borrows Ratna's name; Ratna cites the reference, so her claim wins.
@@ -850,6 +898,11 @@ mod tests {
         let v = verify(second, 270_000, "GPY-2027-OK01", "").await;
         assert_eq!(v["status"], "DUPLICATE_CLAIM");
         let v = verify(first, 270_000, "GPY-2027-OK01", "").await;
+        assert_eq!(v["status"], "VERIFIED");
+        // Also when the model checks the payments before it has read the receipts.
+        let v = verify(second, 270_000, "", "Rudi Hartono").await;
+        assert_eq!(v["status"], "DUPLICATE_CLAIM");
+        let v = verify(first, 270_000, "", "Ibu Ratna").await;
         assert_eq!(v["status"], "VERIFIED");
         let seen = run(&db, &gemini, "inspect_receipt_image", json!({ "chat_id": second })).await;
         assert_eq!(seen["same_image_in_other_chat"], true);
