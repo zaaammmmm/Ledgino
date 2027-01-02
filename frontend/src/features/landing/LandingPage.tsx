@@ -97,6 +97,7 @@ export function LandingPage() {
     const state = location.state as { scrollTo?: string } | null
     return Boolean(state?.scrollTo || location.hash)
   })
+  const [warmedCount, setWarmedCount] = useState(0)
 
   useLenisScroll()
 
@@ -106,6 +107,42 @@ export function LandingPage() {
     return () =>
       window.removeEventListener(ENSURE_LANDING_SECTIONS_EVENT, onEnsure)
   }, [])
+
+  // Pre-mount deferred sections in small staggered steps on first user interaction so Lenis never hits mid-scroll height jumps
+  useEffect(() => {
+    if (forceMountAll) return
+    let timers: number[] = []
+    let started = false
+
+    const startWarmup = () => {
+      if (started) return
+      started = true
+      window.removeEventListener('pointermove', startWarmup)
+      window.removeEventListener('wheel', startWarmup)
+      window.removeEventListener('touchstart', startWarmup)
+      window.removeEventListener('keydown', startWarmup)
+      timers = [1, 2, 3, 4, 5].map((count, idx) =>
+        window.setTimeout(() => setWarmedCount(count), idx * 90),
+      )
+    }
+
+    if (window.scrollY > 0) {
+      startWarmup()
+    } else {
+      window.addEventListener('pointermove', startWarmup, { passive: true })
+      window.addEventListener('wheel', startWarmup, { passive: true })
+      window.addEventListener('touchstart', startWarmup, { passive: true })
+      window.addEventListener('keydown', startWarmup, { passive: true })
+    }
+
+    return () => {
+      window.removeEventListener('pointermove', startWarmup)
+      window.removeEventListener('wheel', startWarmup)
+      window.removeEventListener('touchstart', startWarmup)
+      window.removeEventListener('keydown', startWarmup)
+      timers.forEach((id) => window.clearTimeout(id))
+    }
+  }, [forceMountAll])
 
   useEffect(() => {
     document.title = 'Ledgino | Buku Kas Rekonsiliasi & Kuota Pre-Order Kuliner'
@@ -136,27 +173,25 @@ export function LandingPage() {
         <AgentPrinciplesSection />
         <DeferredSection
           minHeightClass="min-h-[760px]"
-          forceMounted={forceMountAll}
+          forceMounted={forceMountAll || warmedCount >= 1}
         >
           <ProblemSection />
         </DeferredSection>
         <DeferredSection
           minHeightClass="min-h-[760px]"
-          forceMounted={forceMountAll}
+          forceMounted={forceMountAll || warmedCount >= 2}
         >
           <CaraKerjaSection />
         </DeferredSection>
         <DeferredSection
           minHeightClass="min-h-[720px]"
-          className="cv-below-fold"
-          forceMounted={forceMountAll}
+          forceMounted={forceMountAll || warmedCount >= 3}
         >
           <VerificationGateSection />
         </DeferredSection>
         <DeferredSection
           minHeightClass="min-h-[680px]"
-          className="cv-below-fold"
-          forceMounted={forceMountAll}
+          forceMounted={forceMountAll || warmedCount >= 4}
         >
           <ClosingCtaSection />
         </DeferredSection>
@@ -164,8 +199,7 @@ export function LandingPage() {
 
       <DeferredSection
         minHeightClass="min-h-[380px]"
-        className="cv-below-fold"
-        forceMounted={forceMountAll}
+        forceMounted={forceMountAll || warmedCount >= 5}
       >
         <LandingFooter />
       </DeferredSection>

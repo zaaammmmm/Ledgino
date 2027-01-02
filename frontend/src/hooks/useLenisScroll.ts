@@ -96,8 +96,7 @@ export function useLenisScroll() {
 
       gsap.registerPlugin(ScrollTrigger)
       const lenis = new LenisCtor({
-        duration: 1.05,
-        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        lerp: 0.1,
         smoothWheel: true,
         touchMultiplier: 1.4,
       })
@@ -125,6 +124,7 @@ export function useLenisScroll() {
     }
 
     const triggerSmoothScroll = () => {
+      window.removeEventListener('pointermove', triggerSmoothScroll)
       window.removeEventListener('wheel', triggerSmoothScroll)
       window.removeEventListener('scroll', triggerSmoothScroll)
       window.removeEventListener('keydown', triggerSmoothScroll)
@@ -134,6 +134,7 @@ export function useLenisScroll() {
     if (window.scrollY > 0) {
       void initSmoothScroll()
     } else {
+      window.addEventListener('pointermove', triggerSmoothScroll, { passive: true })
       window.addEventListener('wheel', triggerSmoothScroll, { passive: true })
       window.addEventListener('scroll', triggerSmoothScroll, { passive: true })
       window.addEventListener('keydown', triggerSmoothScroll, { passive: true })
@@ -141,6 +142,7 @@ export function useLenisScroll() {
 
     return () => {
       cancelled = true
+      window.removeEventListener('pointermove', triggerSmoothScroll)
       window.removeEventListener('wheel', triggerSmoothScroll)
       window.removeEventListener('scroll', triggerSmoothScroll)
       window.removeEventListener('keydown', triggerSmoothScroll)
