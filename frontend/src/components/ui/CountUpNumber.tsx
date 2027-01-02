@@ -50,7 +50,7 @@ export function CountUpNumber({
     const startTime = performance.now()
 
     const tick = (now: number) => {
-      const elapsed = now - startTime
+      const elapsed = Math.max(0, now - startTime)
       const progress = Math.min(1, elapsed / duration)
       const eased = 1 - Math.pow(1 - progress, 3)
       const current = progress >= 1 ? safeTarget : Math.round(from + delta * eased)
