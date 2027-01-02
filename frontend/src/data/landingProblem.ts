@@ -30,10 +30,10 @@ export const PROBLEM_LAYERS: ProblemLayer[] = [
     title: 'Struk Masuk',
     summary:
       'Puluhan foto bukti transfer datang bersamaan di chat menjelang tutup PO tanpa sempat dicocokkan satu per satu.',
-    panelBg: '#bae6fd',
-    panelFg: '#0b1220',
+    panelBg: '#e0f2fe',
+    panelFg: '#0f172a',
     panelMuted: '#1e3a5f',
-    panelDivider: 'rgba(11, 18, 32, 0.2)',
+    panelDivider: 'rgba(15, 23, 42, 0.16)',
     isDarkPanel: false,
     activeDot: '#38bdf8',
     slab: {
@@ -45,8 +45,8 @@ export const PROBLEM_LAYERS: ProblemLayer[] = [
       rightIdle: '#cbd5e1',
     },
     chips: [
-      { label: 'Foto tanpa cek mutasi', value: '04' },
-      { label: 'Tangkapan layar editan', value: '01' },
+      { label: 'Foto tanpa cek mutasi', value: '4' },
+      { label: 'Tangkapan layar editan', value: '1' },
     ],
     measureText: 'Nominal hanya dibaca dari gambar chat, bukan dari kredit bank.',
   },
@@ -57,10 +57,10 @@ export const PROBLEM_LAYERS: ProblemLayer[] = [
     title: 'Kuota Terpotong',
     summary:
       'Satu bukti transfer editan tanpa mutasi masuk terlanjur dicatat sebagai pesanan sah dan langsung memakan 8 box.',
-    panelBg: '#fde077',
+    panelBg: '#f1f5f9',
     panelFg: '#0f172a',
-    panelMuted: '#5c3c00',
-    panelDivider: 'rgba(15, 23, 42, 0.22)',
+    panelMuted: '#475569',
+    panelDivider: 'rgba(15, 23, 42, 0.14)',
     isDarkPanel: false,
     activeDot: '#f59e0b',
     slab: {
@@ -73,7 +73,7 @@ export const PROBLEM_LAYERS: ProblemLayer[] = [
     },
     chips: [
       { label: 'Klaim tanpa mutasi', value: 'Rp 350rb' },
-      { label: 'Kuota pesanan terpotong', value: '08 box' },
+      { label: 'Kuota pesanan terpotong', value: '8 box' },
     ],
     measureText: 'Stok dapur berkurang sebelum uang benar-benar masuk rekening.',
   },
@@ -99,8 +99,8 @@ export const PROBLEM_LAYERS: ProblemLayer[] = [
       rightIdle: '#cbd5e1',
     },
     chips: [
-      { label: 'Bahan fiktif terlanjur masak', value: '08 box' },
-      { label: 'Pembeli sah tertolak', value: '05 box' },
+      { label: 'Bahan fiktif terlanjur masak', value: '8 box' },
+      { label: 'Pembeli sah tertolak', value: '5 box' },
     ],
     measureText: 'Biaya bahan hangus sekaligus omzet pelanggan asli melayang.',
   },

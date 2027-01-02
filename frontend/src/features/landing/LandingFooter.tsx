@@ -15,7 +15,6 @@ type FooterLink =
 
 interface FooterColumn {
   title: string
-  barClass: string
   links: FooterLink[]
 }
 
@@ -44,7 +43,6 @@ function getFooterColumns(): FooterColumn[] {
   return [
     {
       title: 'Navigasi',
-      barClass: 'bg-[#bae6fd] text-[#082f49]',
       links: [
         { label: 'Masalah Lapangan', sectionId: 'masalah', type: 'section' },
         { label: 'Cara Kerja', sectionId: 'cara-kerja', type: 'section' },
@@ -53,14 +51,12 @@ function getFooterColumns(): FooterColumn[] {
     },
     {
       title: 'Produk',
-      barClass: 'bg-[#a7f3d0] text-[#064e3b]',
       links: productLinks,
     },
     {
       title: 'Rujukan',
-      barClass: 'bg-[#fde68a] text-[#451a03]',
       links: [
-        { label: 'IASC · OJK', href: 'https://iasc.ojk.go.id/', type: 'external' },
+        { label: 'IASC OJK', href: 'https://iasc.ojk.go.id/', type: 'external' },
         { label: 'Bank Indonesia', href: 'https://www.bi.go.id/', type: 'external' },
         { label: 'ASPI Indonesia', href: 'https://www.aspi-indonesia.or.id/', type: 'external' },
       ],
@@ -132,7 +128,7 @@ export function LandingFooter() {
             <button
               type="button"
               onClick={scrollToTop}
-              aria-label="Ledgino — Kembali ke atas"
+              aria-label="Ledgino, kembali ke atas"
               className="inline-flex min-h-11 items-center"
             >
               <BrandMark tone="dark" size="sm" />
@@ -150,9 +146,7 @@ export function LandingFooter() {
           >
             {columns.map((col) => (
               <div key={col.title} data-reveal className="space-y-3">
-                <p
-                  className={`inline-block rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.08em] ${col.barClass}`}
-                >
+                <p className="text-xs font-semibold text-white/55">
                   {col.title}
                 </p>
 
@@ -209,7 +203,7 @@ export function LandingFooter() {
           <span className="font-medium text-[#7dd3fc]">
             Keputusan akhir selalu di tangan pemilik
           </span>
-          <span>© 2026 Ledgino</span>
+          <span>© 2027 Ledgino</span>
         </div>
 
         {/* Oversized cropped full-width Ledgino wordmark flush to bottom edge */}

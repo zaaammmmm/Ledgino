@@ -127,10 +127,6 @@ export function PublicHeader() {
 
   const isHeaderHidden = hidden && !menuOpen
   const viewerState = getViewerAuthState()
-  const primaryNavCta =
-    viewerState === 'returning'
-      ? { to: '/login', label: 'Masuk' }
-      : { to: '/register', label: 'Daftar' }
 
   return (
     <>
@@ -179,21 +175,19 @@ export function PublicHeader() {
                 <PublicHeaderAvatarMenu onLogout={handleLogout} />
               ) : (
                 <>
-                  {viewerState === 'visitor' && (
-                    <Link
-                      to="/login"
-                      aria-current={pathname === '/login' ? 'page' : undefined}
-                      className="nav-link-box t-press inline-flex min-h-10 items-center px-4 text-sm font-medium text-ink-muted no-underline hover:text-ink"
-                    >
-                      <span>Masuk</span>
-                    </Link>
-                  )}
                   <Link
-                    to={primaryNavCta.to}
-                    aria-current={pathname === primaryNavCta.to ? 'page' : undefined}
+                    to="/login"
+                    aria-current={pathname === '/login' ? 'page' : undefined}
+                    className="nav-link-box t-press inline-flex min-h-10 items-center px-4 text-sm font-medium text-ink-muted no-underline hover:text-ink"
+                  >
+                    <span>Masuk</span>
+                  </Link>
+                  <Link
+                    to="/register"
+                    aria-current={pathname === '/register' ? 'page' : undefined}
                     className="nav-btn-wipe t-press inline-flex min-h-11 items-center justify-between gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white no-underline"
                   >
-                    <span className="whitespace-nowrap">{primaryNavCta.label}</span>
+                    <span className="whitespace-nowrap">Daftar</span>
                     <ArrowRight
                       className="nav-btn-arrow size-4 shrink-0"
                       strokeWidth={2}
@@ -243,7 +237,6 @@ export function PublicHeader() {
         isHome={isHome}
         activeSection={activeSection}
         viewerState={viewerState}
-        primaryNavCta={primaryNavCta}
         sectionLinks={SECTION_LINKS}
         triggerRef={menuToggleBtnRef}
         onSectionClick={handleSectionClick}

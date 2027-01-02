@@ -4,7 +4,6 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { CountUpNumber } from '@/components/ui/CountUpNumber'
 import { SplitText } from '@/components/ui/text-animations/SplitText'
 import { useSectionReveal } from '@/hooks/useSectionReveal'
-import { SectionBadge } from '../shared/SectionBadge'
 import { VerificationDeskVisual } from './VerificationDeskVisual'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -78,9 +77,6 @@ export function VerificationGateSection() {
         {/* Header split: concise thesis + dashboard segmented pill toggle */}
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div className="max-w-2xl space-y-3">
-            <div data-reveal>
-              <SectionBadge label="Alur Verifikasi" />
-            </div>
             <h2
               id="gate-heading"
               className="font-display text-[clamp(1.75rem,3.2vw,2.65rem)] font-bold leading-[1.1] tracking-[-0.03em] text-ink"
@@ -111,13 +107,13 @@ export function VerificationGateSection() {
             data-reveal
             role="group"
             aria-label="Bandingkan alur dengan Agen AI Ledgino versus pencatatan manual"
-            className="inline-grid grid-cols-2 gap-1 rounded-full border border-hairline bg-surface p-1"
+            className="inline-grid grid-cols-2 gap-1 rounded-[12px] border border-hairline bg-surface p-1"
           >
             <button
               type="button"
               aria-pressed={agentEnabled}
               onClick={() => setAgentEnabled(true)}
-              className={`t-press min-h-11 rounded-full px-5 py-2 text-xs font-semibold tracking-[0.01em] ${
+              className={`t-press min-h-11 rounded-[9px] px-5 py-2 text-xs font-semibold tracking-[0.01em] ${
                 agentEnabled
                   ? 'bg-ink text-white'
                   : 'text-ink-muted hover:bg-canvas hover:text-ink'
@@ -129,7 +125,7 @@ export function VerificationGateSection() {
               type="button"
               aria-pressed={!agentEnabled}
               onClick={() => setAgentEnabled(false)}
-              className={`t-press min-h-11 rounded-full px-5 py-2 text-xs font-semibold tracking-[0.01em] ${
+              className={`t-press min-h-11 rounded-[9px] px-5 py-2 text-xs font-semibold tracking-[0.01em] ${
                 !agentEnabled
                   ? 'bg-risk text-white'
                   : 'text-ink-muted hover:bg-canvas hover:text-ink'
